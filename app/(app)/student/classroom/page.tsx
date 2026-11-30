@@ -1,15 +1,18 @@
 ﻿"use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import StatusBadge from "@/components/StatusBadge";
 import HelpLink from "@/components/help/HelpLink";
 import { formatDateTime, isUuid } from "@/lib/format";
 import { bootstrapUser } from "@/lib/auth";
 import { getStudentClassCards, getStudentClassroom, joinClass, type ClassCard } from "@/lib/api/student";
+import { startAttempt } from "@/lib/api/assessment";
 import SourceChip from "@/components/SourceChip";
 import { countBySource, filterBySource, type SourceFilter } from "@/lib/learning/work-source";
 
 export default function StudentClassroomPage() {
+  const router = useRouter();
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState("");
   const [studentId, setStudentId] = useState("");
@@ -17,6 +20,7 @@ export default function StudentClassroomPage() {
   const [notice, setNotice] = useState("");
   const [source, setSource] = useState<SourceFilter>("all");
   const [cards, setCards] = useState<Record<string, ClassCard>>({});
+  const [startingId, setStartingId] = useState<string | null>(null);
 
   async function refresh(id: string) {
     setData(await getStudentClassroom(id));
@@ -104,6 +108,27 @@ export default function StudentClassroomPage() {
                   <strong>{row.title ?? "Assignment"}</strong><SourceChip row={row} />
                   <span>{[isUuid(row.subject_code) ? null : row.subject_code, row.due_at ? `Due ${formatDateTime(row.due_at)}` : "No due date"].filter(Boolean).join(" · ")}</span>
                 </div>
+                {row.assessment_id && (
+                  <button
+                    type="button"
+                    className="qb-btn secondary"
+                    style={{ minHeight: 44 }}
+                    disabled={startingId === row.id}
+                    onClick={async () => {
+                      setStartingId(row.id);
+                      setError("");
+                      try {
+                        const res = await startAttempt({ assessmentId: row.assessment_id, assignmentId: row.id, classId: row.class_id });
+                        router.push(`/student/attempt/${res.attempt_id}`);
+                      } catch (err: any) {
+                        setError(err?.message ?? "Could not start assignment.");
+                        setStartingId(null);
+                      }
+                    }}
+                  >
+                    {startingId === row.id ? "Starting…" : "Start"}
+                  </button>
+                )}
               </div>
             ))}
             {!data.assignments.length && (

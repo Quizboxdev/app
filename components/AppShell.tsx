@@ -91,6 +91,7 @@ export default function AppShell({
 
     const role = String(ctx.role).toUpperCase();
     const allowedPrefixes = baseRoutePrefixes(role, familyOn);
+    if (["ADMIN", "OWNER", "SPONSOR", "STUDENT"].includes(role)) allowedPrefixes.push("/parent");
     if (sme?.reviewer || sme?.content_admin || sme?.super_admin) allowedPrefixes.push("/review");
     if (sme?.super_admin) allowedPrefixes.push("/admin/markets", "/admin/partners", "/admin/sponsor-verification", "/admin/reviewers", "/admin/compensation", "/admin/policies", "/admin/schools", "/admin/social", "/admin/families", "/admin/features");
     if (sme?.super_admin || sme?.sme_support) allowedPrefixes.push("/admin/inbox", "/admin/reviewer-applications", "/admin/tickets", "/admin/help", "/admin/posts");
@@ -199,9 +200,19 @@ export default function AppShell({
       return groups;
     }
 
+    if (pathname.startsWith("/parent")) {
+      add("Parent", [
+        ["/parent", "Learning summary"],
+        ["/parent/schedule", "Learning plan"],
+      ]);
+      add("Me", [["/notifications", "Notifications"], ["/subscribe", "Subscribe"], ["/account", "Account"]]);
+      return groups;
+    }
+
     if (role === "SPONSOR") {
       add("", [
         ["/sponsor", "Dashboard"],
+        ["/parent", "Parent view"],
         ["/drafts", "Unfinished work"],
         ...when(sponsorEngine, [["/sponsor/workspace", "Workspace"]]),
         ...when(mockOn, [["/mock-exams", "Mock exams"]]),
@@ -220,6 +231,7 @@ export default function AppShell({
     if (role === "TEACHER") {
       add("Teaching", [
         ["/teacher", "Dashboard"],
+        ["/teacher/schedule", "Schedule classwork"],
         ["/drafts", "Unfinished work"],
         ["/teacher/classes", "Classes"],
         ["/teacher/learners", "Young learners"],
@@ -239,8 +251,9 @@ export default function AppShell({
     // Learn → Practise → Assignments (delivery, not a mode) → Compete; secondary destinations follow.
     add("", [
       ["/student", "Home"],
+      ["/student/plan", "My Learning Plan"],
       ["/practise", "Practise"],
-      ["/student/classroom", "Assignments"],
+      ["/student/classroom", "My Classes"],
       ["/competition", "Compete"],
       ...when(interschoolOn, [["/interschool", "Inter-school"]]),
       ["/open", "Challenges"],
@@ -249,7 +262,7 @@ export default function AppShell({
     ]);
     add("My learning", [
       ["/student/results", "Progress"],
-      ["/student/assessments", "Assessments"],
+      ["/student/assessments", "Tests & Practice"],
       ["/marketplace", "Marketplace"],
       ["/marketplace/mine", "My question sets"],
     ]);
@@ -257,7 +270,7 @@ export default function AppShell({
     add("SME", when(reviewer, [["/review", "SME Reviews"]]));
     add("Administration", administration);
     return groups;
-  }, [ctx, inSchool, sme, staff, sponsorEngine, familyOn, mockOn, interschoolOn]);
+  }, [ctx, inSchool, pathname, sme, staff, sponsorEngine, familyOn, mockOn, interschoolOn]);
 
   const nav = useMemo(() => groups.flatMap((group) => group.items), [groups]);
   // The most specific matching link is the current page (so /admin is not active on /admin/content).

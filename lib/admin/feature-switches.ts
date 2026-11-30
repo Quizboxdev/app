@@ -35,8 +35,12 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "Teachers and verified sponsors build mock exams from several years, assign them, read results and export them.", off: "Mock exams disappear from menus and cannot be started. Saved exams and results are kept." },
   { key: "flags.mock_exam_links", name: "Mock exam links", area: "Teachers and classes", kind: "feature", requires: ["flags.mock_exams"],
     on: "Sponsors share a mock exam by link for a number of places paid in Coins.", off: "Links stop opening and no new links can be made. Paid places are kept." },
+  { key: "flags.teacher_cash_rewards", name: "Teacher cash rewards", area: "Teachers and classes", kind: "payments",
+    on: "Teachers can attach school-funded cash reward promises to scheduled classwork.", off: "Teacher cash reward promises are disabled; non-cash recognition remains available." },
 
   // Families and sponsors
+  { key: "flags.scheduled_assignments", name: "Scheduled assignments", area: "Families and sponsors", kind: "feature",
+    on: "Parents and teachers can schedule daily practice plans with Learning Intelligence and rewards.", off: "Scheduled assignments are hidden; existing history and rewards remain intact." },
   { key: "flags.family_workspace", name: "Family workspace", area: "Families and sponsors", kind: "feature",
     on: "Parents and sponsors link or add children, give them work and buy for them.", off: "The Family workspace disappears from the menu and family actions are refused. Families and links are kept." },
   { key: "flags.guardian_consent_required", name: "Guardian links need consent", area: "Families and sponsors", kind: "safety",

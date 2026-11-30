@@ -106,7 +106,7 @@ export default function TeacherDashboardPage() {
       {data.analyticsFailed && <LoadError message="Class performance could not be loaded, so those sections are empty. The rest of your dashboard is shown." onRetry={() => window.location.reload()} />}
       <SchoolSetupCard />
       <SponsoredCarousel />
-      <DashboardHero as="h1" eyebrow="Teacher workspace" title={`${greeting}${firstName ? `, ${firstName}` : ""}`} description={`${data.classes.length} class${data.classes.length === 1 ? "" : "es"} · ${phases[0].rows.length} active assignment${phases[0].rows.length === 1 ? "" : "s"} · ${data.questionBanks.length} question bank${data.questionBanks.length === 1 ? "" : "s"}`} primary={{ label: "Create assignment", href: "/teacher/assignments" }} secondary={{ label: "Question bank", href: "/teacher/question-banks" }} />
+      <DashboardHero as="h1" eyebrow="Teacher workspace" title={`${greeting}${firstName ? `, ${firstName}` : ""}`} description={`${data.classes.length} class${data.classes.length === 1 ? "" : "es"} · ${phases[0].rows.length} active assignment${phases[0].rows.length === 1 ? "" : "s"} · ${data.questionBanks.length} question bank${data.questionBanks.length === 1 ? "" : "s"}`} primary={{ label: "Schedule classwork", href: "/teacher/schedule" }} secondary={{ label: "Step-by-step assignment", href: "/teacher/assignments" }} />
 
       <section className="qb-card" aria-labelledby="th-attention">
         <h2 id="th-attention">Needs your attention</h2>

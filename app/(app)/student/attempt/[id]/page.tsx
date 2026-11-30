@@ -21,6 +21,7 @@ import { createSaveQueue, type SaveQueueState } from "@/lib/assessment/save-queu
 import { unsavedAnswersStore } from "@/lib/assessment/unsaved-answers";
 import { deadlineFrom, secondsLeft } from "@/lib/assessment/deadline";
 import { GENERIC_ERROR_MESSAGE, NETWORK_ERROR_MESSAGE } from "@/lib/errors";
+import { recordLearningHeartbeat } from "@/lib/api/scheduled-assignments";
 
 // Option keys ("B", ["A","C"]) are shown with their option text where the question carries it.
 function describeAnswer(question: AttemptPayload["questions"][number], raw: unknown): string {
@@ -77,6 +78,32 @@ export default function AttemptPage() {
     window.addEventListener("online", backOnline);
     window.addEventListener("beforeunload", warnBeforeLeaving);
     return () => { window.removeEventListener("online", backOnline); window.removeEventListener("beforeunload", warnBeforeLeaving); queue.dispose(); queueRef.current = null; };
+  }, [params.id]);
+
+  useEffect(() => {
+    let sessionId: string | null = null;
+    let lastInteraction = Date.now();
+    const markActive = () => { lastInteraction = Date.now(); };
+    window.addEventListener("pointerdown", markActive);
+    window.addEventListener("keydown", markActive);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastInteraction > 120_000) return;
+      void recordLearningHeartbeat({
+        sessionId,
+        attemptId: params.id,
+        dedupKey: `${params.id}:${Math.floor(Date.now() / 30_000)}`,
+        activeSeconds: 30,
+      }).then((res) => { sessionId = res.session_id; }).catch(() => undefined);
+    }, 30_000);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("pointerdown", markActive);
+      window.removeEventListener("keydown", markActive);
+      if (sessionId) {
+        void recordLearningHeartbeat({ sessionId, attemptId: params.id, dedupKey: `${params.id}:end`, activeSeconds: 0, ended: true }).catch(() => undefined);
+      }
+    };
   }, [params.id]);
 
   // The "not saved yet" warnings go away by themselves once every answer is saved.
