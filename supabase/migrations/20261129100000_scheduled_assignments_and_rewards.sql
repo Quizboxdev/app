@@ -552,6 +552,145 @@ begin
 end $$;
 
 -- 11. Publish Scheduled Batch (Parent or Teacher, Idempotent, Frozen Snapshot) -----------------
+create or replace function quizbox_core.build_scheduled_dates(
+  p_rec_type text,
+  p_rec_days integer[],
+  p_start date,
+  p_end date
+) returns date[] language plpgsql immutable set search_path = '' as $$
+declare
+  v_dates date[] := '{}';
+  v_date date := p_start;
+  v_dow integer;
+begin
+  while v_date <= p_end loop
+    v_dow := extract(isodow from v_date)::integer;
+    if p_rec_type = 'once' and v_date = p_start then
+      v_dates := array_append(v_dates, v_date);
+    elsif p_rec_type = 'weekdays' and v_dow between 1 and 5 then
+      v_dates := array_append(v_dates, v_date);
+    elsif p_rec_type = 'custom_days' and v_dow = any(p_rec_days) then
+      v_dates := array_append(v_dates, v_date);
+    end if;
+    v_date := v_date + 1;
+  end loop;
+  return v_dates;
+end $$;
+
+create or replace function quizbox_core.publish_scheduled_date_instance(
+  p_uid uuid,
+  p_role text,
+  p_origin text,
+  p_series_id uuid,
+  p_tz text,
+  p_date date,
+  p_class_id uuid,
+  p_subj public.curriculum_nodes,
+  p_grade text,
+  p_qcount integer,
+  p_diff text,
+  p_topic_ids uuid[],
+  p_target numeric,
+  p_late_policy text,
+  p_title text,
+  p_reward jsonb,
+  p_student_ids uuid[],
+  p_teacher_cash boolean
+) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_avail_at timestamptz := ((p_date::text || ' 00:00:00')::timestamp at time zone p_tz);
+  v_due_at timestamptz := (((p_date + 1)::text || ' 00:00:00')::timestamp at time zone p_tz);
+  v_assess public.assessments;
+  v_sa public.scheduled_assignments;
+  v_sp public.student_profiles;
+  v_sid uuid;
+  v_alloc_count integer := 0;
+  v_reward_type text;
+  v_amount_minor bigint;
+  v_noncash text;
+begin
+  insert into public.assessments(
+    assessment_type, owner_role, owner_user_id, subject_code, subject_name,
+    grade, grade_code, question_count, difficulty, time_limit_minutes,
+    max_attempts, allow_resume, auto_submit, pass_percent, opens_at, expires_at,
+    instructions, tenant_id, reference_type
+  ) values (
+    'PRACTICE',
+    case when p_role = 'teacher' then 'teacher'::public.qb_role else 'sponsor'::public.qb_role end,
+    p_uid, coalesce(p_subj.subject_code, p_subj.title), p_subj.title,
+    case when exists (select 1 from pg_catalog.pg_enum e where e.enumtypid = 'public.qb_grade'::regtype and e.enumlabel = p_grade)
+         then p_grade::public.qb_grade else 'B7'::public.qb_grade end,
+    p_grade, p_qcount, p_diff, greatest(10, p_qcount * 2),
+    case when p_role = 'teacher' then 1 else 3 end, true, true, coalesce(p_target, 50),
+    v_avail_at, case when p_late_policy = 'block_late' then v_due_at else null end,
+    coalesce(nullif(p_title, ''), p_subj.title || ' · ' || to_char(p_date, 'Dy, DD Mon')),
+    public.qb_public_tenant_id(), 'SCHEDULED_ASSIGNMENT'
+  ) returning * into v_assess;
+
+  insert into public.assessment_questions(
+    assessment_id, question_id, question_order, question_text_snapshot,
+    option_a_snapshot, option_b_snapshot, option_c_snapshot, option_d_snapshot,
+    correct_answer_snapshot, marks_snapshot, question_content_snapshot,
+    answer_type_snapshot, answer_spec_snapshot
+  )
+  select v_assess.id, q.id, row_number() over (),
+    q.question_text, q.option_a, q.option_b, q.option_c, q.option_d,
+    q.correct_answer, coalesce(q.marks, 1), q.question_content,
+    coalesce(q.answer_type, 'multiple_choice'), q.answer_spec
+  from (select question_id from qb_sched_pool order by random() limit p_qcount) pick
+  join public.questions q on q.id = pick.question_id;
+
+  insert into public.scheduled_assignments(
+    series_id, owner_user_id, owner_role, origin, tenant_id, class_id, assessment_id,
+    curriculum_id, subject_node_id, subject_code, subject_name, grade_code, title,
+    local_date, timezone, available_at, due_at, question_count, selection_mode,
+    difficulty, topic_node_ids, target_score_pct, late_policy, status, frozen_at
+  ) values (
+    p_series_id, p_uid, p_role, p_origin, public.qb_public_tenant_id(), p_class_id, v_assess.id,
+    p_subj.curriculum_id, p_subj.id, coalesce(p_subj.subject_code, p_subj.title), p_subj.title,
+    p_grade, coalesce(nullif(p_title, ''), p_subj.title || ' Practice'),
+    p_date, p_tz, v_avail_at, v_due_at, p_qcount,
+    case when cardinality(p_topic_ids) > 0 then 'targeted' when p_role = 'teacher' then 'class_common' else 'general' end,
+    p_diff, p_topic_ids, p_target, p_late_policy, 'published', now()
+  ) returning * into v_sa;
+
+  if p_reward is not null and jsonb_typeof(p_reward) = 'object' and (p_reward->>'reward_type') is not null then
+    v_reward_type := p_reward->>'reward_type';
+    v_amount_minor := coalesce((p_reward->>'amount_minor')::bigint, 0);
+    v_noncash := nullif(trim(coalesce(p_reward->>'noncash_label', '')), '');
+    if v_reward_type = 'cash' and p_role = 'teacher' and not p_teacher_cash then
+      raise exception 'QB_TEACHER_CASH_REWARD_DISABLED';
+    end if;
+    insert into public.reward_rules(
+      issuer_user_id, issuer_role, scheduled_assignment_id, reward_type,
+      currency_code, amount_minor, noncash_label, min_score_pct, eligibility_policy
+    ) values (
+      p_uid, p_role, v_sa.id, v_reward_type, coalesce(nullif(p_reward->>'currency_code', ''), 'GHS'),
+      v_amount_minor, v_noncash, coalesce((p_reward->>'min_score_pct')::numeric, p_target, 80),
+      coalesce(nullif(p_reward->>'eligibility_policy', ''), 'first_on_time')
+    );
+  end if;
+
+  for v_sid in select unnest(p_student_ids) loop
+    select * into v_sp from public.student_profiles where user_id = v_sid;
+    insert into public.scheduled_assignment_allocations(
+      scheduled_assignment_id, student_id, student_user_id, class_id, origin, status, available_at, due_at
+    ) values (
+      v_sa.id, v_sp.id, v_sid, p_class_id, p_origin,
+      case when v_avail_at <= now() then 'available' else 'scheduled' end, v_avail_at, v_due_at
+    );
+    v_alloc_count := v_alloc_count + 1;
+
+    insert into public.notifications(recipient_user_id, recipient_role, type, title, message, entity_type, entity_id)
+    values (
+      v_sid, 'student'::public.qb_role, 'assignment', 'New learning scheduled: ' || p_subj.title,
+      p_qcount || ' questions scheduled for ' || to_char(p_date, 'Dy, DD Mon'), 'scheduled_assignment', v_sa.id
+    );
+  end loop;
+
+  return jsonb_build_object('assignment_id', v_sa.id, 'allocations', v_alloc_count);
+end $$;
+
 create or replace function public.qb_publish_scheduled_batch(p_payload jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -568,31 +707,19 @@ declare
   v_item jsonb;
   v_dates date[];
   v_date date;
-  v_dow integer;
   v_student_ids uuid[];
   v_sid uuid;
-  v_sp public.student_profiles;
   v_grade text;
   v_subj public.curriculum_nodes;
   v_qcount integer;
   v_avail integer;
-  v_assess public.assessments;
-  v_sa public.scheduled_assignments;
-  v_alloc public.scheduled_assignment_allocations;
-  v_avail_at timestamptz;
-  v_due_at timestamptz;
-  v_target numeric(5,2);
-  v_reward jsonb;
-  v_reward_type text;
-  v_amount_minor bigint;
-  v_noncash text;
-  v_late_policy text;
   v_diff text;
   v_topic_ids uuid[];
   v_class_id uuid;
   v_created_ids uuid[] := '{}';
   v_alloc_count integer := 0;
   v_teacher_cash boolean := false;
+  v_inst jsonb;
 begin
   if v_uid is null then raise exception 'QB_AUTHENTICATION_REQUIRED' using errcode = '42501'; end if;
   if v_role not in ('parent_guardian', 'teacher') then raise exception 'QB_FORBIDDEN' using errcode = '42501'; end if;
@@ -601,45 +728,23 @@ begin
   end if;
 
   if v_idem is not null then
-    select * into v_series from public.scheduled_assignment_series
-    where owner_user_id = v_uid and idempotency_key = v_idem;
+    select * into v_series from public.scheduled_assignment_series where owner_user_id = v_uid and idempotency_key = v_idem;
     if v_series.id is not null then
       return jsonb_build_object(
-        'idempotent_replay', true,
-        'series_id', v_series.id,
+        'idempotent_replay', true, 'series_id', v_series.id,
         'assignment_ids', coalesce((select jsonb_agg(id) from public.scheduled_assignments where series_id = v_series.id), '[]'::jsonb)
       );
     end if;
   end if;
 
-  -- Build bounded list of local dates
-  v_dates := '{}';
-  v_date := v_start_date;
-  while v_date <= v_end_date loop
-    v_dow := extract(isodow from v_date)::integer; -- 1=Mon..7=Sun
-    if v_rec_type = 'once' and v_date = v_start_date then
-      v_dates := array_append(v_dates, v_date);
-    elsif v_rec_type = 'weekdays' and v_dow between 1 and 5 then
-      v_dates := array_append(v_dates, v_date);
-    elsif v_rec_type = 'custom_days' and v_dow = any(v_rec_days) then
-      v_dates := array_append(v_dates, v_date);
-    end if;
-    v_date := v_date + 1;
-  end loop;
-
-  if cardinality(v_dates) = 0 then
-    raise exception 'QB_NO_DATES_MATCH_RECURRENCE';
-  end if;
-  if cardinality(v_dates) > 31 then
-    raise exception 'QB_RECURRENCE_LIMIT_EXCEEDED';
-  end if;
+  v_dates := quizbox_core.build_scheduled_dates(v_rec_type, v_rec_days, v_start_date, v_end_date);
+  if cardinality(v_dates) = 0 then raise exception 'QB_NO_DATES_MATCH_RECURRENCE'; end if;
+  if cardinality(v_dates) > 31 then raise exception 'QB_RECURRENCE_LIMIT_EXCEEDED'; end if;
 
   insert into public.scheduled_assignment_series(
-    owner_user_id, owner_role, origin, tenant_id, title, timezone,
-    recurrence_type, recurrence_days, start_date, end_date, idempotency_key
+    owner_user_id, owner_role, origin, tenant_id, title, timezone, recurrence_type, recurrence_days, start_date, end_date, idempotency_key
   ) values (
-    v_uid, v_role, v_origin, public.qb_public_tenant_id(),
-    coalesce(nullif(p_payload->>'title', ''), 'Scheduled Learning Plan'),
+    v_uid, v_role, v_origin, public.qb_public_tenant_id(), coalesce(nullif(p_payload->>'title', ''), 'Scheduled Learning Plan'),
     v_tz, v_rec_type, v_rec_days, v_start_date, v_end_date, v_idem
   ) returning * into v_series;
 
@@ -648,49 +753,32 @@ begin
   for v_item in select * from jsonb_array_elements(coalesce(p_payload->'items', '[]'::jsonb)) loop
     v_class_id := nullif(v_item->>'class_id', '')::uuid;
     v_student_ids := array(select jsonb_array_elements_text(coalesce(v_item->'student_user_ids', '[]'::jsonb))::uuid);
-
     if v_role = 'teacher' and v_class_id is not null and cardinality(v_student_ids) = 0 then
-      select array_agg(cm.student_user_id) into v_student_ids
-      from public.class_memberships cm
-      where cm.class_id = v_class_id and cm.status = 'active';
+      select array_agg(cm.student_user_id) into v_student_ids from public.class_memberships cm where cm.class_id = v_class_id and cm.status = 'active';
     end if;
+    if cardinality(coalesce(v_student_ids, '{}')) = 0 then raise exception 'QB_NO_RECIPIENTS'; end if;
 
-    if cardinality(coalesce(v_student_ids, '{}')) = 0 then
-      raise exception 'QB_NO_RECIPIENTS';
-    end if;
-
-    -- Verify authorization for every recipient
     for v_sid in select unnest(v_student_ids) loop
       if v_role = 'parent_guardian' then
-        if not quizbox_core.relationship_allows(v_uid, v_sid, 'can_view_progress') then
-          raise exception 'QB_FORBIDDEN' using errcode = '42501';
-        end if;
-      else
-        if not exists (
-          select 1 from public.class_memberships cm
-          join public.classes c on c.id = cm.class_id
-          join public.teacher_profiles tp on (tp.id = c.primary_teacher_id or tp.id = c.teacher_id)
-          where cm.student_user_id = v_sid and cm.status = 'active' and tp.user_id = v_uid
-            and (v_class_id is null or c.id = v_class_id)
-        ) then
-          raise exception 'QB_FORBIDDEN' using errcode = '42501';
-        end if;
+        if not quizbox_core.relationship_allows(v_uid, v_sid, 'can_view_progress') then raise exception 'QB_FORBIDDEN' using errcode = '42501'; end if;
+      elsif not exists (
+        select 1 from public.class_memberships cm join public.classes c on c.id = cm.class_id
+        join public.teacher_profiles tp on (tp.id = c.primary_teacher_id or tp.id = c.teacher_id)
+        where cm.student_user_id = v_sid and cm.status = 'active' and tp.user_id = v_uid and (v_class_id is null or c.id = v_class_id)
+      ) then
+        raise exception 'QB_FORBIDDEN' using errcode = '42501';
       end if;
     end loop;
 
     select * into v_subj from public.curriculum_nodes where id = (v_item->>'subject_node_id')::uuid and node_type = 'subject';
     if v_subj.id is null then raise exception 'QB_SUBJECT_NOT_FOUND'; end if;
-
     v_qcount := coalesce((v_item->>'question_count')::integer, 20);
     if v_qcount < 1 or v_qcount > 100 then raise exception 'QB_INVALID_QUESTION_COUNT'; end if;
 
     v_diff := coalesce(nullif(v_item->>'difficulty', ''), 'mixed');
     v_topic_ids := coalesce(array(select jsonb_array_elements_text(coalesce(v_item->'topic_node_ids', '[]'::jsonb))::uuid), '{}');
-    v_target := (v_item->>'target_score_pct')::numeric;
-    v_late_policy := coalesce(nullif(v_item->>'late_policy', ''), 'no_late_reward');
     v_grade := upper(coalesce(nullif(v_subj.canonical_grade_code, ''), nullif(v_subj.grade_code, ''), 'B7'));
 
-    -- Select distinct approved questions from subject (and optional topics)
     create temporary table qb_sched_pool on commit drop as
     with recursive down(id, topic_id, node_type, depth) as (
       select n.id, null::uuid, n.node_type, 0 from public.curriculum_nodes n where n.id = v_subj.id
@@ -699,138 +787,31 @@ begin
       from down d join public.curriculum_nodes c on c.parent_id = d.id where c.is_active and d.depth < 8
     )
     select distinct on (q.id) q.id as question_id, q.version, d.topic_id
-    from down d
-    join public.questions q on q.curriculum_node_id = d.id
-    where d.node_type = 'learning_indicator'
-      and q.status::text = 'active'
-      and lower(coalesce(q.validation_status, '')) in ('approved', 'validated')
-      and public.qb_question_is_available(q)
+    from down d join public.questions q on q.curriculum_node_id = d.id
+    where d.node_type = 'learning_indicator' and q.status::text = 'active'
+      and lower(coalesce(q.validation_status, '')) in ('approved', 'validated') and public.qb_question_is_available(q)
       and coalesce(q.source_type, '') not like 'DEV\_%'
       and (cardinality(v_topic_ids) = 0 or d.topic_id = any(v_topic_ids))
       and (v_diff = 'mixed' or lower(coalesce(q.difficulty_code, q.difficulty_label, '')) = lower(v_diff));
 
     select count(*) into v_avail from qb_sched_pool;
-    if v_avail < v_qcount then
-      drop table if exists qb_sched_pool;
-      raise exception 'QB_INSUFFICIENT_QUESTIONS';
-    end if;
+    if v_avail < v_qcount then drop table if exists qb_sched_pool; raise exception 'QB_INSUFFICIENT_QUESTIONS'; end if;
 
     for v_date in select unnest(v_dates) loop
-      -- Local day start/end in user timezone (exclusive next-day midnight boundary)
-      v_avail_at := ((v_date::text || ' 00:00:00')::timestamp at time zone v_tz);
-      v_due_at := (((v_date + 1)::text || ' 00:00:00')::timestamp at time zone v_tz);
-
-      insert into public.assessments(
-        assessment_type, owner_role, owner_user_id, subject_code, subject_name,
-        grade, grade_code, question_count, difficulty, time_limit_minutes,
-        max_attempts, allow_resume, auto_submit, pass_percent, opens_at, expires_at,
-        instructions, tenant_id, reference_type
-      ) values (
-        'PRACTICE',
-        case when v_role = 'teacher' then 'teacher'::public.qb_role else 'sponsor'::public.qb_role end,
-        v_uid,
-        coalesce(v_subj.subject_code, v_subj.title),
-        v_subj.title,
-        case when exists (select 1 from pg_catalog.pg_enum e where e.enumtypid = 'public.qb_grade'::regtype and e.enumlabel = v_grade)
-             then v_grade::public.qb_grade else 'B7'::public.qb_grade end,
-        v_grade,
-        v_qcount,
-        v_diff,
-        greatest(10, v_qcount * 2),
-        case when v_role = 'teacher' then 1 else 3 end,
-        true,
-        true,
-        coalesce(v_target, 50),
-        v_avail_at,
-        case when v_late_policy = 'block_late' then v_due_at else null end,
-        coalesce(nullif(v_item->>'title', ''), v_subj.title || ' · ' || to_char(v_date, 'Dy, DD Mon')),
-        public.qb_public_tenant_id(),
-        'SCHEDULED_ASSIGNMENT'
-      ) returning * into v_assess;
-
-      -- Freeze distinct question snapshot set
-      insert into public.assessment_questions(
-        assessment_id, question_id, question_order, question_text_snapshot,
-        option_a_snapshot, option_b_snapshot, option_c_snapshot, option_d_snapshot,
-        correct_answer_snapshot, marks_snapshot, question_content_snapshot,
-        answer_type_snapshot, answer_spec_snapshot
-      )
-      select v_assess.id, q.id, row_number() over (),
-        q.question_text, q.option_a, q.option_b, q.option_c, q.option_d,
-        q.correct_answer, coalesce(q.marks, 1), q.question_content,
-        coalesce(q.answer_type, 'multiple_choice'), q.answer_spec
-      from (select question_id from qb_sched_pool order by random() limit v_qcount) pick
-      join public.questions q on q.id = pick.question_id;
-
-      insert into public.scheduled_assignments(
-        series_id, owner_user_id, owner_role, origin, tenant_id, class_id, assessment_id,
-        curriculum_id, subject_node_id, subject_code, subject_name, grade_code, title,
-        local_date, timezone, available_at, due_at, question_count, selection_mode,
-        difficulty, topic_node_ids, target_score_pct, late_policy, status, frozen_at
-      ) values (
-        v_series.id, v_uid, v_role, v_origin, public.qb_public_tenant_id(), v_class_id, v_assess.id,
-        v_subj.curriculum_id, v_subj.id, coalesce(v_subj.subject_code, v_subj.title), v_subj.title,
-        v_grade,
-        coalesce(nullif(v_item->>'title', ''), v_subj.title || ' Practice'),
-        v_date, v_tz, v_avail_at, v_due_at, v_qcount,
-        case when cardinality(v_topic_ids) > 0 then 'targeted' when v_role = 'teacher' then 'class_common' else 'general' end,
-        v_diff, v_topic_ids, v_target, v_late_policy, 'published', now()
-      ) returning * into v_sa;
-
-      v_created_ids := array_append(v_created_ids, v_sa.id);
-
-      -- Optional reward rule
-      v_reward := v_item->'reward';
-      if v_reward is not null and jsonb_typeof(v_reward) = 'object' and (v_reward->>'reward_type') is not null then
-        v_reward_type := v_reward->>'reward_type';
-        v_amount_minor := coalesce((v_reward->>'amount_minor')::bigint, 0);
-        v_noncash := nullif(trim(coalesce(v_reward->>'noncash_label', '')), '');
-        if v_reward_type = 'cash' and v_role = 'teacher' and not v_teacher_cash then
-          raise exception 'QB_TEACHER_CASH_REWARD_DISABLED';
-        end if;
-        insert into public.reward_rules(
-          issuer_user_id, issuer_role, scheduled_assignment_id, reward_type,
-          currency_code, amount_minor, noncash_label, min_score_pct, eligibility_policy
-        ) values (
-          v_uid, v_role, v_sa.id, v_reward_type,
-          coalesce(nullif(v_reward->>'currency_code', ''), 'GHS'),
-          v_amount_minor, v_noncash,
-          coalesce((v_reward->>'min_score_pct')::numeric, v_target, 80),
-          coalesce(nullif(v_reward->>'eligibility_policy', ''), 'first_on_time')
-        );
-      end if;
-
-      -- Recipient allocations + in-app notification
-      for v_sid in select unnest(v_student_ids) loop
-        select * into v_sp from public.student_profiles where user_id = v_sid;
-        insert into public.scheduled_assignment_allocations(
-          scheduled_assignment_id, student_id, student_user_id, class_id, origin,
-          status, available_at, due_at
-        ) values (
-          v_sa.id, v_sp.id, v_sid, v_class_id, v_origin,
-          case when v_avail_at <= now() then 'available' else 'scheduled' end,
-          v_avail_at, v_due_at
-        ) returning * into v_alloc;
-        v_alloc_count := v_alloc_count + 1;
-
-        insert into public.notifications(recipient_user_id, recipient_role, type, title, message, entity_type, entity_id)
-        values (
-          v_sid, 'student'::public.qb_role, 'assignment',
-          'New learning scheduled: ' || v_subj.title,
-          v_qcount || ' questions scheduled for ' || to_char(v_date, 'Dy, DD Mon'),
-          'scheduled_assignment', v_sa.id
-        );
-      end loop;
+      v_inst := quizbox_core.publish_scheduled_date_instance(
+        v_uid, v_role, v_origin, v_series.id, v_tz, v_date, v_class_id, v_subj, v_grade, v_qcount, v_diff, v_topic_ids,
+        (v_item->>'target_score_pct')::numeric, coalesce(nullif(v_item->>'late_policy', ''), 'no_late_reward'),
+        v_item->>'title', v_item->'reward', v_student_ids, v_teacher_cash
+      );
+      v_created_ids := array_append(v_created_ids, (v_inst->>'assignment_id')::uuid);
+      v_alloc_count := v_alloc_count + coalesce((v_inst->>'allocations')::integer, 0);
     end loop;
-
     drop table if exists qb_sched_pool;
   end loop;
 
   return jsonb_build_object(
-    'idempotent_replay', false,
-    'series_id', v_series.id,
-    'assignment_ids', to_jsonb(v_created_ids),
-    'allocations_created', v_alloc_count
+    'idempotent_replay', false, 'series_id', v_series.id,
+    'assignment_ids', to_jsonb(v_created_ids), 'allocations_created', v_alloc_count
   );
 end $$;
 
