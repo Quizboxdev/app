@@ -1,0 +1,46 @@
+# Automatic dependency updates. Each update arrives as a pull request, so CI (type check, lint, tests, build, advisory check) runs on it before anyone merges.
+# Minor and patch updates are grouped into one weekly pull request to keep the review load small. Major versions of the framework are never proposed
+# automatically: they are planned upgrades (see docs/DILIGENCE_OVERVIEW.md, "Open risks").
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Africa/Accra
+    open-pull-requests-limit: 5
+    labels: ["dependencies"]
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "next"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # Planned upgrades, not automatic ones: @types/node must match the Node version CI and the host run (22); eslint-config-next must match the Next major (15);
+      # @supabase/ssr 0.x minors change the sign-in cookie handling and its types, so they are upgraded by hand with a sign-in test.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint-config-next"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@supabase/ssr"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # eslint 10 is not compatible with eslint-config-next 15 (peer range stops at eslint 9), so its PRs fail the install step; it moves with the Next upgrade.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      # @next/env follows the Next major (15 today); a 16 bump is a planned Next upgrade, not an automatic one.
+      - dependency-name: "@next/env"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    labels: ["dependencies", "ci"]

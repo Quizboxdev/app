@@ -1,22 +1,26 @@
-"use client";
+﻿"use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import StatusBadge from "@/components/StatusBadge";
+import HelpLink from "@/components/help/HelpLink";
+import { formatDateTime, isUuid } from "@/lib/format";
 import { bootstrapUser } from "@/lib/auth";
-import { getStudentClassroom, joinClass } from "@/lib/api/student";
-import { startAttempt } from "@/lib/api/assessment";
+import { getStudentClassCards, getStudentClassroom, joinClass, type ClassCard } from "@/lib/api/student";
+import SourceChip from "@/components/SourceChip";
+import { countBySource, filterBySource, type SourceFilter } from "@/lib/learning/work-source";
 
 export default function StudentClassroomPage() {
-  const router = useRouter();
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState("");
   const [studentId, setStudentId] = useState("");
   const [joinCode, setJoinCode] = useState("");
   const [notice, setNotice] = useState("");
-  const [startingId, setStartingId] = useState<string | null>(null);
+  const [source, setSource] = useState<SourceFilter>("all");
+  const [cards, setCards] = useState<Record<string, ClassCard>>({});
 
   async function refresh(id: string) {
     setData(await getStudentClassroom(id));
+    setCards(await getStudentClassCards());
   }
 
   useEffect(() => {
@@ -28,6 +32,7 @@ export default function StudentClassroomPage() {
         return getStudentClassroom(studentId);
       })
       .then(setData)
+      .then(() => getStudentClassCards().then(setCards))
       .catch((e) => setError(e.message));
   }, []);
 
@@ -36,7 +41,8 @@ export default function StudentClassroomPage() {
     setError(""); setNotice("");
     try {
       const result: any = await joinClass(joinCode);
-      setNotice(`Joined ${result.class_name}.`);
+      const already = (data?.memberships ?? []).some((m: any) => m.class_id === result.class_id && m.status === "active");
+      setNotice(already ? `You are already in ${result.class_name}.` : `Joined ${result.class_name}.`);
       setJoinCode("");
       await refresh(studentId);
     } catch (reason: any) {
@@ -45,23 +51,24 @@ export default function StudentClassroomPage() {
   }
 
   if (error && !data) return <div className="qb-card qb-error" role="alert">{error}</div>;
-  if (!data) return <div>Loading classroom…</div>;
+  if (!data) return <div className="qb-card qb-empty" aria-busy="true">Loading classroom…</div>;
 
   return (
     <>
       <div className="qb-page-head">
         <div>
-          <h1>Classroom</h1>
-          <p>Your joined classes and teacher assignments.</p>
+          <h1>Assignments</h1>
+          <p>Work from your teachers and the classes you have joined.</p>
         </div>
+        <HelpLink slug="join-a-class" label="How to join a class" />
       </div>
 
       <form className="qb-card qb-form" onSubmit={submitJoin}>
         {error && <p className="qb-error" role="alert">{error}</p>}
         <h2>Join a class</h2>
         <div className="qb-actions">
-          <input aria-label="Class join code" style={{ minHeight: 44 }} placeholder="QB7-X4T9" value={joinCode} onChange={(event) => setJoinCode(event.target.value.toUpperCase())} required />
-          <button className="qb-btn" style={{ minHeight: 44 }} type="submit">Join class</button>
+          <input aria-label="Class join code" placeholder="QB7-X4T9" value={joinCode} onChange={(event) => setJoinCode(event.target.value.toUpperCase())} required />
+          <button className="qb-btn" type="submit">Join class</button>
         </div>
         {notice && <p>{notice}</p>}
       </form>
@@ -74,57 +81,33 @@ export default function StudentClassroomPage() {
               <div className="qb-row" key={row.id}>
                 <div className="qb-row-main">
                   <strong>{row.classes?.class_name ?? "Class"}</strong>
-                  <span>
-                    {row.classes?.grade ?? ""} · {row.status}
-                  </span>
+                  <span>{[row.classes?.grade_label ?? row.classes?.grade ?? "Class", cards[row.class_id]?.teacher_name ? `Teacher: ${cards[row.class_id].teacher_name}` : null].filter(Boolean).join(" · ")}</span>
+                  {cards[row.class_id] && <span className="qb-muted qb-small">{cards[row.class_id].learners} learner{cards[row.class_id].learners === 1 ? "" : "s"} · {cards[row.class_id].open_assignments} open assignment{cards[row.class_id].open_assignments === 1 ? "" : "s"}</span>}
                 </div>
+                <StatusBadge status={row.status} />
               </div>
             ))}
             {!data.memberships.length && (
-              <div className="qb-muted">No classes joined.</div>
+              <div className="qb-empty"><strong>No classes yet</strong>Enter the join code your teacher gave you.</div>
             )}
           </div>
         </div>
 
         <div className="qb-card">
           <h2>Assignments</h2>
+          {(() => { const n = countBySource<any>(data.assignments); return n.family > 0 ? <div className="qb-chip-row" role="group" aria-label="Show work from" style={{ marginBottom: 8 }}>
+            {([["all", "All"], ["school", "School"], ["family", "Family"]] as const).map(([k, l]) => <button key={k} type="button" className="qb-chip" aria-pressed={source === k} onClick={() => setSource(k)}>{l} ({n[k]})</button>)}</div> : null; })()}
           <div className="qb-list">
-            {data.assignments.map((row: any) => (
+            {filterBySource<any>(data.assignments, source).map((row: any) => (
               <div className="qb-row" key={row.id}>
                 <div className="qb-row-main">
-                  <strong>{row.title ?? "Assignment"}</strong>
-                  <span>
-                    {row.subject_code ?? ""}{" "}
-                    {row.due_at
-                      ? `· Due ${new Date(row.due_at).toLocaleString()}`
-                      : ""}
-                  </span>
+                  <strong>{row.title ?? "Assignment"}</strong><SourceChip row={row} />
+                  <span>{[isUuid(row.subject_code) ? null : row.subject_code, row.due_at ? `Due ${formatDateTime(row.due_at)}` : "No due date"].filter(Boolean).join(" · ")}</span>
                 </div>
-                {row.assessment_id && (
-                  <button
-                    type="button"
-                    className="qb-btn secondary"
-                    style={{ minHeight: 44 }}
-                    disabled={startingId === row.id}
-                    onClick={async () => {
-                      setStartingId(row.id);
-                      setError("");
-                      try {
-                        const res = await startAttempt({ assessmentId: row.assessment_id, assignmentId: row.id, classId: row.class_id });
-                        router.push(`/student/attempt/${res.attempt_id}`);
-                      } catch (err: any) {
-                        setError(err?.message ?? "Could not start assignment.");
-                        setStartingId(null);
-                      }
-                    }}
-                  >
-                    {startingId === row.id ? "Starting…" : "Start"}
-                  </button>
-                )}
               </div>
             ))}
             {!data.assignments.length && (
-              <div className="qb-muted">No assignments available.</div>
+              <div className="qb-empty"><strong>No assignments yet</strong>Assignments from your classes appear here.</div>
             )}
           </div>
         </div>

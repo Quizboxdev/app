@@ -11,6 +11,7 @@ import { reviewPage, WAVE_ONE_REVIEW_INDICATORS } from "@/lib/content/factory/re
 import SmeReviewWorkbench from "@/components/SmeReviewWorkbench";
 import { listCurricula } from "@/lib/api/curriculum";
 import { listAuthorizedSources, type SourceOption } from "@/lib/api/content-context";
+import { Kpi, num } from "@/components/admin/DataViz";
 
 type View = "review" | "coverage" | "batches";
 const initialFilters = { search: "", curriculum: "", grade: "", subject: "", indicator: "", reviewStatus: "", validation: "", node: "", source: "production", status: "review", difficulty: "", cognitive: "", type: "", batch: "" };
@@ -101,20 +102,27 @@ export default function AdminContentPage() {
     catch (e) { setError(userFacingError(e)); } finally { setBusy(false); }
   };
   const q = detail?.question;
-  return <div className="qb-content-ops">
-    <div className="qb-page-head"><h1>Content Operations</h1><button type="button" onClick={() => void load()} title="Refresh" aria-label="Refresh" disabled={loading}><RefreshCw size={18}/></button></div>
+  return <div className="qb-content-ops dx-page">
+    <div className="dx-head"><div><h1>Content Operations</h1><p>Review questions, check curriculum coverage and follow loaded batches.</p></div><div className="dx-actions"><button type="button" className="dx-btn" onClick={() => void load()} title="Refresh" aria-label="Refresh" disabled={loading}><RefreshCw size={14}/> Refresh</button></div></div>
+    <div className="dx-kpis">
+      <Kpi label={view === "review" ? "Questions in this view" : view === "coverage" ? "Curriculum nodes" : "Batches"} value={loading && !total ? "—" : num(total)} />
+      <Kpi label="Page" value={`${page} of ${Math.max(1, Math.ceil(total / 25))}`} />
+      {view === "coverage" && <Kpi label="Below target" value={num(Number(summary.belowTarget ?? 0))} tone={Number(summary.belowTarget ?? 0) > 0 ? "warn" : "default"} />}
+      {view === "coverage" && <Kpi label="Pending review" value={num(Number(summary.reviewQueue ?? 0))} tone={Number(summary.reviewQueue ?? 0) > 0 ? "warn" : "default"} />}
+      {view === "coverage" && <Kpi label="Production approved" value={num(Number(summary.productionApproved ?? 0))} />}
+    </div>
     <nav className="qb-content-tabs" aria-label="Content views">{(["review", "coverage", "batches"] as View[]).map((item) => <button key={item} type="button" disabled={busy} aria-current={view === item ? "page" : undefined} onClick={() => selectView(item)}>{ { review: "Editorial Review", coverage: "Curriculum Coverage", batches: "Batches" }[item]}</button>)}</nav>
     {error && <p role="alert" className="qb-error">{error}</p>}{notice && <p role="status">{notice}</p>}
     {view === "review" && <label>Wave 1 indicator<select disabled={busy} value={WAVE_ONE_REVIEW_INDICATORS.some(i=>i.code===applied.indicator)?applied.indicator:""} onChange={e=>{const indicator=WAVE_ONE_REVIEW_INDICATORS.find(i=>i.code===e.target.value);const next={...initialFilters,subject:indicator?.subject??"",indicator:indicator?.code??"",grade:"SHS1"};setFilters(next);setApplied(next);setPage(1);setDetail(null);}}><option value="">All production subjects</option>{WAVE_ONE_REVIEW_INDICATORS.map(i=><option key={i.code} value={i.code}>{i.subject} / {i.code}</option>)}</select></label>}
     {view !== "batches" && <form className="qb-content-filters" onSubmit={(e) => { e.preventDefault(); setApplied(filters); setPage(1); setBranch([]); }}>
       <label>Curriculum<select disabled={busy} value={filters.curriculum} onChange={event => setFilters({ ...filters,curriculum:event.target.value })}><option value="">Select curriculum</option>{curricula.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
-      {["search", "grade", "subject", ...(view === "review" ? ["indicator", "node", "source", "cognitive", "batch"] : [])].map((name) => <label key={name}>{({ indicator: "Indicator code", node: "Curriculum node ID", batch: "Batch ID" } as Record<string, string>)[name] ?? name}<input disabled={busy} value={filters[name as keyof typeof filters]} onChange={(e) => setFilters({ ...filters, [name]: e.target.value })}/></label>)}
+      {["search", "grade", "subject", ...(view === "review" ? ["indicator", "node", "source", "cognitive", "batch"] : [])].map((name) => <label key={name}>{({ search: "Search", grade: "Grade", subject: "Subject", indicator: "Indicator code", node: "Curriculum node ID", source: "Source", cognitive: "Cognitive level", batch: "Batch ID" } as Record<string, string>)[name] ?? name}<input disabled={busy} placeholder={({ search: "Question text", grade: "e.g. B7", subject: "e.g. COMPUTING", indicator: "e.g. B10.2.4.1.1", source: "production", cognitive: "e.g. Understand" } as Record<string, string>)[name]} value={filters[name as keyof typeof filters]} onChange={(e) => setFilters({ ...filters, [name]: e.target.value })}/></label>)}
       {view === "review" && <><label>Review status<select disabled={busy} value={filters.reviewStatus} onChange={e=>setFilters({...filters,reviewStatus:e.target.value})}><option value="">All</option>{["active","inactive"].map(s=><option key={s}>{s}</option>)}</select></label><label>Validation flags<select disabled={busy} value={filters.validation} onChange={e=>setFilters({...filters,validation:e.target.value})}><option value="">All</option><option value="clear">No warnings</option><option value="flagged">Warnings / duplicates</option></select></label></>}
       {view === "review" && <><label>Editorial state<select value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}><option value="">All</option>{EDITORIAL_STATES.map((s) => <option key={s}>{s}</option>)}</select></label><label>Difficulty<select value={filters.difficulty} onChange={(e) => setFilters({ ...filters, difficulty: e.target.value })}><option value="">All</option>{["easy","medium","hard"].map((s) => <option key={s}>{s}</option>)}</select></label><label>Question type<select value={filters.type} onChange={(e) => setFilters({ ...filters, type: e.target.value })}><option value="">All</option>{["SINGLE_CHOICE","TRUE_FALSE","MULTIPLE_CHOICE","NUMERIC","FRACTION","SHORT_TEXT","EXPRESSION"].map((s) => <option key={s}>{s}</option>)}</select></label></>}
       <button type="submit" disabled={busy}>Apply Filters</button>
     </form>}
     {view === "coverage" && <>
-      <CoverageTargetEditor onSaved={load}/>
+      <CoverageTargetEditor onSaved={load} curricula={curricula}/>
       <dl className="qb-content-metrics">{Object.entries(summary).map(([name, value]) => <div key={name}><dt>{({rejected:"Rejected",belowTarget:"Below Target",reviewQueue:"Pending Review",zeroApproved:"Zero Approved",meetingTarget:"Meeting Target",totalIndicators:"Indicators",fixtureQuestions:"Fixtures",productionApproved:"Production Approved",duplicateCandidates:"Duplicate Candidates"} as Record<string,string>)[name] ?? name}</dt><dd>{value}</dd></div>)}</dl>
       {branch.length > 0 && <div className="qb-page-head"><button type="button" aria-label="Parent curriculum level" title="Parent curriculum level" onClick={() => { setBranch(branch.slice(0,-1)); setPage(1); }}><ArrowLeft size={18}/></button><span>{branch.map((b) => b.title).join(" / ")}</span></div>}
     </>}

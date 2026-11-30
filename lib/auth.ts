@@ -12,6 +12,8 @@ export function getHomeRouteForRole(role: string) {
       return "/parent";
     case "SPONSOR":
       return "/sponsor";
+    case "PARENT":
+      return "/family";
     default:
       return "/student";
   }

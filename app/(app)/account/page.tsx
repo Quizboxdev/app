@@ -1,13 +1,17 @@
-"use client";
+﻿"use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { getMyAccount, listSignupCountries, requestMarketChange, type Account, type SignupCountry } from "@/lib/api/markets";
 import { userFacingError } from "@/lib/errors";
+import { gradeDisplay } from "@/lib/curriculum/grade-label";
+import PushToggle from "@/components/PushToggle";
+import StudentProfileEditor from "@/components/account/StudentProfileEditor";
+import TeacherProfileEditor from "@/components/account/TeacherProfileEditor";
 
 export default function AccountPage() {
-  const [account, setAccount] = useState<Account | null>(null), [countries, setCountries] = useState<SignupCountry[]>([]);
+  const [account, setAccount] = useState<Account | null>(null), [countries, setCountries] = useState<SignupCountry[]>([]), [markets, setMarkets] = useState<SignupCountry[]>([]);
   const [target, setTarget] = useState(""), [reason, setReason] = useState(""), [error, setError] = useState(""), [notice, setNotice] = useState(""), [busy, setBusy] = useState(false);
-  const load = useCallback(async () => { setAccount(await getMyAccount()); setCountries((await listSignupCountries()).filter((c) => c.available)); }, []);
+  const load = useCallback(async () => { setAccount(await getMyAccount()); const all = await listSignupCountries(); setMarkets(all); setCountries(all.filter((c) => c.available)); }, []);
   useEffect(() => { void load().catch((cause) => setError(userFacingError(cause))); }, [load]);
 
   async function submit(event: FormEvent) {
@@ -15,24 +19,19 @@ export default function AccountPage() {
     try { await requestMarketChange(target, reason); setNotice("Request sent. A QuizBox administrator will review it; your curriculum stays the same until then."); setReason(""); await load(); }
     catch (cause) { setError(userFacingError(cause)); } finally { setBusy(false); }
   }
+  const config = markets.find((c) => c.market_id === account?.primary_market?.id);   // this learner's class levels and subjects, from their own market
   if (!account) return error ? <p className="qb-error" role="alert">{error}</p> : <p>Loading account…</p>;
-  const rows: Array<[string, string]> = [
-    ["Name", account.full_name], ["Email", account.email], ["Role", account.role], ["Country", account.country ?? "-"],
-    ["Primary market", account.primary_market?.name ?? "-"], ["Active market", account.active_market?.name ?? "-"],
-    ["Authorized markets", account.authorized_markets.map((m) => m.name + (m.primary ? " (primary)" : "")).join(", ") || "-"],
-    ["Language / locale", account.primary_market?.locale ?? "-"], ["School / institution", account.school_name ?? "-"],
-    ...(account.student ? [["Grade", account.student.grade_code ?? "-"], ["Education level", account.student.education_level ?? "-"]] as Array<[string, string]> : []),
-    ...(account.teacher ? [["Subjects taught", account.teacher.subjects.join(", ") || "-"], ["Grades taught", account.teacher.grade_codes.join(", ") || "-"]] as Array<[string, string]> : []),
-  ];
   return (
     <>
       <div className="qb-page-head" style={{ marginBottom: '2rem' }}>
         <div>
           <h1>Account</h1>
-          <p>Manage your identity, market access, and teaching profile.</p>
+          <p>{account.teacher ? "Manage your identity, market access, and teaching profile." : account.student ? "Manage your identity, market access, and learner profile." : "Manage your identity and market access."}</p>
         </div>
       </div>
       
+      <div style={{ marginBottom: '1.5rem' }}><PushToggle /></div>
+
       <div className="qb-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(20rem, 1fr))', alignItems: 'start', gap: '1.5rem', marginBottom: '2rem' }}>
         <div className="qb-card" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <div style={{ paddingBottom: '1rem', borderBottom: '1px solid var(--qb-border)' }}>
@@ -97,16 +96,21 @@ export default function AccountPage() {
                 <dl className="qb-field" style={{ gap: '0.25rem' }}>
                   <dt className="qb-muted qb-small">Grades Taught</dt><dd style={{ margin: 0, fontSize: '0.875rem' }}>{account.teacher.grade_codes.join(", ") || "-"}</dd>
                 </dl>
+                <TeacherProfileEditor current={{ full_name: account.full_name, school_name: account.school_name, subjects: account.teacher.subjects, grade_codes: account.teacher.grade_codes }} grades={config?.grades ?? []} subjects={config?.subjects ?? []} onSaved={() => void load().catch((cause) => setError(userFacingError(cause)))} />
               </>
             )}
             {account.student && (
               <>
                 <dl className="qb-field" style={{ gap: '0.25rem' }}>
-                  <dt className="qb-muted qb-small">Education Level</dt><dd style={{ margin: 0, fontSize: '0.875rem' }}>{account.student.education_level ?? "-"}</dd>
+                  <dt className="qb-muted qb-small">Education Level</dt><dd style={{ margin: 0, fontSize: '0.875rem' }}>{config?.education_levels.find((l) => l.code === account.student!.education_level)?.label ?? account.student.education_level ?? "-"}</dd>
                 </dl>
                 <dl className="qb-field" style={{ gap: '0.25rem' }}>
-                  <dt className="qb-muted qb-small">Grade</dt><dd style={{ margin: 0, fontSize: '0.875rem' }}>{account.student.grade_code ?? "-"}</dd>
+                  <dt className="qb-muted qb-small">Grade</dt><dd style={{ margin: 0, fontSize: '0.875rem' }}>{gradeDisplay(config?.grades.find((g) => g.code === account.student!.grade_code)?.label, account.student.grade_code)}</dd>
                 </dl>
+                <dl className="qb-field" style={{ gap: '0.25rem' }}>
+                  <dt className="qb-muted qb-small">Subjects</dt><dd style={{ margin: 0, fontSize: '0.875rem' }}>{account.student.subjects.map((c) => config?.subjects.find((s) => s.code === c)?.label ?? c).join(", ") || "-"}</dd>
+                </dl>
+                <StudentProfileEditor current={{ grade_code: account.student.grade_code, school_name: account.school_name, subjects: account.student.subjects }} grades={config?.grades ?? []} subjects={config?.subjects ?? []} onSaved={() => void load().catch((cause) => setError(userFacingError(cause)))} />
               </>
             )}
           </div>
@@ -129,8 +133,8 @@ export default function AccountPage() {
         ) : (
           <form className="qb-form" style={{ gap: '1.25rem', marginTop: 0 }} onSubmit={submit}>
             <div className="qb-field">
-              <label>New country</label>
-              <select value={target} onChange={(e) => setTarget(e.target.value)} required>
+              <label htmlFor="account-new-country">New country</label>
+              <select id="account-new-country" value={target} onChange={(e) => setTarget(e.target.value)} required>
                 <option value="">Select country</option>
                 {countries.filter((c) => c.market_id !== account.primary_market?.id).map((c) => (
                   <option key={c.country_code} value={c.market_id ?? ""}>{c.country}</option>
@@ -138,8 +142,8 @@ export default function AccountPage() {
               </select>
             </div>
             <div className="qb-field">
-              <label>Reason</label>
-              <textarea rows={3} placeholder="Please explain why you need to change your market..." value={reason} onChange={(e) => setReason(e.target.value)} minLength={3} required />
+              <label htmlFor="account-change-reason">Reason</label>
+              <textarea id="account-change-reason" rows={3} placeholder="Please explain why you need to change your market..." value={reason} onChange={(e) => setReason(e.target.value)} minLength={3} required />
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
               <button className="qb-btn" disabled={busy} style={{ minWidth: '10rem' }}>

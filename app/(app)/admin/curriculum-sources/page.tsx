@@ -1,7 +1,9 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { fetchSources, importPackage, previewPackage, sourceRegistry, type PreviewGroup, type RegistryRow, type SourceMarket } from "@/lib/api/sources";
+import { fetchSources, importPackage, previewPackage, releaseSourceFile, sourceRegistry, supplySourceFile, type PreviewGroup, type RegistryRow, type SourceMarket } from "@/lib/api/sources";
 import { parsePackage, type ParsedPackage } from "@/lib/content/sources/package";
+import { describeErrorMessage } from "@/lib/errors";
+import { Kpi, num } from "@/components/admin/DataViz";
 
 const STATUSES = ["IMPORTED", "FETCHED", "EXTRACTED", "MAPPED", "NEEDS_REVIEW", "APPROVED", "ACTIVE", "SUPERSEDED", "REJECTED", "DIRECT_PDF_PENDING"];
 const ALL = "__ALL__";
@@ -15,8 +17,9 @@ export default function CurriculumSourcesPage() {
   const [rows, setRows] = useState<RegistryRow[]>([]), [byStatus, setByStatus] = useState<Record<string, number>>({}), [packages, setPackages] = useState<any[]>([]), [readiness, setReadiness] = useState<Readiness[]>([]);
   const [filters, setFilters] = useState({ country_id: "", market_id: "", authority_id: "", curriculum_id: "", level: "", subject: "", status: "" });
   const [notes, setNotes] = useState<Record<string, string>>({}), [rights, setRights] = useState<Record<string, boolean>>({}), [urls, setUrls] = useState<Record<string, string>>({}), [domains, setDomains] = useState<Record<string, string>>({});
+  const [picked, setPicked] = useState<Record<string, File | undefined>>({});
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
-  const act = useCallback(async (work: () => Promise<unknown>, message?: string) => { setBusy(true); setError(""); setNotice(""); try { await work(); if (message) setNotice(message); } catch (cause) { setError((cause as Error).message); } finally { setBusy(false); } }, []);
+  const act = useCallback(async (work: () => Promise<unknown>, message?: string) => { setBusy(true); setError(""); setNotice(""); try { await work(); if (message) setNotice(message); } catch (cause) { setError(describeErrorMessage((cause as Error).message)); } finally { setBusy(false); } }, []);
   const loadRegistry = useCallback(async () => {
     const list = await sourceRegistry<{ rows: RegistryRow[]; by_status: Record<string, number>; packages: any[] }>("list", filters);
     setRows(list.rows); setByStatus(list.by_status); setPackages(list.packages);
@@ -41,9 +44,18 @@ export default function CurriculumSourcesPage() {
   const runFetch = (market?: string) => act(async () => { const result = await fetchSources({ market_id: market || filters.market_id || undefined, limit: 3 }); await loadRegistry();
     setNotice(`Fetched ${result.outcomes.filter((o) => o.status === "NEEDS_REVIEW").length} of ${result.claimed}: ${result.outcomes.map((o) => `${o.title} ${o.error ?? o.status}`).join("; ") || "nothing eligible"}.`); });
 
-  return <>
-    <div className="qb-page-head"><div><h1>Curriculum sources</h1><p>Import official curriculum source packs per country, review every source, then activate it for that market only.</p></div></div>
-    {error && <p className="qb-error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
+  const total = Object.values(byStatus).reduce((a, b) => a + Number(b), 0);
+  return <div className="dx-page">
+    <div className="dx-head"><div><h1>Curriculum sources</h1><p>Import official curriculum source packs per country, review every source, then activate it for that market only.</p></div></div>
+    <div className="dx-kpis">
+      <Kpi label="Sources registered" value={num(total)} />
+      <Kpi label="Needs review" value={num(byStatus.NEEDS_REVIEW ?? 0)} tone={(byStatus.NEEDS_REVIEW ?? 0) > 0 ? "warn" : "default"} />
+      <Kpi label="Approved, not active" value={num(byStatus.APPROVED ?? 0)} tone={(byStatus.APPROVED ?? 0) > 0 ? "warn" : "default"} />
+      <Kpi label="Active" value={num(byStatus.ACTIVE ?? 0)} />
+      <Kpi label="Direct PDF pending" value={num(byStatus.DIRECT_PDF_PENDING ?? 0)} />
+      <Kpi label="Markets ready" value={`${readiness.filter((r) => r.ready).length} of ${readiness.length}`} />
+    </div>
+    {error && <div className="dx-alert error" role="alert">{error}</div>}{notice && <div className="dx-alert ok" role="status">{notice}</div>}
 
     <section className="qb-card"><h2>Bulk import</h2>
       <div className="qb-content-filters">
@@ -102,7 +114,14 @@ export default function CurriculumSourcesPage() {
               <label className="qb-small">Review note<input value={notes[r.id] ?? ""} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })}/></label>
               <label className="qb-small"><input type="checkbox" checked={rights[r.id] ?? false} onChange={(e) => setRights({ ...rights, [r.id]: e.target.checked })}/>Official publication; QuizBox may use it as a curriculum source</label>
               <button className="qb-btn" disabled={busy} onClick={() => rowAction("review", r, { decision: "approve", note: notes[r.id] ?? "", rights_confirmed: rights[r.id] ?? false })}>Approve</button>
-              <button className="qb-btn secondary" disabled={busy} onClick={() => rowAction("review", r, { decision: "reject", note: notes[r.id] ?? "" })}>Reject</button></div>}
+              <button className="qb-btn secondary" disabled={busy} onClick={() => rowAction("review", r, { decision: "reject", note: notes[r.id] ?? "" })}>Reject</button>
+              <button className="qb-btn secondary" disabled={busy || (notes[r.id] ?? "").trim().length < 3} title="The attached file is the wrong document: clear it so the correct PDF can be supplied" onClick={() => act(async () => { await releaseSourceFile(r.id, notes[r.id] ?? ""); await loadRegistry(); await loadReadiness(markets); }, `${r.title}: file released. Supply the correct PDF.`)}>Release file</button></div>}
+            {r.status === "REJECTED" && <div className="qb-content-filters">
+              <label className="qb-small">Why the file is released<input value={notes[r.id] ?? ""} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })}/></label>
+              <button className="qb-btn secondary" disabled={busy || (notes[r.id] ?? "").trim().length < 3} onClick={() => act(async () => { await releaseSourceFile(r.id, notes[r.id] ?? ""); await loadRegistry(); await loadReadiness(markets); }, `${r.title}: file released. Supply the correct PDF.`)}>Release file</button></div>}
+            {r.status === "IMPORTED" && r.verification_status === "VERIFIED" && !r.sha256 && <div className="qb-content-filters">
+              <label className="qb-small">Supply the official PDF yourself (up to 50 MB)<input type="file" accept="application/pdf" onChange={(e) => { const f = e.target.files?.[0]; setPicked((p) => ({ ...p, [r.id]: f })); }}/></label>
+              <button className="qb-btn secondary" disabled={busy || !picked[r.id]} onClick={() => act(async () => { await supplySourceFile(r.id, picked[r.id] as File, r.market_id); setPicked((p) => ({ ...p, [r.id]: undefined })); await loadRegistry(); await loadReadiness(markets); }, `${r.title}: file recorded. It now needs review.`)}>Upload PDF</button></div>}
             {r.status === "APPROVED" && <button className="qb-btn" disabled={busy} onClick={() => rowAction("activate", r)}>Activate</button>}
             {r.status === "DIRECT_PDF_PENDING" && <div className="qb-content-filters">
               <label className="qb-small">Direct official PDF URL<input value={urls[r.id] ?? ""} onChange={(e) => setUrls({ ...urls, [r.id]: e.target.value })}/></label>
@@ -112,5 +131,5 @@ export default function CurriculumSourcesPage() {
         {!rows.length && <p className="qb-muted">No sources match these filters.</p>}</div>
       {packages.length > 0 && <><h3>Packages</h3><ul>{packages.map((p) => <li key={p.id}>{p.name} · {p.type.replaceAll("_", " ").toLowerCase()} · {p.entries} entries · {p.jobs.map((j: any) => `${j.market}: ${j.imported} registered`).join("; ")}</li>)}</ul></>}
     </section>
-  </>;
+  </div>;
 }

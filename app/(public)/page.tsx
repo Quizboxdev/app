@@ -1,27 +1,27 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import PublicHome from "@/components/public/PublicHome";
-import SessionGate from "@/components/public/SessionGate";
 import { getPublicMarkets } from "@/lib/public/signup-markets";
+import { getPublicPlatformStats } from "@/lib/public/platform-stats";
 
 export const metadata: Metadata = {
-  title: "QuizBox — Learn, Practice & Compete",
+  title: "QuizBox — Learn. Practise. Compete.",
   description:
-    "QuizBox is a curriculum-aligned learning, assessment and competition platform for students, teachers, schools and sponsors, with content reviewed by qualified subject experts.",
+    "QuizBox brings curriculum-aligned learning, progress and challenges together for students, families, teachers and schools, with content reviewed by qualified subject experts.",
+  alternates: { canonical: "/" },
+  twitter: { card: "summary_large_image" },
   openGraph: {
-    title: "QuizBox — Learn, Practice & Compete",
-    description: "Curriculum-aligned practice, assessment and competitions, with SME-reviewed content.",
-    images: [{ url: "/brand/quizbox-app-icon.png", width: 512, height: 512, alt: "QuizBox" }],
+    url: "/",
+    title: "QuizBox — Learn. Practise. Compete.",
+    description: "Curriculum-aligned practice, family progress and competitions, with SME-reviewed content.",
   },
 };
 
-// Supabase stores the browser session in sb-<project>-auth-token cookies (optionally chunked).
-const SESSION_COOKIE = /^sb-.+-auth-token(\.\d+)?$/;
+// The home page is static and refreshed every five minutes, so it comes from the edge cache (audit UX-030). The two things that used to make it
+// dynamic now happen in middleware.ts before the page is chosen: an email-link result in the URL is forwarded to the auth callback, and a request
+// that carries a Supabase session cookie is served /opening (the same page behind the session gate, so signed-in users never see the home page flash).
+export const revalidate = 300;
 
 export default async function RootPage() {
-  const [cookieStore, markets] = await Promise.all([cookies(), getPublicMarkets()]);
-  const home = <PublicHome markets={markets} />;
-  // Signed-out visitors get the server-rendered homepage. A session cookie hands off to the
-  // existing bootstrapUser()/role routing without showing the homepage first.
-  return cookieStore.getAll().some((c) => SESSION_COOKIE.test(c.name)) ? <SessionGate>{home}</SessionGate> : home;
+  const [markets, stats] = await Promise.all([getPublicMarkets(), getPublicPlatformStats()]);
+  return <PublicHome markets={markets} stats={stats} />;
 }

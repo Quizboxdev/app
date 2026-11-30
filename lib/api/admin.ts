@@ -1,6 +1,6 @@
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
-function ensure<T>(data: T | null, error: any): T {
+function ensure<T>(data: T | null, error: unknown): T {
   if (error) throw error;
   if (data == null) throw new Error("EMPTY_RESPONSE");
   return data;
@@ -48,17 +48,6 @@ export async function getEventSummary(days = 30) {
     p_days: days,
   });
   return ensure<any[]>(data, error);
-}
-
-export async function listTenants() {
-  const supabase = getSupabaseBrowserClient();
-  const { data, error } = await supabase
-    .from("tenants")
-    .select("*")
-    .order("created_at", { ascending: false });
-
-  if (error) throw error;
-  return data ?? [];
 }
 
 export async function listSupportTickets() {

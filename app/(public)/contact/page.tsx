@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import PublicShell from "@/components/public/PublicShell";
 import PageIntro from "@/components/public/PageIntro";
-import InterestForm from "@/components/public/InterestForm";
+import SocialLinks from "@/components/SocialLinks";
+import ContactFormWithType from "@/components/public/ContactFormWithType";
 import { PUBLIC_LINKS } from "@/components/public/links";
-import { ENQUIRY_TYPES } from "@/lib/public/intake";
 
 export const metadata: Metadata = { title: "Contact | QuizBox", description: "Contact QuizBox about sponsorship, schools, subject expert applications or general enquiries." };
 
@@ -14,6 +14,8 @@ const ROUTES = [
   { title: "Subject expert (SME)", text: "Review content as a qualified educator.", href: PUBLIC_LINKS.sme, cta: "Apply as an SME" },
   { title: "Account support", text: "Trouble signing in? Reset your password.", href: "/auth/forgot-password", cta: "Reset password" },
 ];
+
+export const revalidate = 3600;
 
 export default function ContactPage() {
   return (
@@ -30,19 +32,14 @@ export default function ContactPage() {
           ))}
         </div>
         <div className="qbp-card" style={{ maxWidth: 820 }}>
-          <h2 className="qbp-h3">General enquiry</h2>
-          <InterestForm
-            kind="contact"
-            submitLabel="Send enquiry"
-            consentLabel="I agree that QuizBox may use these details to respond to my enquiry."
-            fields={[
-              { name: "name", label: "Full name", type: "text", required: true, autoComplete: "name" },
-              { name: "email", label: "Email", type: "email", required: true, autoComplete: "email" },
-              { name: "enquiry_type", label: "Enquiry type", type: "select", options: ENQUIRY_TYPES, required: true },
-              { name: "country", label: "Country", type: "text", required: true, autoComplete: "country-name" },
-              { name: "message", label: "Message", type: "textarea", required: true },
-            ]}
-          />
+          <h2 className="qbp-h3">Follow QuizBox</h2>
+          <p className="qbp-meta">Tips, new challenges and winners are posted on our official pages.</p>
+          <SocialLinks variant="list" />
+        </div>
+        <div className="qbp-card" style={{ maxWidth: 820 }}>
+          <h2 className="qbp-h3">Send us a message</h2>
+          <p className="qbp-meta">For general questions, account help, and payments or refunds. You can attach screenshots or a PDF. Sponsors, schools and subject experts: please use the forms above.</p>
+          <ContactFormWithType />
         </div>
       </section>
     </PublicShell>
