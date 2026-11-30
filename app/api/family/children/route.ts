@@ -30,7 +30,13 @@ export async function POST(request: Request) {
     const done = await svc.rpc("qb_family_child_provision", { p_parent: who.user.id, p_user: made.data.user.id, p_first_name: c.firstName, p_last_name: c.lastName, p_display_name: c.displayName, p_age: c.age, p_grade_code: c.gradeCode, p_school: c.school, p_username: username, p_consent_ref: "parent-confirmed at sign-up" });
     if (done.error) {
       await svc.auth.admin.deleteUser(made.data.user.id);   // nothing half-created
-      return reply(/QB_FAMILY_GRADE_INVALID/.test(done.error.message) ? 400 : 502, { ok: false, error: /QB_FAMILY_GRADE_INVALID/.test(done.error.message) ? "That class is not offered in your country yet." : "Could not finish setting up the account. Please try again." });
+      const msg = done.error.message ?? "";
+      if (/QB_FAMILY_GRADE_INVALID/.test(msg)) return reply(400, { ok: false, error: "That class is not offered in your country yet." });
+      if (/QB_FAMILY_NAME_INVALID/.test(msg)) return reply(400, { ok: false, error: "Check the child's name (at least 2 letters; letters, spaces, hyphens and apostrophes only)." });
+      if (/QB_FAMILY_AGE_INVALID/.test(msg)) return reply(400, { ok: false, error: "Enter the child's age from 3 to 30." });
+      if (/QB_FAMILY_NOT_ADULT/.test(msg)) return reply(403, { ok: false, error: "Only an adult account can add children." });
+      if (/QB_FEATURE_DISABLED/.test(msg)) return reply(403, { ok: false, error: "The Family workspace is not open yet." });
+      return reply(502, { ok: false, error: "Could not finish setting up the account. Please try again." });
     }
     const invite = await who.client.rpc("qb_family_invite_issue", { p_student: made.data.user.id });
     if (invite.error) return reply(200, { ok: true, studentId: made.data.user.id, username, token: null, note: "Child added. Press Resend invitation to get their link." });

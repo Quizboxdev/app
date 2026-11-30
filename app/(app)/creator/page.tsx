@@ -33,7 +33,7 @@ function Console() {
         <td>{r.title}{r.cloned_from ? <span className="qb-muted qb-small"> · from a template</span> : null}</td><td>{humanize(r.status)}</td><td>{who(r)}</td>
         <td>{r.questions_loaded}/{r.question_count}</td><td>{r.participants}</td>
         <td style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <Link className="qb-link" href={`/creator/${r.id}`}>Open</Link>
+          <Link className="qb-link" href={`/creator/${r.id}`}>{r.status === "DRAFT" ? "Edit" : "Edit / Details"}</Link>
           {r.status === "LIVE" && <Link className="qb-link" href={`${fmt.base}/${r.slug}`}>Public page</Link>}
           {(reusable || r.status === "LIVE" || r.status === "PAUSED") && <button className="qb-link-btn" disabled={busy === r.id} onClick={() => void reuse(r)}>{busy === r.id ? "Copying…" : "Use as template"}</button>}
         </td></tr>)}

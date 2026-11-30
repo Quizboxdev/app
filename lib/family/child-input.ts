@@ -3,7 +3,14 @@ import { NAME_PATTERN } from "@/lib/managed/names";
 // What a parent types to add a child. Validated here (and again by the database) so a bad request never creates a sign-in.
 export type ChildInput = { firstName: string; lastName: string; displayName: string; age: number; gradeCode: string; school: string };
 
-const clean = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
+const clean = (v: unknown) =>
+  typeof v === "string"
+    ? v
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim()
+        .replace(/\s+/g, " ")
+    : "";
 
 export function parseChildInput(body: Record<string, unknown>): { ok: true; value: ChildInput } | { ok: false; error: string } {
   const firstName = clean(body.firstName), lastName = clean(body.lastName), displayName = clean(body.displayName), school = clean(body.school), gradeCode = clean(body.gradeCode);

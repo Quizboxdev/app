@@ -1,0 +1,2 @@
+-- Rollback for 20261130100000_challenge_edit_schedule.sql
+-- Re-run 20261065100000_challenge_live_details.sql and 20261034100000_student_academic_limits.sql to restore prior definitions.

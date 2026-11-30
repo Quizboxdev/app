@@ -27,10 +27,24 @@ export default function CreatorEditPage({ params }: { params: Promise<{ id: stri
   const { id } = use(params);
   const [tab, setTab] = useState<Tab>("Questions");
   useEffect(() => { if (new URLSearchParams(window.location.search).has("topup")) setTab("People"); }, []);   // back from paying for Coins: show the seats again
-  const [campaign, setCampaign] = useState<Record<string, any> | null>(null), [questions, setQ] = useState<EditableQuestion[]>([]), [stages, setStagesState] = useState<StageInfo[]>([]), [prizes, setPrizesState] = useState<Prize[]>([]);
+  const [campaign, setCampaign] = useState<Record<string, any> | null>(null), [questions, setQ] = useState<EditableQuestion[]>([]), [stages, setStagesState] = useState<StageInfo[]>([]), [prizes, setPrizesState] = useState<Prize[]>([]), [attemptCount, setAttemptCount] = useState(0);
   const [error, setError] = useState(""), [notice, setNotice] = useState(""), [busy, setBusy] = useState(false);
   const [csv, setCsv] = useState(""), [stage, setStage] = useState(1), [passage, setPassage] = useState<Passage | null>(null);
-  const load = useCallback(() => getCampaignForEdit(id).then((r) => { setCampaign(r.campaign); setLimited(!!r.student_limited); setQ(r.questions); setStagesState(r.stages); setPrizesState(r.prizes); }).catch((e) => setError(e.message)), [id]);
+  const tabInit = useRef(false);
+  const load = useCallback(() => getCampaignForEdit(id).then((r) => {
+    setCampaign(r.campaign);
+    setLimited(!!r.student_limited);
+    setQ(r.questions);
+    setStagesState(r.stages);
+    setPrizesState(r.prizes);
+    setAttemptCount(Number(r.attempt_count ?? 0));
+    if (!tabInit.current) {
+      tabInit.current = true;
+      if (r.campaign?.status && r.campaign.status !== "DRAFT" && !new URLSearchParams(window.location.search).has("topup")) {
+        setTab("Details");
+      }
+    }
+  }).catch((e) => setError(e.message)), [id]);
   useEffect(() => { void load(); }, [load]);
   const [limited, setLimited] = useState(false);          // a learner: approved curriculum questions only
   const draft = campaign?.status === "DRAFT";
@@ -87,6 +101,7 @@ export default function CreatorEditPage({ params }: { params: Promise<{ id: stri
 
       <div className="qb-card qb-card-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {draft && <button className="qb-btn" disabled={busy || missing > 0} onClick={() => run(async () => { await publishCampaign(id); return `The ${fmt.noun} is live.`; })}>Publish</button>}
+        {tab !== "Details" && !["COMPLETED", "ARCHIVED"].includes(campaign.status) && <button className="qb-btn qb-btn-secondary" type="button" onClick={() => setTab("Details")}>Edit details &amp; dates</button>}
         {campaign.status === "PAUSED" && <button className="qb-btn" disabled={busy} onClick={() => run(async () => { await publishCampaign(id); return `The ${fmt.noun} is live again.`; })}>Resume</button>}
         {campaign.status === "LIVE" && <button className="qb-btn qb-btn-secondary" disabled={busy} onClick={() => run(async () => { await setCampaignStatus(id, "PAUSED"); })}>Pause</button>}
         {["LIVE", "PAUSED"].includes(campaign.status) && <button className="qb-btn qb-btn-secondary" disabled={busy} onClick={() => { if (window.confirm(`End this ${fmt.noun}? Nobody can play it afterwards, and the leaderboard stays.`)) void run(async () => { await setCampaignStatus(id, "COMPLETED"); }); }}>End {fmt.noun}</button>}
@@ -137,7 +152,7 @@ export default function CreatorEditPage({ params }: { params: Promise<{ id: stri
           </div>
         </>
       )}
-      {tab === "Details" && <DetailsPanel id={id} campaign={campaign} onChanged={() => void load()} onError={onError} />}
+      {tab === "Details" && <DetailsPanel id={id} campaign={campaign} attemptCount={attemptCount} onChanged={() => void load()} onError={onError} />}
       {tab === "People" && <Suspense fallback={<div className="qb-card"><p className="qb-muted">Loading…</p></div>}><SeatsPanel id={id} noun={fmt.noun} onError={onError} /></Suspense>}
       {tab === "Share" && <>
         {campaign.status === "LIVE" && campaign.visibility !== "PRIVATE" && !campaign.audience_class_id && !campaign.audience_institution_id
