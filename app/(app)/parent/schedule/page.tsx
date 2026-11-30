@@ -19,7 +19,7 @@ import {
   type ScheduledDraftItem,
 } from "@/lib/api/scheduled-assignments";
 import { formatMoneyMinor, formatShortDate, minCorrectRequired } from "@/lib/scheduled-assignments/metrics";
-import { errorMessage } from "@/lib/errors";
+import { userFacingError as errorMessage } from "@/lib/errors";
 
 const QUESTION_PRESETS = [10, 20, 30, 50] as const;
 const SCORE_TARGETS = [50, 60, 70, 75, 80, 85, 90, 100] as const;

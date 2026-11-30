@@ -87,12 +87,12 @@ export default function StudentDashboardPage() {
         </div>
         <div style={{ background: "var(--color-surface)", padding: "20px", borderRadius: "14px", boxShadow: "var(--shadow-md)", width: "320px" }}>
           <div style={{ display: "flex", gap: "8px", alignItems: "center", marginBottom: "8px" }}>
-            <span style={{ background: "var(--color-primary-soft)", color: "var(--color-primary)", padding: "4px 8px", borderRadius: "8px", fontSize: "12px", fontWeight: 600, display: "flex", alignItems: "center", gap: "4px" }}><Calendar size={14} /> Upcoming Challenge</span>
+            <span style={{ background: "var(--color-primary-soft)", color: "var(--color-primary)", padding: "4px 8px", borderRadius: "8px", fontSize: "12px", fontWeight: 600, display: "flex", alignItems: "center", gap: "4px" }}><Calendar size={14} /> My Learning Plan</span>
           </div>
-          <strong style={{ display: "block", fontSize: "16px", marginBottom: "4px", color: "var(--color-text)", fontWeight: 600 }}>Mathematics Mastery</strong>
-          <div style={{ color: "var(--color-text-muted)", fontSize: "12px", marginBottom: "16px" }}>30 questions &bull; 20 mins &bull; SHS Level</div>
-          <Link className="qb-btn" style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: "42px", borderRadius: "10px", fontSize: "14px" }} href="/student/assessments">
-            Start Challenge <ArrowRight size={16} style={{ marginLeft: "6px" }} />
+          <strong style={{ display: "block", fontSize: "16px", marginBottom: "4px", color: "var(--color-text)", fontWeight: 600 }}>Today&apos;s Scheduled Work</strong>
+          <div style={{ color: "var(--color-text-muted)", fontSize: "12px", marginBottom: "16px" }}>See your parent and teacher tasks in one place</div>
+          <Link className="qb-btn" style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: "44px", borderRadius: "10px", fontSize: "14px" }} href="/student/plan">
+            Open My Learning Plan <ArrowRight size={16} style={{ marginLeft: "6px" }} />
           </Link>
         </div>
       </div>

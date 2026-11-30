@@ -1,6 +1,7 @@
 
 "use client";
 
+import Link from "next/link";
 import { TeacherInsights } from "@/components/Insights";
 import HomeSections from "@/components/HomeSections";
 import { useEffect, useState } from "react";
@@ -76,6 +77,10 @@ export default function TeacherDashboardPage() {
         <div>
           <h1>Teacher Dashboard</h1>
           <p>Monitor class proficiency, resolve weak indicators, and manage assessments.</p>
+        </div>
+        <div className="qb-actions">
+          <Link href="/teacher/schedule" className="qb-btn" style={{ minHeight: 44 }}>Schedule classwork</Link>
+          <Link href="/teacher/assignments" className="qb-btn secondary" style={{ minHeight: 44 }}>Step-by-step assignment</Link>
         </div>
       </div>
       <HomeSections only={["summary","pending","submissions","weak","sme","earnings","qa"]}/>

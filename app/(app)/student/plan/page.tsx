@@ -10,7 +10,7 @@ import {
   type LearnerPlanItem,
 } from "@/lib/api/scheduled-assignments";
 import { formatMoneyMinor, formatShortDate } from "@/lib/scheduled-assignments/metrics";
-import { errorMessage } from "@/lib/errors";
+import { userFacingError as errorMessage } from "@/lib/errors";
 
 export default function StudentLearningPlanPage() {
   const router = useRouter();

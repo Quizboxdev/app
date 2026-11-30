@@ -103,7 +103,9 @@ export async function submitAttempt(
   });
 
   if(error) await recordFailure("ATTEMPT_COMPLETION",error).catch(()=>undefined);
-  return unwrapRpc<any>(data, error);
+  const completed = unwrapRpc<any>(data, error);
+  try { await supabase.rpc("qb_finalize_scheduled_attempt", { p_attempt_id: attemptId }); } catch { /* harmless if not a scheduled attempt */ }
+  return completed;
 }
 
 export async function getAttemptLearningSummary(attemptId: string) {

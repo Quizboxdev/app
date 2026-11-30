@@ -54,12 +54,12 @@ export default function AppShell({
 
     const role = String(ctx.role).toUpperCase();
     const allowedPrefixes = ["ADMIN", "OWNER"].includes(role)
-      ? ["/admin", "/tenant", "/teacher", "/competition", "/marketplace"]
+      ? ["/admin", "/tenant", "/teacher", "/parent", "/competition", "/marketplace"]
       : role === "TEACHER"
         ? ["/teacher", "/competition", "/marketplace"]
         : role === "SPONSOR"
-          ? ["/sponsor", "/competition", "/marketplace"]
-          : ["/student", "/competition", "/marketplace"];
+          ? ["/sponsor", "/parent", "/competition", "/marketplace"]
+          : ["/student", "/parent", "/competition", "/marketplace"];
 
     if (isSeller && ["TEACHER", "ADMIN", "OWNER"].includes(role)) {
       allowedPrefixes.push("/seller");
@@ -105,9 +105,17 @@ export default function AppShell({
       ]);
     }
 
+    if (pathname.startsWith("/parent")) {
+      return withSeller([
+        ["/parent", "Learning summary"],
+        ["/parent/schedule", "Learning plan"],
+      ]);
+    }
+
     if (role === "SPONSOR") {
       return withSeller([
         ["/sponsor", "Sponsor"],
+        ["/parent", "Parent view"],
         ["/competition", "Competitions"],
         ["/marketplace", "Marketplace"],
       ]);
@@ -116,6 +124,7 @@ export default function AppShell({
     if (role === "TEACHER") {
       return withSeller([
         ["/teacher", "Dashboard"],
+        ["/teacher/schedule", "Schedule classwork"],
         ["/teacher/classes", "Classes"],
         ["/teacher/assignments", "Assignments"],
         ["/teacher/question-banks", "Question Banks"],
@@ -127,13 +136,14 @@ export default function AppShell({
 
     return withSeller([
       ["/student", "Home"],
-      ["/student/assessments", "Assessments"],
-      ["/student/classroom", "Classroom"],
+      ["/student/plan", "My Learning Plan"],
+      ["/student/assessments", "Tests & Practice"],
+      ["/student/classroom", "My Classes"],
       ["/student/results", "Progress"],
       ["/competition", "Competitions"],
       ["/marketplace", "Marketplace"],
     ]);
-  }, [ctx, isSeller, sme]);
+  }, [ctx, isSeller, pathname, sme]);
 
   if (!ctx) {
     return <div className="qb-content">Loading QuizBox…</div>;

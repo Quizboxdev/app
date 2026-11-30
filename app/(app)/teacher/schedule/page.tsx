@@ -15,7 +15,7 @@ import {
 } from "@/lib/api/scheduled-assignments";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { formatShortDate } from "@/lib/scheduled-assignments/metrics";
-import { errorMessage } from "@/lib/errors";
+import { userFacingError as errorMessage } from "@/lib/errors";
 
 const PRESETS = [10, 20, 30, 50] as const;
 

@@ -8,6 +8,8 @@ export function getHomeRouteForRole(role: string) {
       return "/admin";
     case "TEACHER":
       return "/teacher";
+    case "PARENT_GUARDIAN":
+      return "/parent";
     case "SPONSOR":
       return "/sponsor";
     default:

@@ -13,6 +13,7 @@ import {
 } from "@/lib/api/assessment";
 import type { AttemptPayload } from "@/lib/types";
 import { canRevealPracticeFeedback, type PracticeFeedback } from "@/lib/learning/feedback";
+import { recordLearningHeartbeat } from "@/lib/api/scheduled-assignments";
 
 export default function AttemptPage() {
   const params = useParams<{ id: string }>();
@@ -58,6 +59,32 @@ export default function AttemptPage() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [attempt]);
+
+  useEffect(() => {
+    let sessionId: string | null = null;
+    let lastInteraction = Date.now();
+    const markActive = () => { lastInteraction = Date.now(); };
+    window.addEventListener("pointerdown", markActive);
+    window.addEventListener("keydown", markActive);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastInteraction > 120_000) return;
+      void recordLearningHeartbeat({
+        sessionId,
+        attemptId: params.id,
+        dedupKey: `${params.id}:${Math.floor(Date.now() / 30_000)}`,
+        activeSeconds: 30,
+      }).then((res) => { sessionId = res.session_id; }).catch(() => undefined);
+    }, 30_000);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("pointerdown", markActive);
+      window.removeEventListener("keydown", markActive);
+      if (sessionId) {
+        void recordLearningHeartbeat({ sessionId, attemptId: params.id, dedupKey: `${params.id}:end`, activeSeconds: 0, ended: true }).catch(() => undefined);
+      }
+    };
+  }, [params.id]);
 
   useEffect(() => {
     if (attempt && seconds === 0 && !submitting.current) {
