@@ -75,7 +75,7 @@ export default function SchoolSetupCard({ defaultLevel }: { defaultLevel?: Schoo
     <section className="qb-card" aria-labelledby="school-setup-title" style={{ display: "grid", gap: 12 }}>
       <div>
         <h2 id="school-setup-title" style={{ margin: 0 }}>Set up your school</h2>
-        <p className="qb-muted" style={{ margin: "4px 0 0" }}>Choose your region, then your district, then your school. It takes about 20 seconds and lets your teachers and classmates find you.</p>
+        <p className="qb-muted" style={{ margin: "4px 0 0" }}>Choose your region, then your district, then your school. No code is needed — if your school is missing, choose <strong>Other / My school is not listed</strong> to type it in.</p>
       </div>
       <div className="qb-chip-row" role="group" aria-label="Type of school">
         {([["", "All schools"], ["public", OWNERSHIP_LABEL.public], ["private", OWNERSHIP_LABEL.private]] as const).map(([v, l]) => <button key={v || "all"} type="button" className={chip(ownership === v)} aria-pressed={ownership === v} onClick={() => setOwnership(v as Ownership | "")}>{l}</button>)}
@@ -93,15 +93,19 @@ export default function SchoolSetupCard({ defaultLevel }: { defaultLevel?: Schoo
           <input value={query} disabled={!region} onChange={(e) => setQuery(e.target.value)} placeholder={region ? "Type to find your school" : "Choose a region first"} autoComplete="off" /></label>
         {error && <p className="qb-error" role="alert" style={{ margin: 0 }}>{error}</p>}
         {schools && (schools.length === 0
-          ? <p className="qb-muted" style={{ margin: 0 }}>No school matches yet. Try fewer letters, or add your school below.</p>
+          ? <p className="qb-muted" style={{ margin: 0 }}>No school matches yet. Try fewer letters, or choose <strong>Other / My school is not listed</strong> below.</p>
           : <ul role="listbox" aria-label="Schools" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 6, maxHeight: 280, overflow: "auto" }}>
             {schools.map((s) => <li key={s.id}><button type="button" role="option" aria-selected="false" className="qb-btn secondary" style={{ width: "100%", justifyContent: "space-between", textAlign: "start" }} disabled={busy} onClick={() => void choose(s.id)}>
               <span>{s.name}<span className="qb-muted" style={{ display: "block", fontSize: 12, fontWeight: 400 }}>{[s.town, s.district].filter(Boolean).join(" · ")}</span></span>
               <span className="qb-muted" style={{ fontSize: 12 }}>{[s.ownership ? OWNERSHIP_LABEL[s.ownership] : "", s.levels.map((l) => LEVEL_LABEL[l]).join(" / ")].filter(Boolean).join(" · ")}</span></button></li>)}
+            <li><button type="button" role="option" aria-selected="false" className="qb-btn secondary" style={{ width: "100%", justifyContent: "space-between", textAlign: "start" }} disabled={busy} onClick={() => { setName(query); setStep("add"); }}>
+              <span>Other / My school is not listed<span className="qb-muted" style={{ display: "block", fontSize: 12, fontWeight: 400 }}>Type your school&apos;s name and details</span></span>
+            </button></li>
           </ul>)}
-        <button type="button" className="qb-btn secondary" style={{ justifySelf: "start" }} disabled={!region || !district} onClick={() => { setName(query); setStep("add"); }}>My school is not listed</button>
+        <button type="button" className="qb-btn secondary" style={{ justifySelf: "start" }} onClick={() => { setName(query); setStep("add"); }}>Other / My school is not listed</button>
       </>}
       {step === "add" && <>
+        {(!region || !district) && <p className="qb-muted qb-small" style={{ margin: 0 }}>Choose your region and district above, then fill in your school&apos;s details below.</p>}
         <label className="qb-field">Your school&apos;s full name
           <input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder="e.g. Bright Future Academy" /></label>
         <div className="qb-chip-row" role="group" aria-label="Levels your school teaches">
@@ -111,7 +115,7 @@ export default function SchoolSetupCard({ defaultLevel }: { defaultLevel?: Schoo
         </div>
         {error && <p className="qb-error" role="alert" style={{ margin: 0 }}>{error}</p>}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button type="button" className="qb-btn" disabled={busy || name.trim().length < 3 || !newLevels.length || !district} onClick={() => void addMine()}>{busy ? "Saving…" : "Add my school"}</button>
+          <button type="button" className="qb-btn" disabled={busy || name.trim().length < 3 || !newLevels.length || !region || !district} onClick={() => void addMine()}>{busy ? "Saving…" : "Add my school"}</button>
           <button type="button" className="qb-btn secondary" disabled={busy} onClick={() => setStep("pick")}>Back to the list</button>
         </div>
         <p className="qb-muted" style={{ margin: 0, fontSize: 12 }}>Our team checks new schools so every name is spelt the same way for everyone.</p>
