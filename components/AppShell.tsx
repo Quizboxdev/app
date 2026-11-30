@@ -64,6 +64,7 @@ export default function AppShell({
   const [moreOpen, setMoreOpen] = useState(false);
   const [mockOn, setMockOn] = useState(false);                                                      // the Mock exams flag (closed until the owner opens it)
   const [familyOn, setFamilyOn] = useState(false);                                                  // the Family workspace flag (closed until the owner opens it)
+  const [interschoolOn, setInterschoolOn] = useState(false);                                      // the Inter-school flag (closed until the owner opens it)
   const contentRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const router = useRouter();
@@ -82,7 +83,7 @@ export default function AppShell({
       .catch((error) => router.replace(error instanceof Error && error.message === "ONBOARDING_REQUIRED" ? "/onboarding" : error instanceof Error && error.message === "ACCOUNT_SUSPENDED" ? "/login?suspended=1" : loginHrefFor(window.location.pathname)));
   }, [router]);
 
-  useEffect(() => { loadFlags().then((f) => { setFamilyOn(f.family_workspace === true); setMockOn(f.mock_exams === true); }).catch(() => { setFamilyOn(false); setMockOn(false); }); }, []);
+  useEffect(() => { loadFlags().then((f) => { setFamilyOn(f.family_workspace === true); setMockOn(f.mock_exams === true); setInterschoolOn(f.interschool === true); }).catch(() => { setFamilyOn(false); setMockOn(false); setInterschoolOn(false); }); }, []);
 
   // Whether this person may see the current address. Null until their role and staff access have been read, so nobody is sent away early.
   const routeCheck = useMemo<{ allowed: boolean; home: string } | null>(() => {
@@ -92,7 +93,7 @@ export default function AppShell({
     const allowedPrefixes = baseRoutePrefixes(role, familyOn);
     if (["ADMIN", "OWNER", "SPONSOR", "STUDENT"].includes(role)) allowedPrefixes.push("/parent");
     if (sme?.reviewer || sme?.content_admin || sme?.super_admin) allowedPrefixes.push("/review");
-    if (sme?.super_admin) allowedPrefixes.push("/admin/markets", "/admin/partners", "/admin/sponsor-verification", "/admin/reviewers", "/admin/compensation", "/admin/policies", "/admin/schools", "/admin/social", "/admin/families");
+    if (sme?.super_admin) allowedPrefixes.push("/admin/markets", "/admin/partners", "/admin/sponsor-verification", "/admin/reviewers", "/admin/compensation", "/admin/policies", "/admin/schools", "/admin/social", "/admin/families", "/admin/features");
     if (sme?.super_admin || sme?.sme_support) allowedPrefixes.push("/admin/inbox", "/admin/reviewer-applications", "/admin/tickets", "/admin/help", "/admin/posts");
     if (sme?.super_admin || sme?.finance_admin) allowedPrefixes.push("/admin/sme-performance", "/admin/payouts", "/admin/payment-checks", "/admin/affiliates");
     if (sme?.super_admin || sme?.finance_admin || sme?.content_admin || sme?.sme_support) allowedPrefixes.push("/admin/exports");
@@ -131,7 +132,7 @@ export default function AppShell({
     const staffTabs: NavItem[] = staff?.enabled ? tabsFor(staff.workflows) : [];
     const seen = new Set<string>();
     const administration: NavItem[] = [
-      ...when(sme?.super_admin, [["/admin/markets", "Markets"], ["/admin/schools", "School directory"], ["/admin/social", "Social channels"], ["/admin/curriculum-sources", "Curriculum Sources"], ["/admin/reviewers", "Reviewers"], ["/admin/compensation", "Compensation"], ["/admin/policies", "Policies"], ["/admin/tickets", "Support requests"], ["/admin/help", "Help guides"], ["/admin/posts", "Posts"], ["/admin/help/videos", "Help videos"]]),
+      ...when(sme?.super_admin, [["/admin/markets", "Markets"], ["/admin/schools", "School directory"], ["/admin/social", "Social channels"], ["/admin/curriculum-sources", "Curriculum Sources"], ["/admin/reviewers", "Reviewers"], ["/admin/compensation", "Compensation"], ["/admin/policies", "Policies"], ["/admin/tickets", "Support requests"], ["/admin/help", "Help guides"], ["/admin/posts", "Posts"], ["/admin/help/videos", "Help videos"], ["/admin/features", "Feature switches"]]),
       ...when(sme?.super_admin || sme?.finance_admin, [["/admin/sme-performance", "SME Performance"], ["/admin/payouts", "Payouts"], ["/admin/payment-checks", "Payment checks"], ["/admin/affiliates", "Affiliates"]]),
       ...when(sme?.super_admin || sme?.finance_admin || sme?.content_admin || sme?.sme_support, [["/admin/exports", "Export data"]]),
       ...when(sme?.sme_support && !sme?.super_admin, [["/admin/inbox", "Enquiry Inbox"], ["/admin/tickets", "Support requests"], ["/admin/help", "Help guides"], ["/admin/posts", "Posts"], ["/admin/help/videos", "Help videos"], ["/admin/reviewer-applications", "Reviewer Applications"]]),
@@ -140,7 +141,7 @@ export default function AppShell({
     ].filter(([href]) => !seen.has(href) && seen.add(href));
 
     if (inSchool) {
-      add("School", [["/school", "Overview"], ["/school/classes", "Classes"], ["/school/teachers", "Teachers"], ["/school/learners", "Learners"], ["/school/performance", "Performance"], ["/creator", "Challenges"], ["/creator?format=competition", "Competitions"]]);
+      add("School", [["/school", "Overview"], ["/school/classes", "Classes"], ["/school/teachers", "Teachers"], ["/school/learners", "Learners"], ["/school/performance", "Performance"], ["/creator", "Challenges"], ["/creator?format=competition", "Competitions"], ...when(interschoolOn, [["/interschool", "Inter-school"]])]);
       return groups;
     }
 
@@ -166,6 +167,7 @@ export default function AppShell({
         ["/creator", "Challenges"],
         ["/admin/challenge-reports", "Challenge Reports"],
         ["/admin/competitions", "Competition Operations"],
+        ...when(interschoolOn, [["/admin/interschool", "Inter-school"]]),
         ...when(sponsorEngine, [["/admin/competitions/assignments", "Assignments"], ["/admin/competitions/oversight", "Oversight"]]),
       ]);
       add("SME & payments", [
@@ -184,7 +186,7 @@ export default function AppShell({
         ...when(sme?.super_admin || sme?.sme_support, [["/admin/inbox", "Enquiry Inbox"]]),
         ...when(sme?.super_admin, [["/admin/young-learners", "Young learners (privacy)"]]),
         ...when(sme?.super_admin, [["/admin/social", "Social channels"], ["/admin/families", "Families"]]),
-        ...when(sme?.super_admin, [["/admin/access", "Access & Subscriptions"]]),
+        ...when(sme?.super_admin, [["/admin/access", "Access & Subscriptions"], ["/admin/features", "Feature switches"]]),
         ...when(sme?.super_admin && staff?.enabled, [["/admin/staff", "Staff access"]]),
         ["/admin/pricing", "Prices"],
         ["/admin/tickets", "Support requests"],
@@ -216,6 +218,7 @@ export default function AppShell({
         ...when(mockOn, [["/mock-exams", "Mock exams"]]),
         ["/creator", "Challenges"],
         ["/competition", "Competitions"],
+        ...when(interschoolOn, [["/interschool", "Inter-school"]]),
         ["/marketplace", "Marketplace"],
         ...when(mockOn, [["/seller", "Sell on the Marketplace"]]),
       ]);
@@ -238,7 +241,7 @@ export default function AppShell({
         ["/teacher/question-banks", "Question Banks"],
         ["/practise", "Practise questions"],
       ]);
-      add("Explore", [["/creator", "Challenges"], ["/open", "Open to join"], ["/competition", "Competitions"], ["/marketplace", "Marketplace"], ...seller]);
+      add("Explore", [["/creator", "Challenges"], ["/open", "Open to join"], ["/competition", "Competitions"], ...when(interschoolOn, [["/interschool", "Inter-school"]]), ["/marketplace", "Marketplace"], ...seller]);
       add("SME", when(reviewer, [["/review", "SME Reviews"]]));
       add("Family", family);
       add("Administration", administration);
@@ -252,6 +255,7 @@ export default function AppShell({
       ["/practise", "Practise"],
       ["/student/classroom", "My Classes"],
       ["/competition", "Compete"],
+      ...when(interschoolOn, [["/interschool", "Inter-school"]]),
       ["/open", "Challenges"],
       ["/play", "My challenges"],
       ["/creator", "Create and share"],
@@ -266,7 +270,7 @@ export default function AppShell({
     add("SME", when(reviewer, [["/review", "SME Reviews"]]));
     add("Administration", administration);
     return groups;
-  }, [ctx, inSchool, pathname, sme, staff, sponsorEngine, familyOn, mockOn]);
+  }, [ctx, inSchool, sme, staff, sponsorEngine, familyOn, mockOn, interschoolOn]);
 
   const nav = useMemo(() => groups.flatMap((group) => group.items), [groups]);
   // The most specific matching link is the current page (so /admin is not active on /admin/content).
