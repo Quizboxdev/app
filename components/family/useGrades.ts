@@ -10,7 +10,10 @@ export function useGrades(): { grades: ConfigOption[]; levels: ConfigOption[]; r
     let live = true;
     (async () => {
       const [a, countries] = await Promise.all([getMyAccount(), listSignupCountries()]);
-      const c = countries.find((x) => x.market_id && x.market_id === a.primary_market?.id) ?? countries.find((x) => x.country === a.country || x.country_code === a.country);
+      const c =
+        countries.find((x) => x.market_id && x.market_id === a.primary_market?.id) ??
+        countries.find((x) => x.country === a.country || x.country_code === a.country) ??
+        countries.find((x) => x.available);
       if (live) setState({ grades: c?.grades ?? [], levels: c?.education_levels ?? [], ready: true });
     })().catch(() => { if (live) setState((s) => ({ ...s, ready: true })); });
     return () => { live = false; };
