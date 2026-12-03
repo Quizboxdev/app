@@ -22,7 +22,7 @@ const HOME: Array<[PlatformRole[], string]> = [
   [["school_owner", "school_admin"], "/school"],
   [["teacher"], "/teacher"],
   [["sponsor_admin", "sponsor_user"], "/sponsor"],
-  [["parent_guardian"], "/student"],
+  [["parent_guardian"], "/parent"],
   [["student"], "/student"],
 ];
 
