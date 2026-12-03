@@ -14,7 +14,7 @@ Things the programme needs that are not under the agent's control, or that must 
 | D-08 | **Legal and consent position** for ranking minors and public alias display (Ghana Data Protection Act context; school and parent consent) | Phase 05, 08 | Owner, legal adviser | Open (OD-08) |
 | D-09 | **Pilot schools and an academic validation panel** | Phase 13 | Owner | Not started |
 | D-10 | **Preview environment** reserved for League migrations, with a migration-apply window the owner controls | Every migration phase | Owner | Exists (per `AGENTS.md`); confirm capacity |
-| D-11 | **Fix or accept the two failing baseline tests** so the `check` gate means something again (`TEST_REGISTER.md`) | Before any League PR | Owner decides; small PR | Open |
+| D-11 | **Fix the date-bound heartbeat test and decide how Windows checkouts handle the CRLF release-kit failure** so the `check` gate means something again (`TEST_REGISTER.md`) | Before any League PR | Owner decides; small PR | Open |
 | D-12 | `pg_cron` availability on the hosted database (stats refresh skips it if absent) | Phase 05 | Owner | Unknown |
 | D-13 | Open pull requests touching the same files (check at each PR, per `AGENTS.md` §2) | Every PR | Agent | Recurring |
 | D-14 | **Scheduled-UX port branch** `feat/scheduled-ux-layer` (commit `cb2589f1`): local only, not pushed. Provides heatmap and calendar primitives the dashboards will reuse | Phase 04, 09 | Owner approves push or PR | Open |

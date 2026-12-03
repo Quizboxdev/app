@@ -33,7 +33,7 @@ Baseline on `origin/main` (details and failure analysis in `TEST_REGISTER.md`):
 | `npm audit` | **Not run** |
 | Live acceptance suites (119 tests) | Skipped (need credentials) |
 
-The two failures exist on `main` and are unrelated to this phase: a release-kit part 14 characters over its size limit, and a heartbeat test probably broken by the passing of its hard-coded date window.
+The two failures exist on `main` and are unrelated to this phase: a release-kit size test that fails only because of Windows CRLF conversion (the committed file is 8907 characters, 9014 after conversion), and a heartbeat test probably broken by the passing of its hard-coded date window.
 
 ## Visual validation
 **Not performed.** No screen was opened in a browser; no prototype artboard was rendered.
@@ -55,7 +55,7 @@ Full list in `RISK_REGISTER.md` (20 items). The most important:
 3. R-03 / F-01: four competition engines with separate evidence stores, none feeding the learning ledger.
 4. R-04: no validated weights or thresholds; existing mastery formula must stay separate from QMI.
 5. R-05: ranking children requires an identity and consent decision before any public board.
-6. R-12 / R-13: the CI gate is probably red on `main` today.
+6. R-12 / R-13: the CI gate may be red on `main` today because of the date-bound heartbeat test (CI not inspected).
 
 ## Decisions made
 `DECISION_REGISTER.md` Part B (C-01 to C-09). Twelve owner decisions are open (Part A).

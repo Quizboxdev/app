@@ -26,10 +26,10 @@ The 119 skipped tests are the six live-acceptance suites that need real credenti
 
 | # | Test | Failure | Assessment |
 |---|---|---|---|
-| 1 | `lib/core/release-kit.test.ts` > "has parts for every migration from 20261020 onward, each small enough to paste" | `docs/release/sql-parts/20261055100000/p3.sql: expected 9014 to be less than or equal to 9000` | A generated paste-part is 14 characters over the limit. Regenerating the release kit with `python scripts/release/make_release_kit.py`, or fixing the splitter, is the likely remedy; not attempted (outside Phase 00) |
+| 1 | `lib/core/release-kit.test.ts` > "has parts for every migration from 20261020 onward, each small enough to paste" | `docs/release/sql-parts/20261055100000/p3.sql: expected 9014 to be less than or equal to 9000` | **Windows line-ending artifact, not a repository defect.** The committed `p3.sql` is 8907 characters (LF), under the limit. This checkout has `core.autocrlf=true`, which converts it to CRLF (9014 characters) in the working tree. CI runs on Linux and should not see it (CI not inspected). Verified with `git show origin/main:<file> | wc -m` against the working file. Found by the follow-up session and re-checked here |
 | 2 | `lib/scheduled-assignments/scheduled-assignments-sql.test.ts` > "records bounded, deduplicated active learning heartbeats and serves parent analytics" | `expected [] to have a length of 1 but got +0` at line 317 (`intel.active_intervals`) | **Probable cause, not proven:** the heartbeat is stamped with the database clock (`now()`), but the test reads a fixed window `'2026-11-29'` to `'2026-12-01'`. Today is 2026-12-03, outside that window. The test would have passed while the date was inside the window. Fix is to make the window relative to the test clock. Not attempted |
 
-Consequence: the CI job `check` (tsc, eslint, vitest, build, audit) is **probably red on `main` today** because of failure 1 and 2 (CI result not inspected here; the claim rests on the local run). This is recorded as risks R-12 and R-13 and dependency D-11.
+Consequence: failure 1 is local to Windows checkouts. Failure 2 is date-dependent and would also fail on Linux, so the CI job `check` is **possibly red on `main` today** (CI result not inspected). Recorded as risks R-12 and R-13 and dependency D-11. Anyone developing on Windows should expect failure 1 locally unless `core.autocrlf` is off or the test normalises line endings.
 
 ## 2. Existing test infrastructure (inventory)
 

@@ -217,6 +217,6 @@ Vercel (two crons in `vercel.json`) and Supabase (Preview and Production, owned 
 | F-10 | Existing challenge ranking has no shared ranks for ties; plan requires them | Medium |
 | F-11 | No e2e, accessibility, visual-regression or load-test tooling | Medium |
 | F-12 | Prototype uses placeholder brand, fonts and "Basic n" labels | Medium |
-| F-13 | Two baseline tests fail on `main`; see `TEST_REGISTER.md` | Medium (affects the `check` gate) |
+| F-13 | Two baseline tests fail locally on `main` (one is a Windows CRLF artifact); see `TEST_REGISTER.md` | Medium (affects the `check` gate) |
 | F-14 | Non-calendar migration version prefixes | Low |
 | F-15 | Existing architecture docs partly stale | Low |
