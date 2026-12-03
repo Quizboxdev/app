@@ -1,0 +1,46 @@
+# Migration register and planned migration strategy
+
+## 1. Migrations created in Phase 00
+
+**None.** Phase 00 is read-only; the plan's gate forbids significant schema change until the audit is complete. Nothing in `supabase/migrations/` or `supabase/rollback/` was added or modified.
+
+## 2. Rules every League migration follows (from `AGENTS.md` §5 and §6 and the hygiene test)
+
+1. New file `supabase/migrations/<real timestamp>_<name>.sql` plus `supabase/rollback/<same name>.sql`.
+2. Additive and idempotent: `create ... if not exists`, no destructive `drop` or column rewrite on live tables.
+3. A pglite test in `lib/**/**-sql.test.ts` that applies the migration, exercises each function, proves the authorisation matrix and proves rollback.
+4. Every `SECURITY DEFINER` function: `set search_path = ''`, grants stated in the same migration, no grant to `anon` unless on the hygiene allow-list.
+5. RLS enabled on every new table; no new table exposed to the Data API without policies.
+6. New behaviour reads a default-off `platform_settings` flag `flags.league_*`; tests prove unchanged behaviour when off.
+7. Regenerate the release kit (`python scripts/release/make_release_kit.py`) and commit the result.
+8. The **owner** applies the migration: Preview first, then fingerprint comparison, then Production. Agents never apply.
+
+## 3. Proposed sequence (subject to owner decisions OD-05 and OD-06, and dependency D-01)
+
+| Order | Migration (working name) | Phase | Content | Depends on |
+|---|---|---|---|---|
+| M1 | `league_foundation` | 01 | Schema `quizbox_league` (if OD-05 agrees), `region` and `district` reference tables, mapping from free text, academic period table, enrolment validity (`valid_from`, `valid_to`) added additively | D-01, D-02, OD-05, OD-06 |
+| M2 | `league_enrolment_backfill` | 01 | Data-only backfill of validity windows from `joined_at` and `student_level_history`; idempotent; reported counts | M1 |
+| M3 | `league_evidence_ledger` | 02 | Ledger table (append-only), source enum, idempotency key, question version reference, institution and enrolment snapshot, integrity and eligibility status | M1 |
+| M4 | `league_ledger_adapters` | 02 | Adapters from practice, assignments, challenges, sponsor competitions, inter-school and mock exams; fix `hint_used` and `attempt_number` at source | M3 |
+| M5 | `league_scoring_policy` | 03 | Versioned policy tables, effective dates, approval, dry-run support | M3 |
+| M6 | `league_indices` | 03 to 04 | QMI, QPI, QCI, QCOI, QGI computation and node-level mastery with evidence-sufficiency states | M4, M5 |
+| M7 | `league_rankings` | 05 | Cohorts, snapshots, ranks with ties, eligibility gates, institutional aggregates | M6 |
+| M8 | `league_badges_registry` | 07 | Badge definitions, awards lifecycle, credential registry, verify and revoke | M7 |
+| M9 | `league_integrity` | 11 | Flags, review queue, holds, disputes, audit trail | M7 |
+
+Each row becomes one or more pull requests. M2 and M4 touch existing data or existing writers and need an explicit owner review of the dry-run counts before Preview.
+
+## 4. Data migration and reconciliation principles
+
+- **Never delete or rewrite source evidence.** The ledger is derived and append-only; sources remain authoritative.
+- **Backfill with provenance.** Each backfilled row records its source table, source id and a "reconstructed" flag where a field (for example school at the time) is inferred; ranking rules decide whether inferred rows count.
+- **Reconcile before enabling.** For every source, source totals must equal ledger totals (T-07) and the report is attached to the phase report.
+- **Erasure.** Rows for erased learners (`erased_at`) are tombstoned in aggregates, not silently kept.
+- **Rollback is forward-recovery for data.** Rolling back a migration restores structure; data written meanwhile is preserved in a quarantine table before drop, as the plan requires.
+
+## 5. Known obstacles
+
+- Tables used but not created by any migration (audit 4.4): obtain real DDL first (D-01).
+- The release-kit test is red on `main` (`TEST_REGISTER.md`); new migrations cannot cleanly regenerate the kit until that is resolved (OD-10).
+- Several existing migrations use non-calendar version prefixes; new ones use real timestamps greater than `20261130100000`.
