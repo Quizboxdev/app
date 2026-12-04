@@ -155,7 +155,12 @@ with c(v, k, o) as (values
   ('20261204160000','f','public.league_ledger_live_status'),
   ('20261204170000','f','quizbox_league.ledger_attempt_rows'),
   ('20261204170000','f','quizbox_league.ledger_attempt_live'),
-  ('20261204180000','f','public.league_ledger_family_report')), r as (
+  ('20261204180000','f','public.league_ledger_family_report'),
+  ('20261204190000','t','quizbox_league.response_revisions'),
+  ('20261204190000','t','quizbox_league.revision_capture_windows'),
+  ('20261204190000','f','quizbox_league.response_revision_live'),
+  ('20261204190000','f','quizbox_league.revision_capture_track'),
+  ('20261204190000','f','public.league_revision_report')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null
