@@ -2,7 +2,16 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, Download, Users } from "lucide-react";
+import { Check, Download, FileSpreadsheet, Printer, Users } from "lucide-react";
+import * as XLSX from "xlsx";
+import CalendarNavigator from "@/components/CalendarNavigator";
+import {
+  ICON_SIZES,
+  QbEmptyState,
+  QbPageHeader,
+  QbPill,
+  QbSectionTitle,
+} from "@/components/ui/QbPrimitives";
 import { bootstrapUser } from "@/lib/auth";
 import { listTeacherClasses } from "@/lib/api/teacher";
 import {
@@ -15,19 +24,26 @@ import {
 } from "@/lib/api/scheduled-assignments";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { formatShortDate } from "@/lib/scheduled-assignments/metrics";
+import { DEFAULT_TIMEZONE, localDateIso } from "@/lib/scheduled-assignments/timezone";
 import { userFacingError as errorMessage } from "@/lib/errors";
 
 const PRESETS = [10, 20, 30, 50] as const;
 
-function localDateIso(offsetDays = 0, timezone = "Africa/Accra"): string {
-  const d = new Date(Date.now() + offsetDays * 86_400_000);
-  return new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(d);
-}
-
 type RosterMember = { id: string; student_user_id: string; student_name: string };
 
+type RankedIntervention = TeacherAllocationResultRow & {
+  priority: "critical" | "high" | "medium";
+  priorityRank: number;
+  reasonText: string;
+};
+
+function csvEscape(value: string | number | null | undefined): string {
+  const str = String(value ?? "");
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
 export default function TeacherSchedulePage() {
-  const [timezone, setTimezone] = useState("Africa/Accra");
+  const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
   const [classes, setClasses] = useState<any[]>([]);
   const [classId, setClassId] = useState("");
   const [roster, setRoster] = useState<RosterMember[]>([]);
@@ -35,7 +51,7 @@ export default function TeacherSchedulePage() {
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [subjects, setSubjects] = useState<EligibleSubject[]>([]);
   const [subjectNodeId, setSubjectNodeId] = useState("");
-  const [localDate, setLocalDate] = useState(() => localDateIso(0, "Africa/Accra"));
+  const [localDate, setLocalDate] = useState(() => localDateIso(0, DEFAULT_TIMEZONE));
   const [questionCount, setQuestionCount] = useState<number>(20);
   const [targetEnabled, setTargetEnabled] = useState(false);
   const [targetPct, setTargetPct] = useState(75);
@@ -64,7 +80,7 @@ export default function TeacherSchedulePage() {
   useEffect(() => {
     bootstrapUser()
       .then(async (ctx) => {
-        const tz = String((ctx.profile as any)?.timezone ?? "Africa/Accra");
+        const tz = String((ctx.profile as any)?.timezone ?? DEFAULT_TIMEZONE);
         setTimezone(tz);
         setLocalDate(localDateIso(0, tz));
         const teacherId = String(ctx.teacherProfile?.id ?? "");
@@ -119,6 +135,11 @@ export default function TeacherSchedulePage() {
     return selectedStudentIds;
   }, [audienceMode, roster, selectedStudentIds]);
 
+  const scheduledDates = useMemo(
+    () => new Set(assignments.map((a) => a.local_date)),
+    [assignments]
+  );
+
   async function handlePublish(e: FormEvent) {
     e.preventDefault();
     if (publishing) return;
@@ -166,7 +187,7 @@ export default function TeacherSchedulePage() {
       setNotice(
         res.idempotent_replay
           ? "Already published — no duplicates created."
-          : `Published classwork to ${targetUserIds.length} learner${targetUserIds.length === 1 ? "" : "s"}.`
+          : `Published classwork for ${formatShortDate(localDate, timezone)} to ${targetUserIds.length} learner${targetUserIds.length === 1 ? "" : "s"}.`
       );
       await refreshAnalytics(classId);
     } catch (e) {
@@ -181,23 +202,65 @@ export default function TeacherSchedulePage() {
     [allocations, selectedAssignmentId]
   );
 
-  const interventionLearners = useMemo(
-    () =>
-      activeAllocations.filter(
-        (a) =>
-          (a.status === "completed" && a.target_met === false) ||
-          (a.status !== "completed" && Date.parse(a.due_at) < Date.now())
-      ),
-    [activeAllocations]
+  const selectedAssignment = useMemo(
+    () => assignments.find((a) => a.scheduled_assignment_id === selectedAssignmentId) ?? null,
+    [assignments, selectedAssignmentId]
   );
 
+  const interventionLearners = useMemo<RankedIntervention[]>(() => {
+    const nowMs = Date.now();
+    const targetScore = selectedAssignment?.target_score_pct ?? 60;
+    const ranked: RankedIntervention[] = [];
+
+    for (const a of activeAllocations) {
+      const isOverdue = a.status !== "completed" && Date.parse(a.due_at) < nowMs;
+      if (isOverdue) {
+        ranked.push({
+          ...a,
+          priority: "critical",
+          priorityRank: 0,
+          reasonText: `Overdue — not submitted (due ${formatShortDate(a.local_date, timezone)})`,
+        });
+        continue;
+      }
+      if (a.status === "completed" && a.target_met === false) {
+        const score = a.first_score_pct ?? 0;
+        const isHigh = score < 50 || targetScore - score >= 20;
+        ranked.push({
+          ...a,
+          priority: isHigh ? "high" : "medium",
+          priorityRank: isHigh ? 1 : 2,
+          reasonText: `Scored ${score}% (target ${targetScore}%)`,
+        });
+      }
+    }
+
+    return ranked.sort((a, b) => {
+      if (a.priorityRank !== b.priorityRank) return a.priorityRank - b.priorityRank;
+      return (a.first_score_pct ?? -1) - (b.first_score_pct ?? -1);
+    });
+  }, [activeAllocations, selectedAssignment, timezone]);
+
+  function buildExportRows() {
+    return activeAllocations.map((a) => ({
+      Student: a.student_name,
+      Subject: a.subject_name,
+      Assignment: a.title,
+      Date: formatShortDate(a.local_date, timezone),
+      Status: a.status,
+      "First Score (%)": a.first_score_pct ?? "Not submitted",
+      "On Time": a.status === "completed" ? (!a.completed_late ? "Yes" : "Late") : "-",
+      "Target Met": a.target_met === null ? "-" : a.target_met ? "Yes" : "No",
+    }));
+  }
+
   function exportClassCsv() {
+    const rows = buildExportRows();
+    if (rows.length === 0) return;
+    const headers = Object.keys(rows[0]);
     const lines = [
-      "Student,Subject,Assignment,Date,Status,First Score,On Time,Target Met",
-      ...activeAllocations.map(
-        (a) =>
-          `"${a.student_name}","${a.subject_name}","${a.title}",${a.local_date},${a.status},${a.first_score_pct ?? "Not submitted"},${a.status === "completed" ? (!a.completed_late ? "Yes" : "Late") : "-"},${a.target_met === null ? "-" : a.target_met ? "Yes" : "No"}`
-      ),
+      headers.map(csvEscape).join(","),
+      ...rows.map((r) => headers.map((h) => csvEscape(r[h as keyof typeof r])).join(",")),
     ];
     const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -206,6 +269,19 @@ export default function TeacherSchedulePage() {
     link.download = `class-scheduled-report-${localDate}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  function exportClassXlsx() {
+    const rows = buildExportRows();
+    if (rows.length === 0) return;
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Class Results");
+    XLSX.writeFile(workbook, `class-scheduled-report-${localDate}.xlsx`);
+  }
+
+  function exportClassPdf() {
+    window.print();
   }
 
   if (busy) {
@@ -219,15 +295,15 @@ export default function TeacherSchedulePage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
-      <div className="qb-page-head">
-        <div>
-          <h1>Schedule classwork</h1>
-          <p>Assign practice or assessment to your whole class, a group, or one student in seconds.</p>
-        </div>
-        <Link href="/teacher" className="qb-btn secondary" style={{ minHeight: 44 }}>
-          Teacher dashboard
-        </Link>
-      </div>
+      <QbPageHeader
+        title="Schedule classwork"
+        subtitle="Assign practice or assessment to your whole class, a group, or one student in seconds."
+        actions={
+          <Link href="/teacher" className="qb-btn secondary" style={{ minHeight: 44 }}>
+            Teacher dashboard
+          </Link>
+        }
+      />
 
       {error && <div className="qb-card qb-error" role="alert">{error}</div>}
       {notice && <div className="qb-card" role="status">{notice}</div>}
@@ -251,7 +327,7 @@ export default function TeacherSchedulePage() {
               id="tch-audience"
               style={{ minHeight: 44 }}
               value={audienceMode}
-              onChange={(e) => setAudienceMode(e.target.value as any)}
+              onChange={(e) => setAudienceMode(e.target.value as "class" | "selected" | "individual")}
             >
               <option value="class">My whole class ({roster.length} learners)</option>
               <option value="selected">Selected students</option>
@@ -270,6 +346,7 @@ export default function TeacherSchedulePage() {
                   <button
                     key={r.student_user_id}
                     type="button"
+                    aria-pressed={checked}
                     className={`qb-btn ${checked ? "" : "ghost"}`}
                     style={{ minHeight: 44 }}
                     onClick={() => {
@@ -292,36 +369,46 @@ export default function TeacherSchedulePage() {
           </div>
         )}
 
-        <div className="qb-grid cols-2" style={{ gap: "1rem" }}>
-          <div className="qb-field">
-            <label htmlFor="tch-date">Date</label>
-            <input id="tch-date" type="date" style={{ minHeight: 44 }} value={localDate} onChange={(e) => setLocalDate(e.target.value)} />
-          </div>
+        <div className="qb-grid cols-2" style={{ gap: "1rem", alignItems: "start" }}>
+          <CalendarNavigator
+            id="tch-date"
+            label="Assignment date"
+            value={localDate}
+            onChange={setLocalDate}
+            timezone={timezone}
+            highlightedDates={scheduledDates}
+          />
 
-          <div className="qb-field">
-            <label htmlFor="tch-subject">Subject</label>
-            <select id="tch-subject" style={{ minHeight: 44 }} value={subjectNodeId} onChange={(e) => setSubjectNodeId(e.target.value)}>
-              {subjects.map((s) => (
-                <option key={s.subject_node_id} value={s.subject_node_id}>
-                  {s.subject_name} ({s.available_count} questions)
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            <div className="qb-field">
+              <label htmlFor="tch-subject">Subject</label>
+              <select id="tch-subject" style={{ minHeight: 44 }} value={subjectNodeId} onChange={(e) => setSubjectNodeId(e.target.value)}>
+                {subjects.map((s) => (
+                  <option key={s.subject_node_id} value={s.subject_node_id}>
+                    {s.subject_name} ({s.available_count} questions)
+                  </option>
+                ))}
+              </select>
+            </div>
 
-        <div className="qb-actions" style={{ flexWrap: "wrap" }}>
-          {PRESETS.map((n) => (
-            <button
-              key={n}
-              type="button"
-              className={`qb-btn ${questionCount === n ? "" : "ghost"}`}
-              style={{ minHeight: 44, minWidth: 60 }}
-              onClick={() => setQuestionCount(n)}
-            >
-              {n} questions
-            </button>
-          ))}
+            <div className="qb-field">
+              <label>Question count</label>
+              <div className="qb-actions" role="group" aria-label="Question count presets">
+                {PRESETS.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={questionCount === n}
+                    className={`qb-btn ${questionCount === n ? "" : "ghost"}`}
+                    style={{ minHeight: 44, minWidth: 60 }}
+                    onClick={() => setQuestionCount(n)}
+                  >
+                    {n} questions
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
 
         <div>
@@ -344,28 +431,57 @@ export default function TeacherSchedulePage() {
         </div>
 
         <button type="submit" className="qb-btn" style={{ minHeight: 48 }} disabled={publishing || targetUserIds.length === 0}>
-          <Check size={18} aria-hidden="true" /> {publishing ? "Publishing…" : `Publish to ${targetUserIds.length} learner${targetUserIds.length === 1 ? "" : "s"}`}
+          <Check size={ICON_SIZES.lg} aria-hidden="true" />{" "}
+          {publishing
+            ? "Publishing…"
+            : `Publish for ${formatShortDate(localDate, timezone)} to ${targetUserIds.length} learner${targetUserIds.length === 1 ? "" : "s"}`}
         </button>
       </form>
 
       {/* Class Summary & Results */}
       <section className="qb-card" aria-label="Class scheduled results">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "0.75rem" }}>
-          <h2 style={{ margin: 0, display: "flex", alignItems: "center", gap: "0.4rem" }}>
-            <Users size={18} aria-hidden="true" /> Class results
-          </h2>
+          <QbSectionTitle icon={<Users size={ICON_SIZES.lg} aria-hidden="true" />}>
+            Class results
+          </QbSectionTitle>
           {activeAllocations.length > 0 && (
-            <button type="button" className="qb-btn secondary" style={{ minHeight: 44 }} onClick={exportClassCsv}>
-              <Download size={16} aria-hidden="true" /> Export CSV
-            </button>
+            <div className="qb-actions" role="group" aria-label="Export class results">
+              <button
+                type="button"
+                className="qb-btn secondary"
+                style={{ minHeight: 44 }}
+                aria-label="Export class results as CSV"
+                onClick={exportClassCsv}
+              >
+                <Download size={ICON_SIZES.md} aria-hidden="true" /> CSV
+              </button>
+              <button
+                type="button"
+                className="qb-btn secondary"
+                style={{ minHeight: 44 }}
+                aria-label="Export class results as Excel spreadsheet"
+                onClick={exportClassXlsx}
+              >
+                <FileSpreadsheet size={ICON_SIZES.md} aria-hidden="true" /> Excel
+              </button>
+              <button
+                type="button"
+                className="qb-btn ghost"
+                style={{ minHeight: 44 }}
+                aria-label="Print or save class results as PDF"
+                onClick={exportClassPdf}
+              >
+                <Printer size={ICON_SIZES.md} aria-hidden="true" /> Print / PDF
+              </button>
+            </div>
           )}
         </div>
 
         {assignments.length === 0 ? (
-          <div className="qb-empty">
-            <strong>No scheduled classwork yet</strong>
-            Publish your first classwork above to see completion and scores here.
-          </div>
+          <QbEmptyState
+            title="No scheduled classwork yet"
+            description="Publish your first classwork above to see completion and scores here."
+          />
         ) : (
           <>
             <div className="qb-list" style={{ marginBottom: "1rem" }}>
@@ -373,8 +489,14 @@ export default function TeacherSchedulePage() {
                 <button
                   key={a.scheduled_assignment_id}
                   type="button"
+                  aria-pressed={selectedAssignmentId === a.scheduled_assignment_id}
                   className="qb-row"
-                  style={{ textAlign: "left", background: selectedAssignmentId === a.scheduled_assignment_id ? "var(--qb-surface-muted)" : undefined }}
+                  style={{
+                    minHeight: 44,
+                    textAlign: "left",
+                    background: selectedAssignmentId === a.scheduled_assignment_id ? "var(--qb-surface-muted)" : undefined,
+                    borderColor: selectedAssignmentId === a.scheduled_assignment_id ? "var(--qb-primary)" : undefined,
+                  }}
                   onClick={() => setSelectedAssignmentId(a.scheduled_assignment_id)}
                 >
                   <div className="qb-row-main">
@@ -384,7 +506,7 @@ export default function TeacherSchedulePage() {
                       {a.avg_first_score !== null ? `Avg ${a.avg_first_score}% (submitters only)` : "No submissions yet"}
                     </span>
                   </div>
-                  <span className="qb-pill">{a.question_count}q</span>
+                  <QbPill tone="info">{a.question_count}q</QbPill>
                 </button>
               ))}
             </div>
@@ -392,20 +514,24 @@ export default function TeacherSchedulePage() {
             {interventionLearners.length > 0 && (
               <div className="qb-card" style={{ marginBottom: "1rem" }}>
                 <strong>Needs follow-up ({interventionLearners.length})</strong>
-                <p className="qb-muted qb-small">Learners with missing submissions or scores below target:</p>
+                <p className="qb-muted qb-small">Ranked by priority — overdue submissions first, then lowest scores below target:</p>
                 <div className="qb-list">
                   {interventionLearners.slice(0, 10).map((l) => (
                     <div key={l.allocation_id} className="qb-row">
                       <div className="qb-row-main">
-                        <strong>{l.student_name}</strong>
-                        <span>
-                          {l.status === "completed" ? `Scored ${l.first_score_pct ?? 0}% (below target)` : "Not submitted yet"}
-                        </span>
+                        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                          <strong>{l.student_name}</strong>
+                          <QbPill tone={l.priority === "critical" ? "danger" : l.priority === "high" ? "warning" : "neutral"}>
+                            {l.priority === "critical" ? "Critical · Missing" : l.priority === "high" ? "High · Low score" : "Follow up"}
+                          </QbPill>
+                        </div>
+                        <span>{l.reasonText}</span>
                       </div>
                       <button
                         type="button"
                         className="qb-btn ghost"
                         style={{ minHeight: 44 }}
+                        aria-label={`Schedule revision for ${l.student_name}`}
                         onClick={() => {
                           setAudienceMode("individual");
                           setSelectedStudentIds([l.student_user_id]);

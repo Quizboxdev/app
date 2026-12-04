@@ -1247,3 +1247,52 @@ a.dx-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .dx-admin table:not(.dx-table) th { height: 30px; padding: 5px 10px; }
 .dx-admin table:not(.dx-table) td { padding: 7px 10px; }
 .dx-admin .qb-table-wrap { border: 1px solid var(--line); background: var(--qb-surface, #fff); }
+
+/* --- Scheduled learning UX: calendar navigator, activity heatmap, comparison grid --- */
+:root {
+  /* Heatmap intensity scale (low to high), built from the design-system blues. */
+  --qb-heatmap-0: var(--track);
+  --qb-heatmap-1: var(--blue-line);
+  --qb-heatmap-2: #60a5fa;
+  --qb-heatmap-3: var(--blue);
+  --qb-heatmap-4: var(--blue-deep);
+}
+.qb-pill.info { background: var(--blue-tint); color: var(--blue-strong); }
+
+.qb-calendar-nav {
+  border: 1px solid var(--qb-border);
+  border-radius: var(--qb-radius-md);
+  background: var(--qb-surface);
+  padding: 0.875rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.qb-calendar-nav-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.qb-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; }
+.qb-calendar-weekday { text-align: center; font-size: 0.75rem; font-weight: 700; color: var(--qb-text-secondary); padding: 0.25rem 0; }
+.qb-calendar-day {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 0.625rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--qb-text-primary);
+  font-weight: 600;
+  font-size: 0.875rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: background .15s ease, border-color .15s ease;
+}
+.qb-calendar-day:hover { background: var(--qb-surface-hover); }
+.qb-calendar-day.outside { color: var(--qb-text-secondary); opacity: 0.45; }
+.qb-calendar-day.today { border-color: var(--qb-primary); }
+.qb-calendar-day.selected { background: var(--qb-primary); color: #ffffff; border-color: var(--qb-primary); }
+
+.qb-heatmap-wrap { display: flex; flex-direction: column; gap: 0.75rem; }
+.qb-heatmap-legend { display: flex; align-items: center; gap: 0.375rem; font-size: 0.75rem; color: var(--qb-text-secondary); }
+.qb-heatmap-swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; border: 1px solid var(--qb-border-light); }
+
+.qb-comparison-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.875rem; }
