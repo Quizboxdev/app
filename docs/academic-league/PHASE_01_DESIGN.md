@@ -1,6 +1,6 @@
 # Phase 01 design and report, slice A: hierarchy foundation
 
-Status: **In progress.** Slice A (this change) builds the structures and the rules. Slice B (backfill of existing data) and the screens are not built, so **no real learner has an enrolment yet** and the Phase 01 acceptance statement is not yet met in practice.
+Status: **In progress.** Slice A builds the structures and the rules. Slice B (section 7) adds the backfill of existing learners, as code and tests only. The screens are not built and nothing has been run against real data, so **no real learner has an enrolment yet** and the Phase 01 acceptance statement is not yet met in practice.
 
 Migration: `supabase/migrations/20261204100000_league_hierarchy_foundation.sql`. Rollback: `supabase/rollback/league_hierarchy_foundation.sql`. Test: `lib/core/league-hierarchy-sql.test.ts`. Flag: `flags.league_hierarchy` (default off).
 
@@ -67,8 +67,8 @@ All are `security definer`, pin `search_path`, check the flag first, are revoked
 
 ## 5. Not built in this slice
 
-- **Backfill (migration M2):** creating enrolments for existing learners from `class_memberships`, `student_profiles` and `student_level_history`, with `RECONSTRUCTED` where dates are inferred, plus a dry-run count report.
-- **Reconciliation** between `student_profiles.institution_id` and the current enrolment, and a decision on which becomes authoritative.
+- **Backfill (migration M2):** built in slice B, see section 7 (not yet run on real data).
+- **A decision on which record is authoritative** (`student_profiles` or the current enrolment). Slice B only reports where they disagree.
 - **Screens** for administrators (reference data, mapping review) and school staff (enrolment and promotion).
 - **Section as its own entity** (only a label on the enrolment today).
 - **Wiring** of the existing promotion and class-join flows to create enrolments automatically.
@@ -83,3 +83,52 @@ Verified: the migration applies and re-applies on isolated PostgreSQL; the 20 te
 - Query performance on real volumes; the indexes are proportionate guesses.
 - Any screen (none exists).
 - The docs were not re-run through CI at the time of writing; see the pull request.
+
+## 7. Slice B: backfill of existing learners
+
+Migration: `supabase/migrations/20261204110000_league_enrolment_backfill.sql`. Rollback: `supabase/rollback/league_enrolment_backfill.sql`. Test: `lib/core/league-backfill-sql.test.ts` (10 tests). Same flag as slice A.
+
+### 7.1 What it adds
+
+| Object | Purpose |
+|---|---|
+| `learner_enrolments.basis` (nullable) | Where a backfilled row's start date came from: `LEVEL_HISTORY`, `CLASS_JOIN` or `PROFILE_CREATED`. Null for rows entered by a person |
+| `league_backfill_preview(market)` | Dry run, administrators only. Changes nothing. Counts what would be created, what would be skipped and why, and which rules were applied |
+| `league_backfill_apply(market, confirm, limit)` | Administrators only. Needs `confirm = true`. Writes up to `limit` learners (default 500, at most 5000); run again until `remaining` is 0. Each batch is audited |
+| `league_reconcile_report(market)` | Administrators only. Counts (and up to 20 example ids) where the current enrolment and the student profile disagree: `school_differs`, `level_differs`, `profile_inactive`. Changes nothing |
+
+### 7.2 What it decides for each active student with no enrolment
+
+| Item | Rule (first match wins) |
+|---|---|
+| School | `student_profiles.institution_id`; else the institution linked to the school the student picked in the directory (`school_directory.institution_id`); else the institution of the student's active class (flag `SCHOOL_FROM_CLASS`); else none (flag `NO_SCHOOL`) |
+| Class | The most recently joined active class, **kept only if** it belongs to the chosen school and, when it has a grade, matches the level. Otherwise dropped (`CLASS_OTHER_SCHOOL`, `CLASS_LEVEL_MISMATCH`). Several active classes: newest kept (`MULTIPLE_CLASSES`) |
+| Level | `grade_code`, else the legacy `grade`; legacy `B10` means `SHS1`; must exist and be active in `academic_levels`, otherwise **skipped** (`LEVEL_UNKNOWN`) |
+| Market | The market of the school's geography mapping (slice A), else the profile's primary or default market, else the only active market membership. None: **skipped** (`MARKET_UNKNOWN`). School and profile name different markets: **skipped** (`MARKET_CONFLICT`) |
+| Start date | The latest promotion into the current level in `student_level_history`, else the date the class was joined, else the date the profile was created; never later than today |
+| Verification, source | Always `RECONSTRUCTED` and `BACKFILL` (decision C-11) |
+
+Never touched: learners who already have any enrolment; archived, erased and inactive profiles. A skipped learner stays without an enrolment and is reported, not guessed. Re-running only adds learners not yet enrolled.
+
+### 7.3 Order of use (owner, on Preview first)
+
+1. Apply slice A, then slice B.
+2. Turn on `flags.league_hierarchy` on Preview only.
+3. Review and apply the region and district mapping (`league_geo_preview`, `league_geo_apply`). The backfill takes the market from this mapping, so run it first.
+4. Run `league_backfill_preview` per market and read the counts, especially `skipped` and `by_flag`.
+5. Run `league_backfill_apply` per market in batches, then `league_reconcile_report`.
+6. Compare the fingerprint, as for any release.
+
+### 7.4 Findings that shaped it
+
+- QuizBox has **three notions of a school**: `institutions` (schools running classes and competitions), `school_directory` (the list students pick from, linked to an institution only "later, when a school is actually used") and free text (`school_name`). A student who picked a directory school with no institution link gets an enrolment with **no school** (flag `NO_SCHOOL`); League rankings by school will not include them until the link exists. The preview shows how many.
+- `institution_id` can be null on a student while their class has one; that case is flagged, not silently trusted.
+
+### 7.5 Not built or not verified in slice B
+
+- **Not run on any real data.** The test uses stand-in tables with only the columns the migration reads, so real-data behaviour (volume, odd values in `grade`, `grade_code`, `status`) is unproven. The preview exists so the owner can see the effect before anything is written.
+- Query cost of the plan function on real volumes is unmeasured (it is evaluated twice per batch).
+- The **authoritative record** is not chosen and nothing is wired to keep the two in step: after the backfill, a promotion or class change through the existing flows does not update the enrolment yet (risk R-21 stays open).
+- No screen. Enrolments are still readable only through the slice A functions.
+- Managed learners (children set up by a guardian) are included like any active student; whether they should appear in League data at all is a privacy question for the owner.
+- Undoing a backfill is deliberately manual (see the rollback file): history is not deleted by a function.
