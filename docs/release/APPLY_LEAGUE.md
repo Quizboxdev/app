@@ -19,8 +19,15 @@ Checked on **Preview** (`fngdtxayfoiffbcbmcum`) on 2026-12-04, by the owner runn
 - The four migrations applied one after another in a single transaction with no error, which was then rolled back. Inside it: 5 tables in `quizbox_league`, 20 `public.league_*` functions, both flags created as `false`, 0 enrolment rows.
 - With the flags switched on inside a rolled-back transaction, the administrator and school-staff functions behaved as designed against real Preview tables: enrol, transfer, promote and end an enrolment; the cohort at past dates; the roster (including "enrolled elsewhere"); backfill preview and apply; reconcile report; no-op updates on `student_profiles` and `class_memberships` ran the sync triggers without error. A teacher who is not an administrator could use their own school and was refused for another school, for a learner who is not a member, for a transfer into a school they do not staff, and for the backfill preview. Staff could not choose how a record is proven.
 
+Checked on **Production** (`fmgccmqxfjppqydkhaiu`) on 2026-12-04, read-only (counts and catalog only, no personal data): the League is **not** there yet (no `quizbox_league` schema, no `league_*` function); all 12 dependent tables and 4 helper functions exist; `public.platform_settings` has no League or inter-school flag rows (so both are off); one market, Ghana (active, not a test market). The migrations themselves have **not** been rehearsed on Production, only on Preview.
+
+Production facts to know before applying:
+- **No schools yet.** `institutions` and `institution_memberships` are both empty (the `school_directory` has 5,873 entries, but none has been created as a verified institution). The roster screens and any school link have nothing to work with until schools are onboarded, and a backfill would place every learner as `NO_SCHOOL`.
+- **The inter-school schema is absent.** Production has no `quizbox_interschool` schema (Preview has). The League does not need it, but anything that stages inter-school competitions does; that is a separate release.
+- **Migration history is incomplete here too.** It records 83 migrations, the latest `20261018130000_staff_practice_preview`, so it does not equal the repo.
+- Production is on a slightly older Postgres (17.6) than Preview (17.11). The migrations use nothing version-specific.
+
 **Not checked:**
-- **Production** (`fmgccmqxfjppqydkhaiu`) has not been read at all. Run the read-only steps in section 1 on it before anything else.
 - Preview has no schools (`institutions` was empty), so the roster and enrolment screens were exercised only with throw-away test schools, not real ones.
 - No real profile value was changed to watch the sync rebuild a cohort, and the screens have not been looked at in a browser against a real database.
 - The release-kit fingerprints `db_fingerprint_A.sql` and `_B.sql` do **not** yet include the League objects (they were not regenerated for these migrations). Do not read an `ok` from them as proof about the League. Use the checks in sections 3 and 5 instead.
@@ -28,7 +35,9 @@ Checked on **Preview** (`fngdtxayfoiffbcbmcum`) on 2026-12-04, by the owner runn
 
 ## What to expect from the data (read before turning anything on)
 
-On Preview the backfill preview said: 24 active learner profiles, **6** can be enrolled, **18** are skipped as `LEVEL_UNKNOWN`, and all 6 have no school or class (`NO_SCHOOL`). The 18 are Basic 4, 5 and 6 learners (10, 4 and 4): the active `academic_levels` start at B7 (B7 to B9, SHS1 to SHS3), so a primary learner has no level to be enrolled in. Whether the League is for JHS and SHS only, or primary levels are added, is an owner decision. Expect similar counts on Production until it is made.
+On Preview the backfill preview said: 24 active learner profiles, **6** can be enrolled, **18** are skipped as `LEVEL_UNKNOWN`, and all 6 have no school or class (`NO_SCHOOL`). The 18 are Basic 4, 5 and 6 learners (10, 4 and 4): the active `academic_levels` start at B7 (B7 to B9, SHS1 to SHS3), so a primary learner has no level to be enrolled in. Whether the League is for JHS and SHS only, or primary levels are added, is an owner decision.
+
+Production, same test: 54 active learner profiles. 42 sit at a level the League knows (SHS3 16, B7 10, SHS2 6, B8 4, B9 4, SHS1 2) and **12 do not** (Basic 4 six, Basic 5 three, Basic 6 three). With no institutions on Production, every enrolment the backfill creates would have no school.
 
 ## 1. Before applying (read-only, owner)
 
@@ -43,7 +52,7 @@ select exists (select 1 from pg_namespace where nspname = 'quizbox_league') as l
 ```
 Expected on a project where the League has not been applied: `false` and `0`. If either differs, stop and find out why.
 
-Do the League's dependencies exist (run on Production, which has not been inspected)?
+Do the League's dependencies exist? (Both projects passed on 2026-12-04; run it again on the day.)
 ```sql
 select t.name, to_regclass('public.' || t.name) is not null as present
 from (values ('profiles'),('institutions'),('institution_memberships'),('class_memberships'),('classes'),('student_profiles'),('academic_levels'),

@@ -2,7 +2,7 @@
 
 ## 2026-12-04, apply guide for Phase 01 (documents only)
 
-Added: `docs/release/APPLY_LEAGUE.md`, the owner's guide to applying the four Phase 01 migrations (Preview first, then Production): order and release-kit parts, read-only checks before and after, the flags, what to expect from the data, how to turn it off and undo it. It records what the Preview rehearsal on 2026-12-04 did and did not prove (the four migrations applied in one rolled-back transaction; administrator and school-staff functions exercised against real Preview tables; nothing kept) and that Production was not read. Found: on Preview, 18 of 24 learners are Basic 4 to 6 and have no active level, so they cannot be enrolled (levels start at B7). No code, migration or flag changed; nothing was applied.
+Added: `docs/release/APPLY_LEAGUE.md`, the owner's guide to applying the four Phase 01 migrations (Preview first, then Production): order and release-kit parts, read-only checks before and after, the flags, what to expect from the data, how to turn it off and undo it. It records what the Preview rehearsal on 2026-12-04 did and did not prove (the four migrations applied in one rolled-back transaction; administrator and school-staff functions exercised against real Preview tables; nothing kept) and that Production was not read. Found: on Preview, 18 of 24 learners are Basic 4 to 6 and have no active level, so they cannot be enrolled (levels start at B7). Production was then read (read-only): the League is absent, dependencies present, no institutions yet, no `quizbox_interschool` schema, 12 of 54 learners at Basic 4 to 6. No code, migration or flag changed; nothing was applied.
 
 ## 2026-12-04, Phase 01 slice D (school-staff roster and screens)
 
