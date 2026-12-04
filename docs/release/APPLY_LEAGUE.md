@@ -1,0 +1,135 @@
+# Academic League, Phase 01 (hierarchy, enrolments, roster screens)
+
+Four migrations, built in four slices. They ship **off**: every `league_*` function refuses with `QB_FEATURE_DISABLED` and the League pages and menu entries stay hidden until the flags below are set to `true`. Nothing in the existing tables, functions or policies is changed. **Apply to Preview first, check, then Production.** Agents do not apply migrations; the owner does (see `AGENTS.md`, section 5).
+
+| Order | Migration | Release-kit parts | What it adds |
+|---|---|---|---|
+| 1 | `20261204100000_league_hierarchy_foundation` | p1 to p5 | Private schema `quizbox_league`: regions, districts, school-to-region mapping, academic periods, learner enrolments (append-only); the administrator functions; flag `flags.league_hierarchy` (false) |
+| 2 | `20261204110000_league_enrolment_backfill` | p1, p2 | Dry-run, batched apply and reconcile report for enrolments built from existing learner data |
+| 3 | `20261204120000_league_enrolment_sync` | p1 to p3 | Keeps enrolments in step with profile and class changes (triggers); flag `flags.league_enrolment_sync` (false) |
+| 4 | `20261204130000_league_school_roster` | p1 | Two read functions for the school-staff roster screen. No table, trigger or policy change |
+
+Apply them in this order. Each later one needs the earlier ones. Design and decisions: `docs/academic-league/PHASE_01_DESIGN.md`, `MIGRATION_REGISTER.md`, `DECISION_REGISTER.md`.
+
+## What was checked before this guide, and what was not
+
+Checked on **Preview** (`fngdtxayfoiffbcbmcum`) on 2026-12-04, by the owner running read-only and rolled-back scripts, with the results read by an agent. Nothing was kept in the database:
+
+- All 12 tables and 4 helper functions the migrations depend on exist on Preview (`profiles`, `institutions`, `institution_memberships`, `class_memberships`, `classes`, `student_profiles`, `academic_levels`, `markets`, `user_market_memberships`, `school_directory`, `student_level_history`, `platform_settings`; `quizbox_core.audit`, `flag`, `relationship_allows`, `public.qb_challenge_admin`).
+- The four migrations applied one after another in a single transaction with no error, which was then rolled back. Inside it: 5 tables in `quizbox_league`, 20 `public.league_*` functions, both flags created as `false`, 0 enrolment rows.
+- With the flags switched on inside a rolled-back transaction, the administrator and school-staff functions behaved as designed against real Preview tables: enrol, transfer, promote and end an enrolment; the cohort at past dates; the roster (including "enrolled elsewhere"); backfill preview and apply; reconcile report; no-op updates on `student_profiles` and `class_memberships` ran the sync triggers without error. A teacher who is not an administrator could use their own school and was refused for another school, for a learner who is not a member, for a transfer into a school they do not staff, and for the backfill preview. Staff could not choose how a record is proven.
+
+Checked on **Production** (`fmgccmqxfjppqydkhaiu`) on 2026-12-04, read-only (counts and catalog only, no personal data): the League is **not** there yet (no `quizbox_league` schema, no `league_*` function); all 12 dependent tables and 4 helper functions exist; `public.platform_settings` has no League or inter-school flag rows (so both are off); one market, Ghana (active, not a test market). The migrations themselves have **not** been rehearsed on Production, only on Preview.
+
+Production facts to know before applying:
+- **No schools yet.** `institutions` and `institution_memberships` are both empty (the `school_directory` has 5,873 entries, but none has been created as a verified institution). The roster screens and any school link have nothing to work with until schools are onboarded, and a backfill would place every learner as `NO_SCHOOL`.
+- **The inter-school schema is absent.** Production has no `quizbox_interschool` schema (Preview has). The League does not need it, but anything that stages inter-school competitions does; that is a separate release.
+- **Migration history is incomplete here too.** It records 83 migrations, the latest `20261018130000_staff_practice_preview`, so it does not equal the repo.
+- Production is on a slightly older Postgres (17.6) than Preview (17.11). The migrations use nothing version-specific.
+
+**Not checked:**
+- Preview has no schools (`institutions` was empty), so the roster and enrolment screens were exercised only with throw-away test schools, not real ones.
+- No real profile value was changed to watch the sync rebuild a cohort, and the screens have not been looked at in a browser against a real database.
+- The release-kit fingerprints `db_fingerprint_A.sql` and `_B.sql` do **not** yet include the League objects (they were not regenerated for these migrations). Do not read an `ok` from them as proof about the League. Use the checks in sections 3 and 5 instead.
+- Migration history: Preview records only 12 migrations and does not equal the repo. Do **not** use `supabase db push`. Apply by pasting the parts, as for the other `APPLY_*.md` guides.
+
+## What to expect from the data (read before turning anything on)
+
+On Preview the backfill preview said: 24 active learner profiles, **6** can be enrolled, **18** are skipped as `LEVEL_UNKNOWN`, and all 6 have no school or class (`NO_SCHOOL`). The 18 are Basic 4, 5 and 6 learners (10, 4 and 4): the active `academic_levels` start at B7 (B7 to B9, SHS1 to SHS3), so a primary learner has no level to be enrolled in. Whether the League is for JHS and SHS only, or primary levels are added, is an owner decision.
+
+Production, same test: 54 active learner profiles. 42 sit at a level the League knows (SHS3 16, B7 10, SHS2 6, B8 4, B9 4, SHS1 2) and **12 do not** (Basic 4 six, Basic 5 three, Basic 6 three). With no institutions on Production, every enrolment the backfill creates would have no school.
+
+## 1. Before applying (read-only, owner)
+
+Nothing here changes data. Use your own database password; never paste it into chat.
+
+Which migrations does this project record, and does `quizbox_league` already exist?
+```sql
+select count(*) as recorded from supabase_migrations.schema_migrations;
+select version, name from supabase_migrations.schema_migrations order by version desc limit 8;
+select exists (select 1 from pg_namespace where nspname = 'quizbox_league') as league_schema_exists,
+       (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'league\_%') as league_functions;
+```
+Expected on a project where the League has not been applied: `false` and `0`. If either differs, stop and find out why.
+
+Do the League's dependencies exist? (Both projects passed on 2026-12-04; run it again on the day.)
+```sql
+select t.name, to_regclass('public.' || t.name) is not null as present
+from (values ('profiles'),('institutions'),('institution_memberships'),('class_memberships'),('classes'),('student_profiles'),('academic_levels'),
+             ('markets'),('user_market_memberships'),('school_directory'),('student_level_history'),('platform_settings')) as t(name) order by 1;
+select f.name, exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                        where n.nspname = split_part(f.name, '.', 1) and p.proname = split_part(f.name, '.', 2)) as present
+from (values ('quizbox_core.audit'),('quizbox_core.flag'),('quizbox_core.relationship_allows'),('public.qb_challenge_admin')) as f(name) order by 1;
+```
+Every row must say `true`. Anything `false` means the migrations will fail or behave differently from the rehearsal: stop.
+
+Keep a recoverable copy before Production (see `docs/release/production-migration-runbook.md`, section 1). The migrations are additive and the rollbacks below remove only what they add, but a Production backup is the rule.
+
+## 2. Apply (Preview first, then Production)
+
+From the project folder in PowerShell, the copier puts each part on the clipboard in turn. You paste it into the Supabase SQL editor, press Run, then press Enter for the next part:
+```powershell
+.\scripts\release\Copy-Sql.ps1 -Migration 20261204100000,20261204110000,20261204120000,20261204130000
+```
+Or paste the files by hand, in this order: `docs/release/sql-parts/20261204100000/p1.sql` to `p5.sql`, then `20261204110000/p1.sql` and `p2.sql`, then `20261204120000/p1.sql` to `p3.sql`, then `20261204130000/p1.sql`. Each part is safe to run again. Stop at the first error and tell the agent the exact message; do not continue to the next part.
+
+## 3. Check after applying (read-only)
+
+```sql
+select exists (select 1 from pg_namespace where nspname = 'quizbox_league') as league_schema,
+       (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'quizbox_league' and c.relkind = 'r') as league_tables,
+       (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'league\_%') as public_league_functions,
+       (select count(*) from quizbox_league.learner_enrolments) as enrolment_rows;
+select key, scope_type, value from public.platform_settings where key like 'flags.league%' order by key;
+```
+Expected: `true`, `5`, `20`, `0`; and two flag rows, `flags.league_enrolment_sync` and `flags.league_hierarchy`, both `false`. (These are the numbers the Preview rehearsal produced.)
+
+Nothing in the League may be callable by a signed-out visitor, and the private tables must not be readable from the browser:
+```sql
+select p.proname,
+       has_function_privilege('anon', p.oid, 'execute') as anon_can_run,
+       has_function_privilege('authenticated', p.oid, 'execute') as signed_in_can_run
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.proname like 'league\_%' order by 1;
+select c.relname, has_table_privilege('anon', c.oid, 'select') as anon_select, has_table_privilege('authenticated', c.oid, 'select') as signed_in_select, c.relrowsecurity as rls
+from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'quizbox_league' and c.relkind = 'r' order by 1;
+```
+Expected: `anon_can_run` false on every function; `signed_in_can_run` true on every function; `anon_select` and `signed_in_select` false and `rls` true on every table. Every function checks the flag and who is calling, so a signed-in person still gets a refusal while the flag is off.
+
+With the flags still off, confirm the site behaves as before: no League menu entry for any role, `/league` and `/admin/league` show nothing usable, and ordinary pages (practice, classes, the admin area) work.
+
+## 4. Turn it on (owner, Preview first)
+
+The two flags appear in **Feature switches** (Super Admin menu, `/admin/features`) once the migrations are applied. Or by SQL:
+```sql
+update public.platform_settings set value = 'true'::jsonb where key = 'flags.league_hierarchy' and scope_type = 'global';
+```
+Turn on `flags.league_hierarchy` only. **Do not turn on `flags.league_enrolment_sync` yet.** With both on, the next profile or class change for a learner rebuilds that learner's cohort from the profile and can silently replace a change staff made on the roster screen (risk R-25, decision C-13). Turn the sync on only after the owner decides which record is authoritative (R-21).
+
+Then, on Preview, as a Super Admin, in this order, reading each result before the next:
+1. **Academic League setup** (administrator menu, `/admin/league`): create the Ghana regions, link schools to the market (all unlinked schools are linked at once, risk R-24), create the academic terms.
+2. Run the **backfill check** and compare its counts with "What to expect" above. Create the enrolments only after the counts are accepted. The page asks for confirmation and works in batches.
+3. As a verified school teacher or school administrator, open **Academic League roster** (shown in the teacher, school and administrator menus) for their school and enrol, promote, transfer and end one test learner. Check that a learner enrolled at another school appears only as "enrolled elsewhere", with no school name.
+4. Compare the reconcile report with what you expect.
+
+## 5. Compare Preview and Production
+
+After Preview and again after Production, run the full read-only fingerprint on each and compare (it covers every `quizbox_*` schema, so `quizbox_league` is included):
+```powershell
+psql -At -F '|' -f scripts/release/schema-fingerprint.sql > fp-league-<project>.txt
+python scripts/release/compare-fingerprint.py fp-league-preview.txt fp-league-production.txt --ignore-env
+```
+Run it with `--ignore-env` first, then without and review the grant differences by hand, as in the runbook. The League objects must be identical between the two projects. Other differences that existed before this change are not caused by it. Keep the output files out of git. If you also run the usual parts A and B, add the dated line to `docs/release/FINGERPRINT_HISTORY.md` as described there; remember they do not yet cover the League.
+
+## Turn it off or undo
+
+- **Off:** set `flags.league_hierarchy` (and `flags.league_enrolment_sync`) back to `'false'`. Pages and menu entries go, every function refuses, and no data is touched.
+- **Undo (removes the League objects):** run the rollbacks in **reverse** order, one per paste: `supabase/rollback/league_school_roster.sql`, then `league_enrolment_sync.sql`, then `league_enrolment_backfill.sql`, then `league_hierarchy_foundation.sql`. The files are in `supabase/rollback/`. **The last one drops `quizbox_league` and with it every region, mapping, term and enrolment written since.** Export them first if any real data was written:
+```sql
+select * from quizbox_league.learner_enrolments;
+```
+  (and the other four tables). Nothing outside the League is changed by the migrations, so nothing outside it needs undoing.
+
+## Open owner decisions that affect when this is safe to turn on
+
+Primary levels (see "What to expect"); the authoritative record of a learner's school and level (R-21, R-25); how schools are linked to a market (R-24); how wide teacher access to a roster should be; consent and public display of minors (decision C-14, details in OD-13). See `docs/academic-league/DECISION_REGISTER.md` and `RISK_REGISTER.md`.
