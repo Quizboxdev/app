@@ -13,7 +13,8 @@ describe("release kit: paste-ready parts", () => {
       const dir = `${PARTS}/${f.slice(0, 14)}`;
       expect(existsSync(`${dir}/p1.sql`), `${f} has no parts: run python scripts/release/make_release_kit.py`).toBe(true);
       const parts = readdirSync(dir).filter((x) => /^p\d+\.sql$/.test(x)).sort((a, b) => Number(a.slice(1, -4)) - Number(b.slice(1, -4)));
-      for (const p of parts) expect(readFileSync(`${dir}/${p}`, "utf8").length, `${dir}/${p}`).toBeLessThanOrEqual(9000);
+      // Count LF-normalised text: committed parts are LF, but a Windows checkout with core.autocrlf=true turns every newline into CRLF and inflates the length.
+      for (const p of parts) expect(readFileSync(`${dir}/${p}`, "utf8").replace(/\r\n/g, "\n").length, `${dir}/${p}`).toBeLessThanOrEqual(9000);
     }
   });
   it("the parts, put back together in order, are the migration (apart from begin and commit)", () => {
