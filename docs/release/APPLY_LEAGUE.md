@@ -30,7 +30,7 @@ Production facts to know before applying:
 **Not checked:**
 - Preview has no schools (`institutions` was empty), so the roster and enrolment screens were exercised only with throw-away test schools, not real ones.
 - No real profile value was changed to watch the sync rebuild a cohort, and the screens have not been looked at in a browser against a real database.
-- The release-kit fingerprints `db_fingerprint_A.sql` and `_B.sql` do **not** yet include the League objects (they were not regenerated for these migrations). Do not read an `ok` from them as proof about the League. Use the checks in sections 3 and 5 instead.
+- The release-kit fingerprints `db_fingerprint_A.sql` and `_B.sql` were regenerated on 2026-12-04 and now include the League migrations (`20261204100000` to `20261204140000`, in part B). They sample objects by name only (tables, functions); they do not compare definitions, grants or policies, so use the checks in sections 3 and 5 as well. Migrations that are not applied show `MISSING`, which is expected until you apply them.
 - Migration history: Preview records only 12 migrations and does not equal the repo. Do **not** use `supabase db push`. Apply by pasting the parts, as for the other `APPLY_*.md` guides.
 
 ## What to expect from the data (read before turning anything on)
