@@ -71,7 +71,7 @@ All are `security definer`, pin `search_path`, check the flag first, are revoked
 - **A decision on which record is authoritative** (`student_profiles` or the current enrolment). Slice B only reports where they disagree.
 - **Screens** for administrators (reference data, mapping review) and school staff (enrolment and promotion).
 - **Section as its own entity** (only a label on the enrolment today).
-- **Wiring** of the existing promotion and class-join flows to create enrolments automatically.
+- **Wiring** of the existing promotion and class-join flows: built in slice C, see section 8 (not yet run on real data).
 
 ## 6. What was and was not verified
 
@@ -132,3 +132,45 @@ Never touched: learners who already have any enrolment; archived, erased and ina
 - No screen. Enrolments are still readable only through the slice A functions.
 - Managed learners (children set up by a guardian) are included like any active student; whether they should appear in League data at all is a privacy question for the owner.
 - Undoing a backfill is deliberately manual (see the rollback file): history is not deleted by a function.
+
+## 8. Slice C: enrolments follow the existing flows
+
+Migration: `supabase/migrations/20261204120000_league_enrolment_sync.sql`. Rollback: `supabase/rollback/league_enrolment_sync.sql`. Test: `lib/core/league-sync-sql.test.ts` (15 tests). New flag: `flags.league_enrolment_sync` (default off; also needs `flags.league_hierarchy`).
+
+### 8.1 How it is wired, and why not by editing the flows
+
+Reading the migrations showed there is **no promotion function**: nothing writes `student_level_history` (the backfill only reads it). A level changes through the profile edit function and registration functions that write `student_profiles.grade_code`. A class is joined or left through about ten different functions that write `class_memberships` (join by code, teacher transfer, school transfer, managed learner creation and deactivation, family assignments, erasure). Editing each would be invasive and easy to miss.
+
+So the migration adds two **deferred constraint triggers**, on `public.student_profiles` (insert, and update of grade, grade code, school, directory school, status, archived, erased) and on `public.class_memberships` (insert, delete, update of class and status). Each calls one private function, `quizbox_league.sync_learner`, which compares what the data now says (the same derivation as the backfill, now shared as `derive_cohort`) with the learner's current enrolment and acts.
+
+### 8.2 What the sync does
+
+| Situation | Result |
+|---|---|
+| No enrolment yet and the learner can be placed | Opens one from today, source `SYNC`; `VERIFIED` only if the school holds them as an active student, else `SELF_DECLARED` |
+| School changed | Closes the current row `TRANSFER`, opens a new one (source `TRANSFER`) |
+| Level went up in the same school | Closes `PROMOTION`, opens a new one (source `PROMOTION`). A move down is closed as `CORRECTION` |
+| Only the class changed | Closes `CLASS_CHANGE`, opens a new one |
+| Profile no longer active, archived or erased | Closes `WITHDRAWN`. If it becomes active again, a new row opens |
+| Level or market cannot be determined, or school and profile disagree on market | Left exactly as it is; shown by `league_reconcile_report` |
+| Nothing that matters changed | Nothing |
+
+- **Effective date.** A change takes effect today. If the current row itself started today, the change takes effect the day after, because a row cannot be empty and history is never edited. Until then the earlier cohort answers `league_cohort_at`.
+- **One row per transaction.** The triggers are deferred, so a learner registered and placed in a class in one transaction gets one row, not two.
+- **It cannot break the existing write.** Any failure inside the sync is caught; the audit log gets `league.sync_failed` with the SQL state and a short message, and the original write succeeds. A failed sync leaves the enrolment as it was; `league_sync_learner(learner)` (administrators only) repairs one learner.
+- **Switch off:** one flag. With the flag off the trigger returns before doing any work.
+
+### 8.3 A hazard found and fixed in slice A
+
+The enrolment table referenced `profiles(id)` with no delete rule, and a trigger blocked every delete. The app deletes the auth user to undo a half-created learner (`app/api/teacher/learners/route.ts`, `app/api/family/children/route.ts`). With the sync on, a learner is enrolled at registration, so that undo would have failed and left a half-created account. Now the learner foreign key cascades and the guard allows a delete only when the learner's profile row no longer exists. Rows of a learner who still exists remain undeletable and uneditable, even by the database owner. The tests cover both directions.
+
+### 8.4 Not built or not verified in slice C
+
+- **Not run with the real writer functions or real data.** The test makes the same kinds of writes to stand-in tables. The real functions, their other triggers and RLS interplay are unproven.
+- **Cost.** The trigger runs per changed row at commit; bulk paths are unmeasured (risk R-23). Turn it on in Preview first.
+- **Market changes** (a learner's primary market changed on `profiles`) do not trigger a sync; `league_reconcile_report` is the check.
+- **School and class changes made while the flag is off** are not replayed; run the backfill preview and reconcile report, or `league_sync_learner`, after turning it on.
+- **Same-day changes** take effect the next day (8.2).
+- **Authoritative record** still undecided; both records are kept in step but neither is declared the source (R-21 stays open).
+- **Classes and institutions** are still restrict-referenced by enrolments (R-22).
+- No screen.
