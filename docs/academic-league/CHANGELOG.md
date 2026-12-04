@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-04, Phase 03 slice G0 (unanswered questions count as 0, decision OD-17)
+
+Added: migration `20261204200000_league_ledger_unanswered.sql` and rollback, test `lib/core/league-ledger-unanswered-sql.test.ts` (31 tests), release-kit parts, section 11 of `PHASE_02_DESIGN_NOTES.md`, a slice G0 section in `APPLY_LEAGUE.md`, risk R-28. A blank answer, a question of a submitted attempt with no response, and a challenge question with no chosen option are now read as `UNANSWERED`, 0 marks out of their marks, so the ledger has a complete denominator and skipping a hard question cannot raise a score. The three private readers and the backfill preview are replaced (same names and signatures; the preview gains `would_write_unanswered`), `ledger_source_rows()` is now the two readers joined, and a private view links each ledger row to its attempt, assessment and assignment. No table, trigger, flag, policy or grant of the live app changes. Evidence already written keeps what it has; the next backfill apply adds the missing unanswered rows. Not applied anywhere; the real `qb_submit_attempt`, the real tables and the real attempts' question lists were not exercised.
+
 ## 2026-12-04, Phase 03 scope and the owner's answers on OD-17 to OD-20 (documents only)
 
 Added `PHASE_03_SCOPE.md` (what Phase 03 must deliver, what Phase 02 gives and lacks, slices G0 to M, risks), decisions OD-17 to OD-20 in the register (OD-17 and OD-19 decided, OD-18 answered with a reading to confirm, OD-20 direction given), and a proposed QuizBox subject formula (section 5A): at most 50 questions per subject over the topics, accuracy and coverage shown together, official only at full coverage, server-measured time to finish as the tie-break only. No code, migration or flag.
