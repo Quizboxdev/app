@@ -149,7 +149,13 @@ with c(v, k, o) as (values
   ('20261070100000','f','quizbox_staff.capability_of'),
   ('20261070100000','f','public.qb_my_staff_access'),
   ('20261070100000','f','public.qb_staff_set'),
-  ('20261072100000','f','public.qb_ql_batches')), r as (
+  ('20261072100000','f','public.qb_ql_batches'),
+  ('20261074100000','t','public.school_directory'),
+  ('20261074100000','f','public.qb_school_key'),
+  ('20261074100000','f','public.qb_school_search'),
+  ('20261074100000','f','public.qb_school_admin_import'),
+  ('20261074100000','c','public.student_profiles.school_directory_id'),
+  ('20261074100000','c','public.teacher_profiles.school_directory_id')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null

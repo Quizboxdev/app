@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-04, Phase 02 slice E (question families and repetition report, read-only)
+
+Added: migration `20261204180000_league_question_families.sql` and rollback, test `lib/core/league-question-families-sql.test.ts` (13 tests), release-kit part, section 9 of `PHASE_02_DESIGN_NOTES.md`, a slice E section in `APPLY_LEAGUE.md`, and decision OD-15 (how repeated questions are credited, Phase 03). A private view gives each ledger row its question family (the bank's `duplicate_group_id`, else the question itself) and an administrator report counts repeats by learner and family. No existing object changed, nothing written, no new flag. Not applied anywhere; the real question bank was not exercised.
+
 ## 2026-12-04, Phase 02 slice D (corrected attempt reader and live writer for attempts)
 
 Added: migration `20261204170000_league_ledger_live_attempts.sql` and rollback, test `lib/core/league-ledger-live-attempts-sql.test.ts` (29 tests), release-kit part, section 8 of `PHASE_02_DESIGN_NOTES.md`, a slice D section in `APPLY_LEAGUE.md`, a feature switch for `flags.league_ledger_live_attempts` (default off). Corrects the slice B assignment reader (R-26: sponsor, mock and practice attempts, attempts with no assignment, answers in `selected_value`) and adds one `AFTER UPDATE OF status` trigger on `public.attempts`, isolated as in slice C. Replaces the slice B preview, apply and reconcile functions (same names and signatures; the reconcile output now has one object per source) and the slice C status function. Not applied anywhere; the real `qb_submit_attempt` and real tables were not exercised.
