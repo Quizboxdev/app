@@ -196,3 +196,15 @@ Primary levels (see "What to expect"); the authoritative record of a learner's s
 - **What to look at:** `repeat_rows` against `rows_with_family` (how much of the evidence is the same family again), `repeat_rows_equivalent_only` (repeats the bank's grouping catches that a question-id check would miss), `times_answered`, and `rows_without_question` and `rows_question_missing` (evidence that cannot be placed in a family). Tell me the numbers: they decide OD-15 (how repeated questions are credited), needed in Phase 03.
 - **Undo:** `supabase/rollback/league_question_families.sql` drops the view and the function. Nothing else changes.
 - **Not proven:** isolated PostgreSQL with a stand-in questions table only. How well the real `duplicate_group_id` is filled is unknown until you run it.
+
+## Phase 02 slice F: independence of an answer (a trigger on `public.responses`, OFF; apply after slice D, before the live writers)
+
+`supabase/migrations/20261204190000_league_response_revisions.sql` records when a learner changes an answer after it was graded, labels ledger evidence ASSISTED, INDEPENDENT or UNKNOWN, and adds one administrator report. It changes no existing function, column, policy or grant. It adds a trigger on `public.responses` (fires only for an answer changed after grading) and one on `public.platform_settings` (fires only for its own flag).
+
+- **Needs** slice D (`20261204170000`). The migration checks the columns it reads and stops with `LG_SOURCE_SHAPE` otherwise.
+- **Flag:** `flags.league_response_revisions`, off by default, in Admin, Feature switches. With it off nothing is recorded and every ledger row keeps independence UNKNOWN.
+- **Apply** (Preview first): `.\scripts\release\Copy-Sql.ps1 -Migration 20261204190000`, or paste `docs/release/sql-parts/20261204190000/p1.sql` onward. Safe to run again.
+- **Order matters.** Switch this flag on **before** `flags.league_ledger_live_attempts` and before any backfill apply. The ledger is append-only: a row written earlier keeps UNKNOWN and cannot be relabelled.
+- **Try it on Preview:** turn the flag on; in a practice attempt answer a question, press "Check answer", try to change the answer if the screen lets you, submit; then as an administrator `select public.league_revision_report();` (counts) and `select public.league_ledger_live_status();` (failures by source: REVISION must be 0).
+- **Undo:** `supabase/rollback/league_response_revisions.sql` (run before the slice D rollback). Drops both triggers, the two tables, the report and the flag and puts the slice D reader back. Evidence already in the ledger keeps its label.
+- **Not proven:** isolated PostgreSQL with stand-ins only. The real save functions, the budget wrapper and the cost on real traffic were not exercised.
