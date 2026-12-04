@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-04, Phase 02 slice D (corrected attempt reader and live writer for attempts)
+
+Added: migration `20261204170000_league_ledger_live_attempts.sql` and rollback, test `lib/core/league-ledger-live-attempts-sql.test.ts` (29 tests), release-kit part, section 8 of `PHASE_02_DESIGN_NOTES.md`, a slice D section in `APPLY_LEAGUE.md`, a feature switch for `flags.league_ledger_live_attempts` (default off). Corrects the slice B assignment reader (R-26: sponsor, mock and practice attempts, attempts with no assignment, answers in `selected_value`) and adds one `AFTER UPDATE OF status` trigger on `public.attempts`, isolated as in slice C. Replaces the slice B preview, apply and reconcile functions (same names and signatures; the reconcile output now has one object per source) and the slice C status function. Not applied anywhere; the real `qb_submit_attempt` and real tables were not exercised.
+
 ## 2026-12-04, map of assignment-attempt submission (documents only)
 
 Added `ASSIGNMENT_SUBMIT_MAP.md` (read-only study of every place an assignment attempt is started, saved and submitted, from the migration files and the app code) and risk R-26. Findings: one choke point (`qb_complete_attempt` to `qb_submit_attempt`), so one trigger on `attempts` covers every kind of attempt; grading happens before the status becomes `submitted`; the live functions are copies edited after the files (`core_qb_*`), so the files are not proof of what runs; and the merged slice B reader is too coarse (labels sponsor and mock attempts as ASSIGNMENT, drops attempts without an assignment such as scheduled ones, reads a `selected_value` answer as unanswered). A read-only check for the owner is ready outside the repository (`Content\Academic League\db-checks\league-attempt-map-check.ps1`). No code, migration or flag changed; nothing applied; nothing verified against a live database.

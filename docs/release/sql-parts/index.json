@@ -768,5 +768,12 @@
   "chars": 7400,
   "parts": 1,
   "note": ""
+ },
+ {
+  "version": "20261204170000",
+  "name": "league_ledger_live_attempts",
+  "chars": 25532,
+  "parts": 4,
+  "note": ""
  }
 ]
