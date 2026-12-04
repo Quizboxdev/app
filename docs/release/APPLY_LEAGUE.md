@@ -185,3 +185,14 @@ Primary levels (see "What to expect"); the authoritative record of a learner's s
 - **Watch it:** `select public.league_ledger_live_status();` shows both live switches, the failure counts, the failures by source, and the last 20 failures.
 - **Turn it off:** set `flags.league_ledger_live_attempts` to false (instant, no deploy). **Undo:** `supabase/rollback/league_ledger_live_attempts.sql` drops the trigger, the new functions and the flag and puts the slice B and C functions back; evidence already written stays, and after it the slice B reader would label sponsor, mock and practice answers ASSIGNMENT again, so read the preview before running the backfill apply.
 - **Not proven:** only isolated PostgreSQL with stand-in tables and a stand-in submit function (see `PHASE_02_DESIGN_NOTES.md` section 8). The real submit function, the real tables and the cost on real data are untested.
+
+## Phase 02 slice E: question families and the repetition report (read-only; apply any time after slice A)
+
+`supabase/migrations/20261204180000_league_question_families.sql` adds a private view that gives each ledger row its question family, and one administrator function, `public.league_ledger_family_report()`. It changes no existing object and writes nothing. No flag of its own: it answers only while `flags.league_hierarchy` and `flags.league_evidence_ledger` are on, and only for administrators.
+
+- **Needs** slice A (`20261204140000`). The migration checks that `questions.duplicate_group_id` exists and stops with `LG_SOURCE_SHAPE` if it does not.
+- **Apply** (Preview first): `.\scripts\release\Copy-Sql.ps1 -Migration 20261204180000`, or paste `docs/release/sql-parts/20261204180000/p1.sql`. It is one paste and safe to run again.
+- **Use it:** as an administrator, `select public.league_ledger_family_report();`. It is most useful after the slice B and D backfills have been applied, because it measures the evidence that is in the ledger. Counts only.
+- **What to look at:** `repeat_rows` against `rows_with_family` (how much of the evidence is the same family again), `repeat_rows_equivalent_only` (repeats the bank's grouping catches that a question-id check would miss), `times_answered`, and `rows_without_question` and `rows_question_missing` (evidence that cannot be placed in a family). Tell me the numbers: they decide OD-15 (how repeated questions are credited), needed in Phase 03.
+- **Undo:** `supabase/rollback/league_question_families.sql` drops the view and the function. Nothing else changes.
+- **Not proven:** isolated PostgreSQL with a stand-in questions table only. How well the real `duplicate_group_id` is filled is unknown until you run it.
