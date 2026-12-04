@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-04, apply guide for Phase 01 (documents only)
+
+Added: `docs/release/APPLY_LEAGUE.md`, the owner's guide to applying the four Phase 01 migrations (Preview first, then Production): order and release-kit parts, read-only checks before and after, the flags, what to expect from the data, how to turn it off and undo it. It records what the Preview rehearsal on 2026-12-04 did and did not prove (the four migrations applied in one rolled-back transaction; administrator and school-staff functions exercised against real Preview tables; nothing kept) and that Production was not read. Found: on Preview, 18 of 24 learners are Basic 4 to 6 and have no active level, so they cannot be enrolled (levels start at B7). No code, migration or flag changed; nothing was applied.
+
 ## 2026-12-04, Phase 01 slice D (school-staff roster and screens)
 
 Added: migration `20261204130000_league_school_roster.sql` and rollback (two read-only functions, `league_my_schools` and `league_school_roster`; no table or data change), test `lib/core/league-roster-sql.test.ts` (19 tests), release-kit part, section 10 of `PHASE_01_DESIGN.md`. New page `/league/roster` ("Academic League roster") where verified school staff see a school's learners and enrol, promote, transfer or end enrolments for the ones ticked, with a menu entry for teachers, the school area and administrators (only when `flags.league_hierarchy` is on). `/league` added to the pages every role may open; the database decides who may use it. Changes in a batch are separate database calls and the result names any that failed. Plain-words messages added for every error the League functions raise, with a test that fails if one is missing. **Risk R-25:** with `flags.league_enrolment_sync` on, a staff change that disagrees with the learner's profile can be overwritten by a later sync. Not applied anywhere and not run on real data.
