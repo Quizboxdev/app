@@ -71,6 +71,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "When a learner submits a challenge, their answers are also written to the League's evidence record. A problem there never stops the submission.", off: "Submitting a challenge does not touch the evidence record. Earlier challenges can still be added by an administrator." },
   { key: "flags.league_ledger_live_attempts", name: "Academic League: record assignment, practice, sponsor and mock answers as they happen", area: "Teachers and classes", kind: "feature", requires: ["flags.league_evidence_ledger"],
     on: "When a learner submits any attempt (a teacher's assignment, practice, a sponsor competition or a mock exam), their graded answers are also written to the League's evidence record. A problem there never stops the submission.", off: "Submitting an attempt does not touch the evidence record. Earlier attempts can still be added by an administrator." },
+  { key: "flags.league_response_revisions", name: "Academic League: record answers changed after feedback", area: "Teachers and classes", kind: "feature",
+    on: "When a learner changes an answer after it was graded (practice shows the result at once), the change is recorded so the League can tell an independent answer from an assisted one. Normal answers record nothing. A problem there never stops the answer being saved.", off: "Nothing is recorded. Evidence added to the League's record is marked independence unknown." },
 
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",
