@@ -3,32 +3,67 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Calendar, CheckCircle2, Clock, Gift, PlayCircle } from "lucide-react";
+import { ArrowRight, Calendar, CheckCircle2, Clock, Flame, Gift, PlayCircle, Target } from "lucide-react";
+import HeatmapChart from "@/components/charts/HeatmapChart";
+import {
+  ICON_SIZES,
+  QbEmptyState,
+  QbPageHeader,
+  QbPill,
+  QbSectionTitle,
+  type QbPillTone,
+} from "@/components/ui/QbPrimitives";
+import { bootstrapUser } from "@/lib/auth";
 import {
   getLearnerLearningPlan,
   startScheduledAttempt,
   type LearnerPlanItem,
 } from "@/lib/api/scheduled-assignments";
+import { buildLearningHeatmapData } from "@/lib/scheduled-assignments/heatmap";
 import { formatMoneyMinor, formatShortDate } from "@/lib/scheduled-assignments/metrics";
+import { DEFAULT_TIMEZONE } from "@/lib/scheduled-assignments/timezone";
+import { useLearningGoal } from "@/lib/scheduled-assignments/useLearningGoal";
 import { userFacingError as errorMessage } from "@/lib/errors";
+
+function rewardStatusMeta(status: string | null): { label: string; tone: QbPillTone } {
+  switch (status) {
+    case "fulfilled":
+      return { label: "Reward delivered", tone: "success" };
+    case "approved":
+      return { label: "Reward approved", tone: "info" };
+    case "earned":
+      return { label: "Reward earned", tone: "success" };
+    case "voided":
+      return { label: "Reward voided", tone: "danger" };
+    default:
+      return { label: "Target reward", tone: "warning" };
+  }
+}
 
 export default function StudentLearningPlanPage() {
   const router = useRouter();
+  const [studentUserId, setStudentUserId] = useState<string | null>(null);
   const [today, setToday] = useState("");
-  const [timezone, setTimezone] = useState("Africa/Accra");
+  const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
   const [items, setItems] = useState<LearnerPlanItem[]>([]);
   const [tab, setTab] = useState<"today" | "upcoming" | "history">("today");
   const [busy, setBusy] = useState(true);
   const [startingId, setStartingId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
+  const goal = useLearningGoal({ studentUserId, timezone });
+
   const load = useCallback(async () => {
     setBusy(true);
     setError("");
     try {
-      const res = await getLearnerLearningPlan();
+      const [ctx, res] = await Promise.all([
+        bootstrapUser().catch(() => null),
+        getLearnerLearningPlan(),
+      ]);
+      if (ctx?.userId) setStudentUserId(ctx.userId);
       setToday(res.today);
-      setTimezone(res.timezone);
+      setTimezone(res.timezone || DEFAULT_TIMEZONE);
       setItems(res.items);
     } catch (e) {
       setError(errorMessage(e));
@@ -52,6 +87,11 @@ export default function StudentLearningPlanPage() {
   const historyItems = useMemo(
     () => items.filter((i) => i.status === "completed"),
     [items]
+  );
+
+  const heatmapSummary = useMemo(
+    () => buildLearningHeatmapData(items, 8, timezone),
+    [items, timezone]
   );
 
   const visibleItems = tab === "today" ? todayItems : tab === "upcoming" ? upcomingItems : historyItems;
@@ -80,19 +120,62 @@ export default function StudentLearningPlanPage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
-      <div className="qb-page-head">
-        <div>
-          <h1>My Learning Plan</h1>
-          <p>
-            {today ? formatShortDate(today, timezone) : "Today"} · {todayCompleted} of {todayItems.length} done today
-          </p>
-        </div>
-        <Link href="/student" className="qb-btn ghost" style={{ minHeight: 44 }}>
-          Back to Home
-        </Link>
-      </div>
+      <QbPageHeader
+        title="My Learning Plan"
+        subtitle={`${today ? formatShortDate(today, timezone) : "Today"} · ${todayCompleted} of ${todayItems.length} done today`}
+        actions={
+          <Link href="/student" className="qb-btn ghost" style={{ minHeight: 44 }}>
+            Back to Home
+          </Link>
+        }
+      />
 
       {error && <div className="qb-card qb-error" role="alert">{error}</div>}
+      {goal.error && <div className="qb-card qb-error" role="alert">{goal.error}</div>}
+      {goal.savedNotice && <div className="qb-card qb-success" role="status">{goal.savedNotice}</div>}
+
+      {/* 8-week Activity Heatmap & Daily Study Goal */}
+      <div className="qb-grid cols-2" style={{ gap: "1rem" }}>
+        <section className="qb-card" aria-label="8-week learning activity">
+          <QbSectionTitle icon={<Flame size={ICON_SIZES.lg} aria-hidden="true" />}>
+            8-week activity
+          </QbSectionTitle>
+          <HeatmapChart summary={heatmapSummary} timezone={timezone} />
+        </section>
+
+        <section className="qb-card" aria-label="Daily study goal">
+          <QbSectionTitle icon={<Target size={ICON_SIZES.lg} aria-hidden="true" />}>
+            Daily study goal
+          </QbSectionTitle>
+          <p className="qb-muted qb-small" style={{ marginTop: 0 }}>
+            Set a daily target (5–180 minutes) to build your learning streak.
+          </p>
+          <div style={{ display: "flex", gap: "0.625rem", alignItems: "end", flexWrap: "wrap" }}>
+            <div className="qb-field" style={{ flex: 1, minWidth: "9rem" }}>
+              <label htmlFor="student-goal-mins">Target minutes per day</label>
+              <input
+                id="student-goal-mins"
+                type="number"
+                min={5}
+                max={180}
+                style={{ minHeight: 44 }}
+                value={goal.goalMinutes}
+                onChange={(e) => goal.setGoalMinutes(Number(e.target.value))}
+              />
+            </div>
+            <button
+              type="button"
+              className="qb-btn secondary"
+              style={{ minHeight: 44 }}
+              disabled={goal.saving}
+              onClick={() => void goal.saveGoal()}
+            >
+              <Target size={ICON_SIZES.md} aria-hidden="true" />
+              {goal.saving ? "Saving…" : "Save goal"}
+            </button>
+          </div>
+        </section>
+      </div>
 
       <div className="qb-actions" role="tablist" aria-label="Learning plan views">
         <button
@@ -128,55 +211,65 @@ export default function StudentLearningPlanPage() {
       </div>
 
       {visibleItems.length === 0 ? (
-        <div className="qb-card qb-empty">
-          <strong>
-            {tab === "today"
+        <QbEmptyState
+          title={
+            tab === "today"
               ? "Nothing scheduled for today"
               : tab === "upcoming"
               ? "No upcoming scheduled work"
-              : "No completed scheduled work yet"}
-          </strong>
-          {tab === "today" && (
-            <Link href="/practise" className="qb-btn" style={{ marginTop: "0.75rem", minHeight: 44 }}>
-              Practise a subject <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-          )}
-        </div>
+              : "No completed scheduled work yet"
+          }
+          action={
+            tab === "today" ? (
+              <Link href="/practise" className="qb-btn" style={{ minHeight: 44 }}>
+                Practise a subject <ArrowRight size={ICON_SIZES.md} aria-hidden="true" />
+              </Link>
+            ) : undefined
+          }
+        />
       ) : (
         <div className="qb-list">
           {visibleItems.map((item) => {
-            const canStart = item.status === "available" || item.status === "in_progress" || (item.status === "overdue" && item.late_policy !== "block_late");
+            const canStart =
+              item.status === "available" ||
+              item.status === "in_progress" ||
+              (item.status === "overdue" && item.late_policy !== "block_late");
+            const rewardMeta = item.reward ? rewardStatusMeta(item.reward.ledger_status) : null;
             return (
               <div key={item.allocation_id} className="qb-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
-                <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem", flex: 1, minWidth: "14rem" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem", flex: 1, minWidth: "14rem" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
                     <strong style={{ fontSize: "1.05rem" }}>{item.subject_name}</strong>
-                    <span className="qb-pill">{item.origin === "school" ? "From Teacher" : "From Parent"}</span>
-                    {item.completed_late && <span className="qb-pill">Late</span>}
-                    {item.status === "overdue" && <span className="qb-pill">Overdue</span>}
+                    <QbPill tone="info">{item.origin === "school" ? "From Teacher" : "From Parent"}</QbPill>
+                    {item.completed_late && <QbPill tone="warning">Late</QbPill>}
+                    {item.status === "overdue" && <QbPill tone="danger">Overdue</QbPill>}
                   </div>
                   <div className="qb-muted qb-small">
                     {item.question_count} questions · Assigned by {item.assigned_by_name} · Due {formatShortDate(item.local_date, timezone)}
                   </div>
                   {item.target_score_pct !== null && (
-                    <div className="qb-small">
-                      Target: {item.target_score_pct}%
-                      {item.reward && (
-                        <span>
-                          {" · "}
-                          <Gift size={13} aria-hidden="true" style={{ verticalAlign: "text-bottom" }} />{" "}
-                          {item.reward.reward_type === "cash"
-                            ? formatMoneyMinor(item.reward.amount_minor, item.reward.currency_code)
-                            : item.reward.noncash_label}
-                          {item.reward.ledger_status ? ` (${item.reward.ledger_status})` : ""}
-                        </span>
+                    <div className="qb-small" style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                      <span>Target: {item.target_score_pct}%</span>
+                      {item.reward && rewardMeta && (
+                        <>
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem" }}>
+                            <Gift size={ICON_SIZES.sm} aria-hidden="true" />
+                            {item.reward.reward_type === "cash"
+                              ? formatMoneyMinor(item.reward.amount_minor, item.reward.currency_code)
+                              : item.reward.noncash_label}
+                          </span>
+                          <QbPill tone={rewardMeta.tone}>{rewardMeta.label}</QbPill>
+                        </>
                       )}
                     </div>
                   )}
                   {item.status === "completed" && (
-                    <div className="qb-small" style={{ fontWeight: 600 }}>
-                      <CheckCircle2 size={14} aria-hidden="true" style={{ verticalAlign: "text-bottom" }} /> Score: {item.first_score_pct ?? 0}% ({item.first_correct ?? 0}/{item.first_total ?? item.question_count})
-                      {item.target_met === true ? " · Target reached!" : item.target_met === false ? " · Keep practising!" : ""}
+                    <div className="qb-small" style={{ fontWeight: 600, display: "flex", alignItems: "center", gap: "0.35rem" }}>
+                      <CheckCircle2 size={ICON_SIZES.sm} aria-hidden="true" />
+                      <span>
+                        Score: {item.first_score_pct ?? 0}% ({item.first_correct ?? 0}/{item.first_total ?? item.question_count})
+                        {item.target_met === true ? " · Target reached!" : item.target_met === false ? " · Keep practising!" : ""}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -188,7 +281,7 @@ export default function StudentLearningPlanPage() {
                     </Link>
                   ) : item.status === "scheduled" ? (
                     <span className="qb-muted qb-small" style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
-                      <Calendar size={14} aria-hidden="true" /> Opens {formatShortDate(item.local_date, timezone)}
+                      <Calendar size={ICON_SIZES.sm} aria-hidden="true" /> Opens {formatShortDate(item.local_date, timezone)}
                     </span>
                   ) : canStart ? (
                     <button
@@ -198,12 +291,12 @@ export default function StudentLearningPlanPage() {
                       disabled={startingId === item.allocation_id}
                       onClick={() => void handleStart(item)}
                     >
-                      <PlayCircle size={18} aria-hidden="true" />{" "}
+                      <PlayCircle size={ICON_SIZES.lg} aria-hidden="true" />{" "}
                       {startingId === item.allocation_id ? "Starting…" : item.status === "in_progress" ? "Continue" : "Start"}
                     </button>
                   ) : (
                     <span className="qb-muted qb-small" style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
-                      <Clock size={14} aria-hidden="true" /> Closed
+                      <Clock size={ICON_SIZES.sm} aria-hidden="true" /> Closed
                     </span>
                   )}
                 </div>
