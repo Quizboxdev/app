@@ -1,0 +1,437 @@
+# The Academic League algorithm guide
+
+**Purpose.** This is the one document that explains how the League decides things: where every figure comes from, which rule produced it, which database table holds the record, and how anyone who disputes a figure can check it. It is written for an owner, a school, a parent, a regulator or an auditor, not only for developers. It is a **living document**: every pull request that changes how the League behaves must change this guide in the same pull request (section 16).
+
+**Status labels used throughout**
+
+| Label | Meaning |
+|---|---|
+| **BUILT** | In the repository, covered by tests on isolated PostgreSQL. **Not yet applied to Preview or Production** unless section 15 says so. |
+| **SPECIFIED** | Decided or accepted by the owner and written down with its formula, but no code yet. Nothing here produces a figure today. |
+| **OPEN** | Waiting for an owner decision; the guide says what is assumed meanwhile. |
+
+**What the tests prove, and what they do not.** Every BUILT rule is exercised on isolated PostgreSQL with stand-in versions of the app's own tables (`attempts`, `responses`, `assessments` and so on). The real submit functions and real tables have not been exercised by these tests. The records printed in section 12 are read back from such a run (`lib/core/league-algorithm-guide-sql.test.ts`); they are **sample data for two invented learners, not production records**.
+
+---
+
+## 1. The pipeline in one picture
+
+```
+ existing app tables                private schema quizbox_league                      (not built yet)
+ ───────────────────                ─────────────────────────────                     ───────────────
+ attempts, responses,   readers     evidence_ledger  ◄── append-only facts            scoring policy (M5)
+ assessments,         ───────────►  (one row per       │                                    │
+ challenge_attempts   (section 5)    question)          ├─ evidence_status_events      eligible evidence (I)
+        │                                  ▲            │   (review: integrity,             │
+        │ live writers (section 6)         │            │    eligibility)              subject sample, A, V,
+        └──────────────────────────────────┘            ├─ response_revisions               QMI, QPI, QCI (J, K)
+ student_profiles,   sync / backfill        learner_    │   (answer changed after           │
+ class_memberships ─────────────────────►  enrolments   │    feedback)                 stored results + rank
+                      (section 3)           academic_   └─ views: evidence_with_family,     key (L)
+                                            periods        evidence_with_attempt
+```
+
+Three rules hold everywhere:
+
+1. **Facts first, decisions later.** The ledger records what happened (which question, right or wrong, how many marks, when, under which label). It never decides what counts for a ranking. That is the job of a versioned scoring policy (section 11), so a rule can change without rewriting history.
+2. **The browser is never trusted.** Every rule runs in the database. Tables in `quizbox_league` cannot be read by a browser at all; a signed-in user can only call a small set of `public.league_*` functions, each of which checks who is asking.
+3. **Nothing is silently guessed.** Where the data cannot tell (is this learner's school proven? was the answer given without help?), the record says `UNKNOWN`, `RECONSTRUCTED` or `SELF_DECLARED`, never a guess dressed as a fact.
+
+## 2. Guarantees you can check
+
+| Guarantee | How it is enforced | Where to look |
+|---|---|---|
+| A ledger row is never edited or deleted | Database triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` (`LG_LEDGER_IMMUTABLE`). The only delete allowed is the cascade when the learner's account itself is removed | `evidence_ledger_guard`, `evidence_ledger_truncate_guard`; test "the ledger is append-only" |
+| A retry cannot change history | `ledger_append` is idempotent on `(source, source_ref)`. A repeat with different facts is refused (`LG_LEDGER_CONFLICT`), never merged | `quizbox_league.ledger_append` |
+| A correction is a new record | Reviews are rows in `evidence_status_events`; the latest is the status. The evidence row is untouched | section 8 |
+| Enrolment history is never rewritten | A row can be closed once; two rows of one learner can never overlap (`LG_ENROLMENT_OVERLAP`) | `enrolment_guard` |
+| Everything new is off until switched on | Every behaviour sits behind a default-off flag in `platform_settings` (section 14) | Admin, Feature switches |
+| A failure in the League can never block a learner | Live writers run in one exception block; a failure is logged and swallowed, the learner's save or submission goes through | `ledger_live_failures`, `league_ledger_live_status()` |
+| No browser can read the tables | `revoke all` on the schema and every table; row-level security on; tests check the grants | tests on every migration |
+
+## 3. Layer 1: the hierarchy (BUILT, Phase 01)
+
+Purpose: so that "which cohort was this learner in on that date" has exactly one answer, and history is never rewritten.
+
+| Table (`quizbox_league.`) | What a row is | Key columns |
+|---|---|---|
+| `regions`, `districts` | A region of a market, a district of a region | `market_id`, `key`, `name`, `is_active` |
+| `institution_geo` | Which market, region and district a school belongs to | `institution_id` (one row per school), `source` (`AUTO_TEXT` mapped from the old free text, or `ADMIN`) |
+| `academic_periods` | A term of an academic year in a market | `academic_year`, `term` (1 to 4), `starts_on`, `ends_on`; two periods of one market cannot overlap |
+| `learner_enrolments` | A learner's place (school, class, level, section) for the half-open date range `[valid_from, valid_to)` | `verification` (`VERIFIED`, `SELF_DECLARED`, `RECONSTRUCTED`), `source`, `end_reason`, `valid_to` null while current |
+
+**Rules**
+
+- *One current row.* A learner has at most one enrolment with `valid_to` null (unique index `learner_enrolments_one_current`).
+- *Half-open dates.* An enrolment covers date `d` when `valid_from ≤ d < valid_to` (`valid_to` null means open). No two rows of one learner overlap.
+- *A change closes and opens.* Moving school, class or level closes the current row (`end_reason` `TRANSFER`, `PROMOTION`, `CLASS_CHANGE`, `CORRECTION` or `WITHDRAWN`) and opens a new one. If the current row started today, the change takes effect the day after it started, because a row cannot be empty.
+- *Proof is stated.* `VERIFIED` requires a school link (database check). A row rebuilt from old data is always `RECONSTRUCTED` (decision C-11): its dates, and sometimes its school, are inferred.
+- **Backfill (slice B)** places every active student who has no enrolment. School: the student's institution, else the school picked in the directory, else the institution of their active class. Class: the most recently joined active class that belongs to that school and matches the level. Level: must exist in `academic_levels` (the legacy code `B10` means `SHS1`). Market: the school's mapping, else the profile's primary or default market, else the only active membership. Start date: the latest promotion into the level, else the class-join date, else the profile's creation date (never later than today). A learner who cannot be placed without guessing is **skipped and reported** (`LEVEL_UNKNOWN`, `MARKET_UNKNOWN`, `MARKET_CONFLICT`), never guessed.
+- **Sync (slice C)** keeps the current row in step with `student_profiles` and `class_memberships` by deferred triggers (flag `flags.league_enrolment_sync`). A failure inside the sync is recorded in the audit log as `league.sync_failed` and the original write still succeeds.
+
+## 4. Layer 2: the evidence ledger (BUILT, Phase 02 slice A)
+
+`quizbox_league.evidence_ledger` holds **one row per question per learner per source reference**. It is the only table later scores are computed from.
+
+| Column | Meaning | Allowed values and rule |
+|---|---|---|
+| `learner_user_id` | Whose evidence | deleted with the learner's account |
+| `source`, `source_ref` | Which engine, and the id of the thing in it | `source` ∈ `PRACTICE`, `ASSIGNMENT`, `CHALLENGE`, `SPONSOR`, `INTERSCHOOL`, `MOCK`. `(source, source_ref)` is **unique** |
+| `occurred_at` | When the answer was given (or the attempt submitted, for a question never reached) | UTC |
+| `question_id`, `question_version_id`, `curriculum_node_id` | What was asked. No foreign keys: evidence must outlive content changes | null when unknown |
+| `outcome` | `CORRECT`, `INCORRECT` or `UNANSWERED` | `CORRECT` needs `marks_awarded > 0` (or nothing available) |
+| `marks_awarded`, `marks_available` | The numerator and denominator of this question | `0 ≤ marks_awarded ≤ marks_available` |
+| `response_seconds` | The learner screen's own timer, as sent | **not trusted**; see section 11.6 |
+| `independence` | `INDEPENDENT`, `ASSISTED`, `UNKNOWN` | section 5.5 |
+| `evidence_quality` | `CONTROLLED`, `SELF_PACED`, `COMPETITION`, `UNKNOWN` | section 5.1 |
+| `enrolment_id`, `market_id`, `institution_id`, `class_id`, `level_code`, `enrolment_verification`, `period_id` | **Snapshot** of where the learner stood on the evidence date | section 4.1 |
+
+### 4.1 The snapshot rule (formula)
+
+For a row with evidence date `d = (occurred_at at UTC)::date`:
+
+```
+enrolment = the learner's enrolment e with  e.valid_from ≤ d < coalesce(e.valid_to, ∞)      (at most one exists)
+period    = the period p of enrolment.market_id with  p.starts_on ≤ d < p.ends_on             (null if none)
+```
+
+The snapshot is copied once, when the row is written, and is never accepted from the caller. If the learner had no enrolment that day, all snapshot columns are null (a database check keeps `enrolment_id`, `level_code` and `market_id` null together). Because history is copied, a later transfer or promotion never moves old evidence to a new cohort.
+
+### 4.2 The writer
+
+`quizbox_league.ledger_append(...)` is the **only** writer. It is internal (no browser role can call it), does nothing when the ledger flag is off, and works as follows:
+
+1. Compute the snapshot (4.1).
+2. `insert ... on conflict (source, source_ref) do nothing`.
+3. If the row already existed, compare learner, time, outcome, marks, question, version, independence and quality. Any difference raises `LG_LEDGER_CONFLICT`; no difference returns the existing row with `created = false`.
+
+## 5. Layer 3: the readers (BUILT, slices B, D, F, G0)
+
+A **reader** turns the app's own tables into ledger facts. Readers are private read-only functions; the live writers (section 6) and the backfill both call the same readers, so a fact is written the same way whenever it is written. A reader's decision for each row is therefore the algorithm for what the ledger says about an answer.
+
+### 5.1 Which source and which quality
+
+Only **submitted** attempts are read. For each attempt, the first matching line wins:
+
+| If the attempt's assessment … | `source` | `evidence_quality` |
+|---|---|---|
+| has a competition snapshot | `SPONSOR` | `COMPETITION` |
+| is a mock exam (`MOCK_EXAM`) | `MOCK` | `SELF_PACED` |
+| is a self practice (`SELF_PRACTICE`) | `PRACTICE` | `SELF_PACED` |
+| has an assignment, allocation or scheduled assignment (or says `ASSIGNMENT`) | `ASSIGNMENT` | `CONTROLLED` if the assignment's mode is `ASSESSMENT`; `SELF_PACED` if its mode is `PRACTICE`; `UNKNOWN` with no assignment |
+| none of the above | `UNCLASSIFIED` | row is **skipped** (never guessed) |
+
+Challenge attempts (submitted and not expired) are `CHALLENGE` / `COMPETITION`.
+
+### 5.2 Outcome and marks (decision table, OD-17)
+
+| The response row … | `outcome` | `marks_awarded` | Written? |
+|---|---|---|---|
+| is graded and correct | `CORRECT` | the marks the grader gave | yes |
+| is graded and wrong | `INCORRECT` | the marks the grader gave (normally 0) | yes |
+| is **blank**: never graded, empty text answer, and the value is empty or JSON `null` | `UNANSWERED` | **0** | yes |
+| has an answer but was **never graded** | skipped as `NOT_GRADED` | n/a | no: an answer that was not marked is not turned into a zero |
+| does not exist, for a question the assessment lists | `UNANSWERED` | **0** | yes, with `source_ref = <attempt id>:<question id>` |
+
+The owner's decision OD-17 is: *an unanswered question in a submitted attempt is graded 0 and stays in the denominator.* An attempt that was never submitted is not evidence. The case is real: the owner's read-only profile of Production on 2026-12-04 found submitted attempts with questions that have no `responses` row at all (11 of 64 attempts, `DATA_AVAILABILITY_ASSESSMENT.md` 5.4), which is why the missing-row case is read from the assessment's own question list. A question that was never part of any attempt is **missing evidence, not a zero** (plan 8.3); only a question that was part of a submitted attempt can score 0.
+
+**Marks available** for a question: the assessment's `marks_snapshot`, else the assignment's list (`assignment_question_versions.marks`), else `1`. A question listed twice in an assessment is counted once.
+
+Challenge questions: `UNANSWERED` (0 of 1) when no option was chosen, otherwise `CORRECT` (1 of 1) or `INCORRECT` (0 of 1). A challenge question with no response row is not seen, because a challenge has no question list to compare against (documented limit).
+
+### 5.3 Time of the evidence
+
+`occurred_at = coalesce(answered_at, attempt.submitted_at)`. A question never reached takes the submit time. A row with neither is skipped (`NO_TIME`).
+
+### 5.4 Skip reasons (a row that is not written, and why)
+
+| `skip_reason` | When | Counted where |
+|---|---|---|
+| `UNCLASSIFIED` | the attempt is none of the kinds in 5.1 | preview and reconcile |
+| `NOT_GRADED` | an answer is present but has no grade | preview and reconcile |
+| `NO_TIME` | no answer time and no submit time | preview and reconcile |
+| `INCONSISTENT_MARKS` | a graded row has negative marks, more marks than available, or `CORRECT` with 0 marks | preview and reconcile |
+
+Skipped rows are **counted and reported, never silently dropped** (`league_ledger_backfill_preview`, `league_ledger_reconcile`).
+
+### 5.5 Independence (slice F)
+
+`independence` says whether the learner worked alone. What the code shows: there is no hint request; a hint is returned only **after** an answer. The one way an answer can be assisted by the platform is to answer again after the feedback. The database records exactly that.
+
+| Condition (first that applies) | `independence` |
+|---|---|
+| the row is blank or ungraded | `UNKNOWN` (nothing was observed) |
+| a row exists in `response_revisions` for the response | `ASSISTED` |
+| a `REVISION` capture failure was logged for the response | `UNKNOWN` |
+| the capture was **on** from the moment the answer was given until the attempt was submitted (a row in `revision_capture_windows` covers the span) | `INDEPENDENT` |
+| otherwise (older evidence, capture off) | `UNKNOWN` |
+
+So `INDEPENDENT` is claimed only when it could have been observed. Challenge answers stay `UNKNOWN` (no re-answer exists there). Help from outside the platform cannot be seen at all.
+
+## 6. Layer 4: how evidence is written (BUILT, slices B to D)
+
+| Writer | Trigger | Flag |
+|---|---|---|
+| **Backfill** (history) | an administrator runs `league_ledger_backfill_preview()` (dry run, counts, reasons) then `league_ledger_backfill_apply(true, batch)` (batched, needs confirmation) | `flags.league_evidence_ledger` |
+| **Live, challenges** | `AFTER UPDATE` trigger on `public.challenge_attempts` when it is submitted | `flags.league_ledger_live` |
+| **Live, attempts** | `AFTER UPDATE OF status` trigger on `public.attempts`, only when the status becomes `submitted` | `flags.league_ledger_live_attempts` |
+| **Reconcile** | `league_ledger_reconcile()` per source: `missing_from_ledger`, `differs_from_source`, `ledger_without_source`, skipped by reason | read-only |
+
+**Isolation pattern (every live writer).** One exception block around the whole body. On any failure a row is inserted in `quizbox_league.ledger_live_failures(source, source_ref, sqlstate, message)` (identifiers and a short database message, never an answer or a name), and if even that fails it is swallowed. The learner's submission is never delayed or broken. `league_ledger_live_status()` shows the failure counts by source; they must be 0 before the ledger is relied on.
+
+**Same facts, same row.** Live writer and backfill call the same reader and the same `ledger_append`, so a row written live and a row backfilled later are identical, and the second one is a no-op.
+
+## 7. Layer 5: the independence capture tables (BUILT, slice F)
+
+| Table | Row | Written by |
+|---|---|---|
+| `response_revisions` | One per response whose **answer was changed after it had been graded**: `revisions` (count), `first_is_correct` (the first graded outcome), first and last time. An unchanged answer leaves **no** row | trigger on `public.responses` (`AFTER UPDATE`, `WHEN old.is_correct is not null and the answer differs`), flag `flags.league_response_revisions` |
+| `revision_capture_windows` | When the capture was on: `started_at`, `ended_at` | trigger on `platform_settings` for that one flag; fails loudly on purpose, so a window cannot stay open while the capture is off |
+
+Why the windows matter: without them a missing revision row would not mean "not changed", it could mean "the capture was off". An answer is called `INDEPENDENT` only inside a window.
+
+## 8. Layer 6: integrity and eligibility (BUILT, slice A)
+
+`quizbox_league.evidence_status_events` holds the review history of an evidence row: `integrity_status` ∈ `UNREVIEWED`, `CLEAR`, `FLAGGED`, `EXCLUDED`; `eligibility` ∈ `PENDING`, `ELIGIBLE`, `INELIGIBLE`; a mandatory `reason` (3 to 500 characters); who set it and when.
+
+```
+current status of a ledger row  =  its event with the highest seq
+                                   (no event  ⇒  UNREVIEWED and PENDING)
+```
+
+An administrator records a decision with `league_ledger_set_status(...)`; it appends an event and writes an audit-log entry. **The evidence row is never edited**, so a decision, and a reversal of it, are both on the record (see the sample in section 12). Dispute handling (Phase 11) will use this table.
+
+## 9. Layer 7: question families and repetition (BUILT, slice E)
+
+A learner answering the same question, or a copy of it, many times must not collect unlimited credit (plan 8.3). The view `quizbox_league.evidence_with_family` gives each ledger row its **family key**:
+
+```
+family_key = the question's duplicate_group_id (the bank's grouping of copies and near copies)
+             if it has none:  'q:' + question_id          (a question with no group is its own family)
+             if the question is missing from the bank:  null   (counted separately, never merged)
+```
+
+The family is **read when asked, not stored**, so a duplicate found later counts from then on and the append-only ledger is never touched. Limits: the bank groups copies per market and tenant; identical and near-identical wording only (no semantic equivalence). `league_ledger_family_report()` (administrators, counts only) shows how much evidence is the same question again. **How repeats are credited is not decided here** (OD-15, section 13).
+
+## 10. Layer 8: from a ledger row back to its attempt (BUILT, slice G0)
+
+The view `quizbox_league.evidence_with_attempt` gives each ledger row its attempt, assessment and assignment (or challenge attempt), computed from `source_ref`: a 36-character id is a response (`RESPONSE`), `uuid:uuid` is an attempt and question pair (`PAIR`, an unanswered question or a challenge answer); anything else reads as no link. This is how an auditor goes from a figure to the attempt behind it, and how a later rule can keep an attempt's unanswered rows together with its answered rows.
+
+## 11. Layer 9: scores, indices and ranking (SPECIFIED, Phase 03, not built)
+
+> **Nothing in this section produces a figure yet.** The numbers marked [ ] are policy parameters: they live in a versioned, approved, immutable scoring policy (slice H), never in code. The owner accepted these defaults on 2026-12-04 (`PHASE_03_SCOPE.md` 5.1, 5.2, 5A). Where a number is still a proposal it says so.
+
+### 11.1 Descriptive accuracy (plan 8.2, slice G)
+
+```
+aggregate accuracy  =  Σ marks_awarded  ÷  Σ marks_available   × 100        (marks over marks, denominator always shown)
+```
+
+Never an average of session percentages. **Fixture (must reproduce):** assessments of 10 of 10, 60 of 100 and 40 of 50 give 110 ÷ 160 = **68.75%**, not (100 + 60 + 80) ÷ 3 = 80%.
+
+### 11.2 The counted sample for one learner, one subject, one policy period (slice J)
+
+1. **Candidate evidence:** ledger rows that are eligible (integrity not `FLAGGED` or `EXCLUDED`), from the sources and qualities the policy accepts (OD-07), independent only (OD-16 default), **including `UNANSWERED` rows graded 0** (OD-17).
+2. **One answer per question family**, the first (OD-15 default).
+3. **Topics:** the subject's required topics for the learner's level, `n` of them (`n ≤ 50`; a policy for a subject with more is refused at approval). **Quota per topic** `q = ⌊50 ÷ n⌋`; the remainder `r = 50 − n·⌊50 ÷ n⌋` goes one each to the `r` topics with the most available questions. Example: `n = 8` gives six topics of 6 and two of 7 (6·6 + 2·7 = 50).
+4. **Per topic**, the counted questions are the most recent first answers, up to that topic's quota. The sample is at most **[50]** questions.
+
+### 11.3 Accuracy, coverage and the official subject score
+
+```
+A  (accuracy)  =  Σ marks_awarded in the sample  ÷  Σ marks_available in the sample          × 100
+V  (coverage)  =  Σ over topics of min(counted in topic, quota)  ÷  Σ quotas                 × 100
+
+subject mastery (official)  =  A   only when  V ≥ [100%]
+otherwise                    PROVISIONAL: shown as "A over N of 50 questions, k of n topics"; never ranked
+```
+
+A provisional figure is **never** multiplied by coverage to make it look lower: missing evidence is not a demonstrated zero. The highest place needs the full 50-question benchmark and the highest accuracy on it.
+
+### 11.4 Overall index (QMI)
+
+```
+QMI = Σ over required subjects of ( weight_s × subject_mastery_s ),      Σ weight_s = 100  (checked at policy approval)
+```
+
+QMI is official only when every required subject is official; otherwise PROVISIONAL, with the missing subjects named. *Illustration (invented numbers):* weights 40, 30, 30 and subject scores 82, 75, 90 give 0.4·82 + 0.3·75 + 0.3·90 = 32.8 + 22.5 + 27 = **82.3**. The existing practice mastery score (`mastery_records`) is a different thing and is never called QMI (decision C-08).
+
+### 11.5 Ranking key
+
+Equal scores are separated in this order, and only this order: (1) score at **[2]** decimals, higher first; (2) **mean time to finish** over the counted questions, lower first (for QMI, the sum of the subjects' total counted time); (3) the date the counted set was completed, earlier first; (4) still equal: **shared rank**. **Time never changes a score.** Proposed safeguards (5.2 point 3): one tie-break only, a per-question cap, server-measured time, and an accommodation flag that removes time from the tie-break for a learner.
+
+### 11.6 Time to finish a question (slice G1)
+
+Today the learner's browser measures seconds and sends them (`responses.response_seconds`); the database takes the number as given, so it cannot decide a rank. Specified: at submission, the server derives each question's time:
+
+```
+ttf_i = clamp( answered_at_i − answered_at_(i−1) ,  [1] s ,  [300] s )        (first question: from the attempt's start)
+```
+
+stored per ledger row in a private `question_ttf` table (seconds, how measured: `SERVER_GAP`, `CLIENT`, `NONE`). *Illustration:* attempt started 10:00:00, answers at 10:00:09, 10:00:24 and 10:06:24 give gaps 9, 15 and 360, clamped to 9, 15 and **300**; mean = (9 + 15 + 300) ÷ 3 = **108 s**. Limits: a gap includes time away from the screen; an unanswered question has no time and is left out of the means while still scoring 0.
+
+### 11.7 Growth and the other indices (slice K)
+
+```
+growth (percentage points) = current comparable mastery − baseline comparable mastery          e.g. 76 − 52 = +24 points
+```
+
+Refused across incompatible grades, curricula or conditions. QPI (practice), QCI (competition) and QCOI (coverage) are reported separately and never merged into QMI.
+
+### 11.8 Worked fixture for the sample (A, V, ranking)
+
+| Learner | Counted | Marks | A | Topics covered | V | Mean time | Result |
+|---|---|---|---|---|---|---|---|
+| X | 50 | 41 of 50 | 82.00% | 10 of 10 (quota 5 each) | 100% | 38 s | official, equal score to Y |
+| Y | 50 | 41 of 50 | 82.00% | 10 of 10 | 100% | 31 s | official, ranks **above X** on time |
+| Z | 30 | 28 of 30 | 93.33% | 6 of 10 | 60% | n/a | **PROVISIONAL**, not ranked: "93.3% over 30 of 50 questions, 6 of 10 topics" |
+
+### 11.9 Governance (slice H, L, M)
+
+A published score will carry its **policy id** and a **fingerprint of its input evidence**; a recomputation writes a **new revision** and never overwrites; approved policies are immutable; a human-readable methodology page will state every rule above (plan 8.6). The creator of a quiz or competition sets that quiz's own parameters (OD-18, reading to be confirmed); the formula, its limits and the comparability rules remain platform policy, and a quiz feeds the official index only when it falls inside the active policy.
+
+## 12. Worked example with real records (sample data, produced by the SQL)
+
+Two invented learners in one school and one term. **Ama** (B7, School A) does a teacher assignment worth 5 marks: question 1 right (2 marks), question 2 wrong, question 3 left blank, question 4 never reached. **Kofi** (B7, School A) does a self practice: question 1 right, then changed after the feedback; question 2 right; questions 3 and 4 never reached. Questions 2 and 3 are copies of each other in the bank. Capture of changed answers was switched on after Ama's answers were given and before Kofi's. All names, ids and times below are labels for the sample.
+
+The records below are asserted by `lib/core/league-algorithm-guide-sql.test.ts`. If the SQL changes, that test fails and this section must be regenerated (`GUIDE_DUMP=<file> npx vitest run lib/core/league-algorithm-guide-sql.test.ts`).
+
+#### 12.1 Where each learner stood (tables of section 3)
+
+`learner_enrolments`
+
+| learner | school | level | valid_from | valid_to | verification | source | end_reason |
+|---|---|---|---|---|---|---|---|
+| Ama | School A | B7 | 2026-01-05 | null | VERIFIED | ADMIN | null |
+| Kofi | School A | B7 | 2026-02-01 | null | VERIFIED | ADMIN | null |
+
+`academic_periods`
+
+| market | academic_year | term | starts_on | ends_on |
+|---|---|---|---|---|
+| Ghana | 2026 | 1 | 2026-01-05 | 2026-04-03 |
+
+#### 12.2 Ama's assignment attempt becomes four ledger rows (sections 4, 5.2, 5.5)
+
+`evidence_ledger` (columns shown)
+
+| source_ref | source | occurred_at | question | outcome | marks_awarded | marks_available | response_seconds | independence | evidence_quality | institution | level | enrolment_verification | period |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| response A1-Q1 | ASSIGNMENT | 2026-03-10T10:00:00Z | Q1 | CORRECT | 2 | 2 | 7 | UNKNOWN | CONTROLLED | School A | B7 | VERIFIED | 2026 T1 |
+| response A1-Q2 | ASSIGNMENT | 2026-03-10T10:00:00Z | Q2 | INCORRECT | 0 | 1 | 12 | UNKNOWN | CONTROLLED | School A | B7 | VERIFIED | 2026 T1 |
+| response A1-Q3 | ASSIGNMENT | 2026-03-10T10:00:00Z | Q3 | UNANSWERED | 0 | 1 | null | UNKNOWN | CONTROLLED | School A | B7 | VERIFIED | 2026 T1 |
+| attempt A1:Q4 | ASSIGNMENT | *the attempt's submit time* | Q4 | UNANSWERED | 0 | 1 | null | UNKNOWN | CONTROLLED | School A | B7 | VERIFIED | null |
+
+How to read it:
+
+- Marks: awarded 2 + 0 + 0 + 0 = **2**; available 2 + 1 + 1 + 1 = **5** (question 1 was worth 2). Ama's score on this attempt is 2 ÷ 5 = **40.00%**, with the denominator shown. Without OD-17 the two unanswered rows would be missing and the figure would read 2 ÷ 3 = 66.67%: skipping would have raised it.
+- Row 3 is a **blank** answer (a response row exists, nothing in it): `UNANSWERED`, 0. Row 4 is a question she **never reached**: no response row exists, so the row's `source_ref` is the pair `attempt:question`.
+- `independence` is `UNKNOWN` on all four: her answers were given **before** the capture window opened (5.5, fourth line), and unanswered rows have nothing to observe.
+- The enrolment columns are the **snapshot** of 4.1: School A, B7, `VERIFIED`. Rows 1 to 3 fall on 2026-03-10, inside term 1, so `period = 2026 T1`. Row 4 is dated by the submission, which is after term 1 ended, so its period is null.
+
+#### 12.3 Kofi's practice attempt: a changed answer (sections 5.5, 7)
+
+`response_revisions`
+
+| response_id | attempt_id | question | first_is_correct | revisions |
+|---|---|---|---|---|
+| response K1-Q1 | attempt K1 | Q1 | true | 1 |
+
+`evidence_ledger`
+
+| source_ref | source | question | outcome | marks_awarded | marks_available | independence | evidence_quality |
+|---|---|---|---|---|---|---|---|
+| response K1-Q1 | PRACTICE | Q1 | INCORRECT | 0 | 1 | **ASSISTED** | SELF_PACED |
+| response K1-Q2 | PRACTICE | Q2 | CORRECT | 1 | 1 | **INDEPENDENT** | SELF_PACED |
+| attempt K1:Q3 | PRACTICE | Q3 | UNANSWERED | 0 | 1 | UNKNOWN | SELF_PACED |
+| attempt K1:Q4 | PRACTICE | Q4 | UNANSWERED | 0 | 1 | UNKNOWN | SELF_PACED |
+
+Question 1 was right, Kofi saw the result, changed the answer, and it was wrong: the trigger kept one revision row (first outcome `true`, one change), so the ledger row is `ASSISTED`. Question 2 was answered once inside the capture window, so it is `INDEPENDENT`. Whether `ASSISTED` counts in full, for less or not at all is **OPEN** (OD-16); the ledger only records the fact. All rows are `SELF_PACED` practice: whether practice counts toward the official index is decided by the policy (OD-07), not by the ledger.
+
+#### 12.4 A review is an event, not an edit (section 8)
+
+`evidence_status_events` for Kofi's question 2 row
+
+| seq | ledger row | integrity_status | eligibility | reason |
+|---|---|---|---|---|
+| 1 | ledger row K-Q2 | FLAGGED | INELIGIBLE | Answer time under 1 second on a 40-word question, under review |
+| 2 | ledger row K-Q2 | CLEAR | ELIGIBLE | Reviewed: the learner had seen the question in class; time is plausible |
+
+The current status is the highest `seq`: `CLEAR` and `ELIGIBLE`. Both decisions, and who made them and why, stay on record. The ledger row itself still reads `CORRECT`, `INDEPENDENT` (the test asserts it did not change).
+
+#### 12.5 Families and the way back to the attempt (sections 9, 10)
+
+`evidence_with_family` for Ama's rows (Q2 and Q3 are copies in the bank)
+
+| learner | question | family_key |
+|---|---|---|
+| Ama | Q1 | q:Q1 |
+| Ama | Q2 | fractions-set-1 |
+| Ama | Q3 | fractions-set-1 |
+| Ama | Q4 | q:Q4 |
+
+If Ama had answered both Q2 and Q3 in a ranked sample, the default rule (OD-15) would count **one** of them. `evidence_with_attempt` for the same rows
+
+| source_ref | attempt | assessment | assignment | challenge attempt |
+|---|---|---|---|---|
+| response A1-Q1 | attempt A1 | assessment 1 | assignment 1 | null |
+| response A1-Q2 | attempt A1 | assessment 1 | assignment 1 | null |
+| response A1-Q3 | attempt A1 | assessment 1 | assignment 1 | null |
+| attempt A1:Q4 | attempt A1 | assessment 1 | assignment 1 | null |
+
+#### 12.6 Append-only, shown (section 2)
+
+The same test attempts, as a signed-in database user: `update evidence_ledger set marks_awarded = 1 …`, `delete from evidence_ledger …` and `truncate evidence_status_events` are each refused with `LG_LEDGER_IMMUTABLE`; calling `ledger_append` again for an existing row with a different `independence` is refused with `LG_LEDGER_CONFLICT`; calling it with identical facts returns the existing row with `created = false` and writes nothing.
+
+## 13. Open decisions that change a figure
+
+| ID | Question | Assumed until decided | Affects |
+|---|---|---|---|
+| OD-01 | Mastery band cut-offs and names (plan: 80, 68, 54, 40) | Plan bands, League screens only | Labels, not scores |
+| OD-07 | Which evidence counts for ranking | Controlled assessments only for the official index; practice reported separately | 11.2 step 1 |
+| OD-14 | Smallest cohort for showing any ranking | At least 10 learners with enough evidence (recommendation) | Ranking display |
+| OD-15 | How repeated questions are credited | First answer per family | 11.2 step 2 |
+| OD-16 | How `ASSISTED` and `UNKNOWN` evidence counts | Independent only | 11.2 step 1 |
+| OD-18 | Who approves policies and weights | Creator sets a quiz's own parameters; the formula stays platform policy (reading to be confirmed) | 11.9 |
+| OD-20 | The subject formula | Proposal 11.2 to 11.6, numbers accepted 2026-12-04 | All of section 11 |
+| Decided | OD-17 unanswered is graded 0; OD-19 the system generates blueprints from topics and quantity only; C-14 learners under 18 appear as first name plus initial with parent or teacher consent | built (OD-17) / specified | 5.2, 11.2 |
+
+## 14. Switches and the order to turn them on
+
+All flags are in `platform_settings` (key `flags.<name>`, default `false`), shown in Admin, Feature switches.
+
+| Order | Flag | Turns on | Needs |
+|---|---|---|---|
+| 1 | `flags.league_hierarchy` | regions, districts, periods, enrolments, and every League function | none |
+| 2 | `flags.league_enrolment_sync` | keeping enrolments in step with class and level changes | 1 |
+| 3 | `flags.league_response_revisions` | the capture of changed answers and its windows | turn on **before** 5 and 6: older evidence cannot be relabelled |
+| 4 | `flags.league_evidence_ledger` | the ledger, its writer and its functions | 1 |
+| 5 | `flags.league_ledger_live` | live writing of challenge answers | 4 |
+| 6 | `flags.league_ledger_live_attempts` | live writing of assignment, practice, sponsor and mock answers | 4 (and 3) |
+
+Phase 03 will add `flags.league_scoring_*`. **None of these has been switched on in Preview or Production at the time of writing.**
+
+## 15. Not proven, stated plainly
+
+- The migrations have been run only on isolated PostgreSQL with stand-in tables. The real `qb_submit_attempt`, `qb_save_response`, the real tables and real data have not been exercised (risks R-26, R-27, R-28).
+- If the app ever shows a learner fewer questions than `assessment_questions` lists (a random subset, for example), the learner would get zeros for questions they never saw (R-28). The owner check on Preview is in `docs/release/APPLY_LEAGUE.md`.
+- Evidence written before the independence capture was on keeps `UNKNOWN`; the ledger is append-only.
+- Whether the learner screen lets a learner re-answer after "Check answer" was read, not run.
+- No score, index, ranking, badge or screen exists yet. Section 11 is a specification.
+
+## 16. Keeping this guide true (rule for every contributor)
+
+A pull request that changes **any** rule, table, column, function, flag, formula or parameter described here must, in the same pull request:
+
+1. update the section it changes, and its status label (OPEN, SPECIFIED, BUILT);
+2. update the sample records of section 12 if the change alters them, by regenerating them from the test (`GUIDE_DUMP`), never by hand;
+3. add a row to the change log below;
+4. say in the pull request description which sections of this guide changed.
+
+A new slice that adds a table must list it with its columns, constraints, who writes it and who can read it. A new formula must be written here **before** it is built, with a worked numeric example that its test reproduces.
+
+## 17. Change log of this guide
+
+| Date | Pull request | Change |
+|---|---|---|
+| 2026-12-04 | this document | First version: Phases 01 and 02 (slices A to F), Phase 03 slice G0, and the specified formulas of Phase 03 (`PHASE_03_SCOPE.md` 5A) with worked records from `league-algorithm-guide-sql.test.ts` |

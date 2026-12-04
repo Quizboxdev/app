@@ -66,3 +66,4 @@ Tests the plan requires that do not exist yet, mapped to where they will be crea
 | T-11 | Migration test: applies on top of stand-ins and (when D-01 is met) on the real baseline; rollback reverses it | Every migration |
 | T-12 | Accessibility: no colour-only meaning; axe on every League screen | 06 to 10 |
 | T-13 | Load: leaderboard read latency and refresh duration on the synthetic dataset | 12 |
+| T-14 | The worked example of `ALGORITHM_GUIDE.md` section 12 is read back from the SQL and asserted (`lib/core/league-algorithm-guide-sql.test.ts`); a rule change that alters a sample record fails it | Every phase that changes ledger rules |

@@ -8,6 +8,7 @@ For the next developer or agent. Read `AGENTS.md` first; it overrides anything h
 |---|---|
 | Master plan (owner's, unmodified copy) | `docs/academic-league/MASTER_IMPLEMENTATION_PLAN.md` |
 | Phase 00 results | `VALIDATION_REPORT.md` (start here), `EXISTING_SYSTEM_AUDIT.md` |
+| **How the League decides things** (algorithm, formulas, tables with sample records; living document) | `ALGORITHM_GUIDE.md` |
 | Registers | `DECISION_REGISTER.md`, `RISK_REGISTER.md`, `DEPENDENCY_REGISTER.md`, `MIGRATION_REGISTER.md`, `TEST_REGISTER.md` |
 | Branch | `claude/academic-league-phase00` (local commit; not pushed unless the owner has done so) |
 | Design prototype and Visual Product Outlook | Owner's content folder `Content/Academic League/` (outside the repository; never commit) |
@@ -20,6 +21,7 @@ For the next developer or agent. Read `AGENTS.md` first; it overrides anything h
 4. Migrations: new timestamp greater than `20261130100000`, rollback file, pglite test, release-kit regeneration. **Never apply** migrations; the owner applies them to Preview, compares fingerprints, then Production.
 5. Run `npx tsc --noEmit`, `npx eslint .`, `npx vitest run`, `npm run build` before any PR and report results honestly, including the two known failures until they are fixed.
 6. Update the registers and `CHANGELOG.md` in the same pull request as the change.
+7. Update `ALGORITHM_GUIDE.md` in the same pull request whenever a rule, table, column, function, flag, formula or parameter changes (its section 16 says how), and regenerate its sample records from `lib/core/league-algorithm-guide-sql.test.ts`, never by hand. A new formula is written there before it is built.
 
 ## Things that are easy to get wrong
 
