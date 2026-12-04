@@ -311,7 +311,10 @@ describe("Scheduled Assignments, Rewards & Learning Intelligence SQL contract", 
     expect(totalSecs.s).toBe(120); // deduplicated
 
     await as(PARENT_A);
-    const intel = await rpc("select public.qb_parent_learning_intelligence($1, '2026-11-29', '2026-12-01', 'Africa/Accra')", [CHILD_A]);
+    // The heartbeat is stamped with the database clock (now()), while the allocation is seeded on the fixed date 2026-11-30.
+    // So the window must run from before that date until after "today" on the test clock (+1 day covers a midnight rollover);
+    // a fixed end date of 2026-12-01 stopped containing the heartbeat once the real date passed it.
+    const intel = await rpc("select public.qb_parent_learning_intelligence($1, '2026-11-29', greatest(date '2026-12-01', (now() at time zone 'Africa/Accra')::date + 1), 'Africa/Accra')", [CHILD_A]);
     expect(intel.allocations).toHaveLength(1);
     expect(intel.rewards.ledger).toHaveLength(1);
     expect(intel.active_intervals).toHaveLength(1);
