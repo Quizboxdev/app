@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-04, Phase 02 slice F (independence of an answer, recorded at the source)
+
+Added: migration `20261204190000_league_response_revisions.sql` and rollback, test `lib/core/league-response-revisions-sql.test.ts` (24 tests), release-kit parts, section 10 of `PHASE_02_DESIGN_NOTES.md`, a slice F section in `APPLY_LEAGUE.md`, risk R-27 and decision OD-16. The code of the live submit and practice path shows there is no hint request (a hint is returned only after the answer) and that `learning_events.hint_used` and `attempt_number` are constants, so the only way an answer can be assisted is to change it after it was graded. A trigger on `public.responses` records exactly that (a count and the first graded outcome, one row only for an answer that was changed), behind `flags.league_response_revisions`, off by default; capture windows record when it was on; the slice D reader now labels ledger rows ASSISTED, INDEPENDENT or UNKNOWN. An administrator report, `league_revision_report()`, gives counts. No existing function, column, policy or grant changes. Not applied anywhere; the real functions and tables were not exercised.
+
 ## 2026-12-04, Phase 02 slice E (question families and repetition report, read-only)
 
 Added: migration `20261204180000_league_question_families.sql` and rollback, test `lib/core/league-question-families-sql.test.ts` (13 tests), release-kit part, section 9 of `PHASE_02_DESIGN_NOTES.md`, a slice E section in `APPLY_LEAGUE.md`, and decision OD-15 (how repeated questions are credited, Phase 03). A private view gives each ledger row its question family (the bank's `duplicate_group_id`, else the question itself) and an administrator report counts repeats by learner and family. No existing object changed, nothing written, no new flag. Not applied anywhere; the real question bank was not exercised.
