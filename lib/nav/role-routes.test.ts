@@ -19,5 +19,9 @@ describe("pages open to a role before extra duties are read", () => {
     expect(isBaseRoute("SPONSOR", "/family", false)).toBe(false);
     expect(isBaseRoute("STUDENT", "/family", true)).toBe(false);
   });
+  it("opens the Academic League roster to every role, because the database decides who may use it", () => {
+    for (const r of ["TEACHER", "ADMIN", "OWNER", "STUDENT", "SPONSOR"]) expect(isBaseRoute(r, "/league/roster", false), r).toBe(true);
+    expect(isBaseRoute("TEACHER", "/leagues", false)).toBe(false);
+  });
   it("does not treat a longer name as the same page", () => { expect(isBaseRoute("TEACHER", "/teacherx", false)).toBe(false); });
 });

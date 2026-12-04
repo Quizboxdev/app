@@ -36,3 +36,33 @@ export const createPeriod = (market: string, year: string, term: number, startsO
 export const backfillPreview = (market: string) => rpc<BackfillPreview>("league_backfill_preview", { p_market: market });
 export const backfillApply = (market: string, limit = 500) => rpc<Backfilled>("league_backfill_apply", { p_market: market, p_confirm: true, p_limit: limit });
 export const reconcileReport = (market: string) => rpc<Reconcile>("league_reconcile_report", { p_market: market });
+
+// Slice D: the school-staff roster and the four enrolment changes. The database decides who may do what (verified staff of the school, or an administrator).
+export type RosterStatus = "ENROLLED" | "NOT_ENROLLED" | "ELSEWHERE";
+export type SchoolChoice = { id: string; name: string; market_id: string | null; is_staff: boolean };
+export type RosterEnrolment = { level_code: string; section: string | null; class_id: string | null; class_name: string | null; verification: string; source: string; valid_from: string };
+export type RosterLearner = { learner_user_id: string; name: string; is_member: boolean; status: RosterStatus; enrolment: RosterEnrolment | null; suggested_level: string | null };
+export type RosterLevel = { code: string; label: string; sequence_no: number };
+export type RosterClass = { id: string; name: string; level_code: string | null };
+export type Roster = {
+  school: { id: string; name: string; market_id: string | null };
+  counts: { total: number; enrolled: number; not_enrolled: number; elsewhere: number };
+  learners: RosterLearner[]; classes: RosterClass[]; levels: RosterLevel[];
+};
+export type EnrolInput = { learner: string; school: string; level: string; classId?: string | null; section?: string | null; from?: string | null };
+export type PromoteInput = { learner: string; toLevel: string; classId?: string | null; section?: string | null; on?: string | null };
+export type TransferInput = { learner: string; school: string; classId?: string | null; level?: string | null; section?: string | null; on?: string | null };
+export const ROSTER_PAGE = 200;
+
+const blank = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
+
+export const mySchools = () => rpc<SchoolChoice[]>("league_my_schools");
+export const schoolRoster = (school: string, offset = 0, limit = ROSTER_PAGE) => rpc<Roster>("league_school_roster", { p_institution: school, p_limit: limit, p_offset: offset });
+export const enrol = (i: EnrolInput) =>
+  rpc("league_enrol", { p_learner: i.learner, p_institution: i.school, p_class: blank(i.classId), p_level: i.level, p_section: blank(i.section), p_from: blank(i.from) });
+export const promote = (i: PromoteInput) =>
+  rpc("league_promote", { p_learner: i.learner, p_to_level: i.toLevel, p_section: blank(i.section), p_class: blank(i.classId), p_on: blank(i.on) });
+export const transfer = (i: TransferInput) =>
+  rpc("league_transfer", { p_learner: i.learner, p_institution: i.school, p_class: blank(i.classId), p_level: blank(i.level), p_section: blank(i.section), p_on: blank(i.on) });
+export const endEnrolment = (learner: string, reason: "WITHDRAWN" | "CORRECTION", on?: string | null) =>
+  rpc("league_end_enrolment", { p_learner: learner, p_reason: reason, p_on: blank(on) });

@@ -2,7 +2,7 @@
 
 export const LEAGUE_MESSAGES: Record<string, string> = {
   QB_FEATURE_DISABLED: "The Academic League is not switched on. Turn on “Academic League: regions, periods and enrolments” in Features first.",
-  LG_NOT_AUTHORISED: "Only a QuizBox administrator can do that.",
+  LG_NOT_AUTHORISED: "You are not allowed to do that. Only QuizBox administrators and verified school staff can.",
   LG_MARKET_FORBIDDEN: "You do not have access to that market.",
   LG_MARKET_NOT_FOUND: "That market was not found.",
   LG_NAME_REQUIRED: "Type a name of at least two letters or digits.",
@@ -12,12 +12,28 @@ export const LEAGUE_MESSAGES: Record<string, string> = {
   LG_CONFIRMATION_REQUIRED: "Tick the confirmation box first.",
   LG_LIMIT_INVALID: "The batch size must be between 1 and 5000.",
   LG_PERIOD_OVERLAP: "Those dates overlap another term in this market.",
+  LG_LEARNER_NOT_FOUND: "That learner was not found.",
+  LG_LEVEL_UNKNOWN: "That level is not recognised or is no longer in use.",
+  LG_CLASS_NOT_IN_SCHOOL: "That class does not belong to this school.",
+  LG_CLASS_LEVEL_MISMATCH: "That class is for a different level. Pick a class for the level, or leave the class empty.",
+  LG_LEARNER_NOT_MEMBER: "This learner is not an active student of the school. Ask them to join the school first.",
+  LG_MARKET_UNKNOWN: "This school has not been placed in a market yet. Ask a QuizBox administrator to link it.",
+  LG_MARKET_MISMATCH: "This school belongs to a different market.",
+  LG_NO_CURRENT_ENROLMENT: "This learner has no current enrolment. Refresh the list.",
+  LG_DATE_BEFORE_START: "The date must be after the day the current enrolment began.",
+  LG_SAME_SCHOOL: "The learner is already enrolled at this school.",
+  LG_SCHOOL_REQUIRED: "Choose a school.",
+  LG_NOT_A_PROMOTION: "Choose a level above the learner’s current one.",
+  LG_REASON_INVALID: "Choose why the enrolment is ending.",
+  LG_ENROLMENT_OVERLAP: "That date overlaps another enrolment of this learner.",
+  LG_HISTORY_IMMUTABLE: "An enrolment that has ended cannot be changed.",
 };
 
 // Postgres messages that reach the browser unchanged: turn the ones an administrator can cause into a sentence.
 export function leagueMessage(raw: string): string {
   const code = /\b(QB_FEATURE_DISABLED|LG_[A-Z_]+)\b/.exec(raw)?.[1];
   if (code && LEAGUE_MESSAGES[code]) return LEAGUE_MESSAGES[code];
+  if (/learner_enrolments_one_current/i.test(raw)) return "This learner already has a current enrolment. Promote, transfer or end it instead.";
   if (/duplicate key/i.test(raw)) return "That already exists in this market.";
   if (/academic_year/i.test(raw) && /check/i.test(raw)) return "Write the academic year like 2026/2027.";
   if (/ends_on|starts_on/i.test(raw) && /check/i.test(raw)) return "The end date must be after the start date.";
@@ -69,3 +85,35 @@ export function backfillSummary(p: BackfillPreview): string {
 
 export const isoDay = (d: string) => (/^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : d);
 export const periodLabel = (p: { academic_year: string; term: number }) => `${p.academic_year}, term ${p.term}`;
+
+// ---- School-staff roster (slice D)
+export const ROSTER_STATUS: Record<string, { label: string; help: string }> = {
+  ENROLLED: { label: "Enrolled", help: "Has a current enrolment at this school." },
+  NOT_ENROLLED: { label: "Not enrolled", help: "An active student of the school with no enrolment yet." },
+  ELSEWHERE: { label: "Enrolled elsewhere", help: "An active student of this school whose current enrolment is at another school. Transfer them here to move it." },
+};
+export const VERIFICATION_LABELS: Record<string, string> = {
+  VERIFIED: "Verified by the school",
+  SELF_DECLARED: "Declared by the learner",
+  RECONSTRUCTED: "Rebuilt from older records",
+};
+export const END_REASONS: Array<{ code: "WITHDRAWN" | "CORRECTION"; label: string; help: string }> = [
+  { code: "WITHDRAWN", label: "Left the school", help: "The learner is no longer at this school. Their history stays." },
+  { code: "CORRECTION", label: "Entered by mistake", help: "The enrolment was wrong. It is closed, not edited; enrol again with the right details." },
+];
+
+export function rosterSummary(c: { total: number; enrolled: number; not_enrolled: number; elsewhere: number }): string {
+  if (c.total === 0) return "No learners yet. Students appear here once they join the school.";
+  const bits = [`${c.enrolled} enrolled`, `${c.not_enrolled} not enrolled`];
+  if (c.elsewhere) bits.push(`${c.elsewhere} enrolled at another school`);
+  return `${c.total} learner${c.total === 1 ? "" : "s"}: ${bits.join(", ")}.`;
+}
+
+export const levelLabel = (levels: Array<{ code: string; label: string }>, code: string | null | undefined) => (code ? levels.find((l) => l.code === code)?.label ?? code : "—");
+
+// Several learners are changed one at a time. This is the sentence that says what happened to each, so a partial success is never hidden.
+export function batchSummary(verb: string, done: number, failed: Array<{ name: string; message: string }>): string {
+  const ok = `${verb} ${done} learner${done === 1 ? "" : "s"}.`;
+  if (!failed.length) return ok;
+  return `${ok} ${failed.length} could not be changed: ${failed.slice(0, 3).map((f) => `${f.name} (${f.message})`).join("; ")}${failed.length > 3 ? `; and ${failed.length - 3} more` : ""}`;
+}

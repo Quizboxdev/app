@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-04, Phase 01 slice D (school-staff roster and screens)
+
+Added: migration `20261204130000_league_school_roster.sql` and rollback (two read-only functions, `league_my_schools` and `league_school_roster`; no table or data change), test `lib/core/league-roster-sql.test.ts` (19 tests), release-kit part, section 10 of `PHASE_01_DESIGN.md`. New page `/league/roster` ("Academic League roster") where verified school staff see a school's learners and enrol, promote, transfer or end enrolments for the ones ticked, with a menu entry for teachers, the school area and administrators (only when `flags.league_hierarchy` is on). `/league` added to the pages every role may open; the database decides who may use it. Changes in a batch are separate database calls and the result names any that failed. Plain-words messages added for every error the League functions raise, with a test that fails if one is missing. **Risk R-25:** with `flags.league_enrolment_sync` on, a staff change that disagrees with the learner's profile can be overwritten by a later sync. Not applied anywhere and not run on real data.
+
 ## 2026-12-04, Phase 01 screens, part 1 (administrator setup page)
 
 Added: `/admin/league` ("Academic League setup"): regions and districts, linking schools, academic terms, the backfill of existing learners (check, confirm, create in batches) and the comparison with student profiles. Files: `app/(app)/admin/league/page.tsx`, `components/league/LeagueCards.tsx`, `lib/api/league.ts`, `lib/league/text.ts`, tests. Menu entry under "Markets & organizations", shown only when `flags.league_hierarchy` is on; `league_hierarchy` added to the browser flag list. No migration and no database change: the page only calls the slice A and B functions. School-staff screens (enrol, promote, transfer, end) are **not** built; they need a roster function that does not exist yet (section 9.3 of `PHASE_01_DESIGN.md`).

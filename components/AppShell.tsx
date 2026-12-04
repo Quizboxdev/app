@@ -142,7 +142,7 @@ export default function AppShell({
     ].filter(([href]) => !seen.has(href) && seen.add(href));
 
     if (inSchool) {
-      add("School", [["/school", "Overview"], ["/school/classes", "Classes"], ["/school/teachers", "Teachers"], ["/school/learners", "Learners"], ["/school/performance", "Performance"], ["/creator", "Challenges"], ["/creator?format=competition", "Competitions"], ...when(interschoolOn, [["/interschool", "Inter-school"]])]);
+      add("School", [["/school", "Overview"], ["/school/classes", "Classes"], ["/school/teachers", "Teachers"], ["/school/learners", "Learners"], ...when(leagueOn, [["/league/roster", "Academic League roster"]]), ["/school/performance", "Performance"], ["/creator", "Challenges"], ["/creator?format=competition", "Competitions"], ...when(interschoolOn, [["/interschool", "Inter-school"]])]);
       return groups;
     }
 
@@ -152,7 +152,7 @@ export default function AppShell({
         ...when(sme?.super_admin, [["/admin/markets", "Markets"]]),
         ["/admin/market-setup", "Market Setup"],
         ...when(sme?.super_admin, [["/admin/schools", "School directory"]]),
-        ...when(leagueOn, [["/admin/league", "Academic League setup"]]),
+        ...when(leagueOn, [["/admin/league", "Academic League setup"], ["/league/roster", "Academic League roster"]]),
         ...when(sme?.super_admin, [["/admin/partners", "Partner Integrations"], ["/admin/sponsor-verification", "Sponsor verification"]]),
       ]);
       add("Content & curriculum", [
@@ -237,6 +237,7 @@ export default function AppShell({
         ["/drafts", "Unfinished work"],
         ["/teacher/classes", "Classes"],
         ["/teacher/learners", "Young learners"],
+        ...when(leagueOn, [["/league/roster", "Academic League roster"]]),
         ["/teacher/assignments", "Assignments"],
         ...when(mockOn, [["/mock-exams", "Mock exams"]]),
         ["/teacher/gradebook", "Gradebook"],
