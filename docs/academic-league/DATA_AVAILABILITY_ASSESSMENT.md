@@ -1,7 +1,7 @@
 # Data availability and quality assessment
 
-**Status: schema-level assessment done; measurement of real data NOT done.**
-Phase 00 asks for a data quality assessment. The agent has no access to Production, Preview or any copy of learner data (`AGENTS.md` §7), so nothing below is a measured data-quality result. Section 1 states what the schema can and cannot supply. Section 2 is a read-only SQL pack for the owner to run. Section 3 says how to return results safely.
+**Status: schema-level assessment done; first measurement of real data done on 2026-12-04 (section 5).**
+Phase 00 asks for a data quality assessment. The agent has no access to Production, Preview or any copy of learner data (`AGENTS.md` §7), so the measurements in section 5 were produced by the owner running a read-only script and the agent reading the aggregate report. Section 1 states what the schema can and cannot supply. Section 2 is the read-only SQL pack. Section 3 says how to return results safely. Section 5 holds the results and section 6 what they mean for Phase 02.
 
 ## 1. What the schema can supply (static)
 
@@ -126,12 +126,69 @@ Notes for the owner:
 
 - Q-12 assumes one mark per response; if marks differ, compare against `attempts.total_marks` instead. Treat Q-12 as a smoke test, not a verdict.
 - If any query is slow, run it on a sampled copy rather than Production.
-- The queries were written from the migrations and **were not executed** by the agent. If one fails on a column name, that is a finding about the live schema (feed it back; see `DEPENDENCY_REGISTER.md` D-02).
+- The queries were written from the migrations and **were not executed** by the agent. If one fails on a column name, that is a finding about the live schema (feed it back; see `DEPENDENCY_REGISTER.md` D-02). They were later run by the owner; see section 5 for the changes made to the pack and for the results.
 
 ## 3. Returning results
 
 Paste the aggregate output into a private document, not the repository. For any group with fewer than 10 learners, replace the number with "<10". The agent will use the results to complete this assessment and to set minimum-evidence rules in Phase 03.
 
-## 4. Provisional data-readiness verdict
+## 4. Data-readiness verdict
 
-**Not ready to design ranking evidence rules.** Three facts are already known without any data: independence cannot be reconstructed for historic events, school-at-the-time cannot be reconstructed for any event, and four evidence stores exist. Everything else depends on the owner's results from section 2.
+**Not ready to design ranking evidence rules.** Three facts were known without any data and the measurements confirm them: independence cannot be reconstructed for historic events, school-at-the-time cannot be reconstructed for any event, and four evidence stores exist. The measurements add two more: the evidence volume is far too small to rank anyone yet (section 5), and no learner is linked to an institution in either database. The ledger (Phase 02) can be designed, because what it must add is now known (section 6), but ranking rules (Phase 03) cannot be set until decision OD-07 is made and real volume exists.
+
+## 5. Measured results (2026-12-04)
+
+### 5.1 How the measurement was made
+
+- The owner ran a read-only script against **Preview** and **Production** from their own computer and the agent read the saved report. The script and the reports are kept outside the repository (they are working files, `AGENTS.md` §4).
+- The script is the pack in section 2 with these changes: no wrapping transaction, so one failing query cannot hide the others; Q-11 rewritten to count events per learner once (the original counted per event); four added checks: P-00 (table names and estimated rows), P-01 (column names and types of the tables the pack reads), P-02 (events by month) and P-03 (attempt status values).
+- Output is counts, percentages and column names only. No names, emails, identifiers or answers were read. In this document, counts for groups under 10 learners are shown as "<10" (section 3).
+- **Read-only evidence.** Every statement is a `SELECT`. Production ran with the session confirmed read-only. The first Preview run, done through the connection pooler, reported `read_only: off` because the pooler ignores the startup option that sets it. Nothing was changed (the statements cannot write), but the guard did not hold on that run. The script now sets read-only itself and stops if it did not take.
+- Estimated row counts in P-00 come from planner statistics and can lag the real counts (for example challenge attempts: estimate 26, counted 28 on Preview).
+
+### 5.2 Results
+
+| Area | Production | Preview |
+|---|---|---|
+| Learning events | 664 events from 14 learners, 1 Oct to 3 Dec 2026 (577 in November) | 177 events from <10 learners, 11 to 24 Nov 2026 |
+| Events by mode | 630 assessment, 34 practice | 168 assessment, 9 practice |
+| `hint_used`, `attempt_number` | false and 1 on all 664 events | false and 1 on all 177 events |
+| Events mapped to a curriculum node | 100% (all at learning-indicator level) | 100% |
+| Active questions | 99,595; all mapped to a node and an indicator code; 3,519 (3.5%) in a duplicate group | 60,877; all mapped; 9,959 (16%) in a duplicate group |
+| Learners | 54 | 24 |
+| Learners with an institution | 0 | 0 |
+| Learners linked to a school directory row | <10 | 0 |
+| Learners with free-text school name only | 23 | 13 |
+| Learners with no grade code, minors, erased | <10, <10, 0 | <10, <10, 0 |
+| Institutions; directory rows; directory rows linked to an institution | 0; 5,873; 0 | 0; 5,873; 0 |
+| Directory name groups with duplicates | 26 | 26 |
+| Regions or districts held on institutions | none (no institutions) | none |
+| Class memberships; level-change records | 14; 0 | 16; 0 |
+| Challenge attempts | 25 | 28 |
+| Inter-school sittings | schema absent | 0 |
+| Other competition, sponsor and mock-exam tables | all empty | all empty |
+| Levels with at least 10 learners who have events (Q-11) | none | none |
+| Events by month (P-02) | Oct 75, Nov 577, Dec 12 | Nov 177 |
+| Attempt status values (P-03) | submitted 64, in progress 46 | submitted 23, in progress 4 |
+| Scoring smoke check (Q-12) | 9 of 64 submitted attempts disagree | 6 of 23 disagree |
+| `question_versions` rows | about 102,000 | about 74,000 |
+| `assignment_question_versions` rows | about 125 | about 132 |
+| `assessment_results` rows (estimate) | about 48 | 0 |
+
+### 5.3 What the results do not prove
+
+- **The scoring disagreement is not established as a defect.** Q-12 assumes every question of an attempt has a response row and one mark per response. If unanswered questions have no row, the check disagrees for a harmless reason. It needs a follow-up read-only query that compares `attempts.score` and `attempts.total_marks` with the sum of `marks_awarded` and the question count. Until then it is an open question, not a finding.
+- **`assessment_results` is unexamined.** It holds about 48 rows on Production and none on Preview. Whether it is an evidence source for the ledger is not known.
+- **Both databases are small and recent.** Preview is test data. Production holds under three months of events from 14 learners. Spelling spread of regions and districts (Q-07) could not be measured because no institution has a region or district.
+- Estimated row counts are estimates (see 5.1). Exact counts are given where the pack counts them.
+- Nothing was measured for consent coverage, guardian-link verification, or `grade` against `grade_code` consistency (section 1 rows). The pack did not cover them.
+
+## 6. What this means for Phase 02
+
+See `PHASE_02_DESIGN_NOTES.md` for the design inputs drawn from these results.
+
+1. **The ledger has to add what nothing records today:** an idempotency key, a question-version reference, a snapshot of school and level at the time, an independence flag, and integrity and eligibility status. These fields cannot be filled for history; rows written before the ledger will be marked as lacking them.
+2. **The sound backfill source is `responses` joined to `attempts`.** `learning_events` is a thin summary and its independence fields are constants.
+3. **Only the challenge engine has competition evidence today.** The first adapter (M4) should cover it. The other engines are empty or absent and can follow when they have data.
+4. **School identity is the main gap.** No learner has an institution and 23 of 54 on Production have only a typed school name. A ledger row cannot record "the school at the time" until learners are enrolled in the League hierarchy (Phase 01 backfill, `APPLY_LEAGUE.md`).
+5. **Volumes are tiny.** No level has 10 learners with events. Design for correctness and privacy, not scale. A ranking this small could single out individual minors (R-05, OD-13), so a minimum cohort size is needed before anything is shown.
