@@ -61,6 +61,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "Sponsors get quotations and invoices and can pay online for inter-school competitions.", off: "No new invoices or payments. Paid invoices are kept." },
   { key: "flags.interschool_certificates", name: "Inter-school certificates", area: "Challenges and competitions", kind: "feature", requires: ["flags.interschool"],
     on: "Learners and schools get certificates for inter-school competitions.", off: "No new certificates are issued. Issued ones are kept." },
+  { key: "flags.league_hierarchy", name: "Academic League: regions, periods and enrolments", area: "Teachers and classes", kind: "feature",
+    on: "Administrators and school staff can record regions, academic periods and where each learner is enrolled, with history kept.", off: "These League functions are refused. Anything already recorded is kept." },
 
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",

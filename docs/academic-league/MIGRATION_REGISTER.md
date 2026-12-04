@@ -19,7 +19,7 @@
 
 | Order | Migration (working name) | Phase | Content | Depends on |
 |---|---|---|---|---|
-| M1 | `league_foundation` | 01 | Schema `quizbox_league` (if OD-05 agrees), `region` and `district` reference tables, mapping from free text, academic period table, enrolment validity (`valid_from`, `valid_to`) added additively | D-01, D-02, OD-05, OD-06 |
+| M1 | `league_foundation` (built as `20261204100000_league_hierarchy_foundation`, slice A: **not yet applied anywhere**; backfill moved to M2) | 01 | Schema `quizbox_league` (if OD-05 agrees), `region` and `district` reference tables, mapping from free text, academic period table, enrolment validity (`valid_from`, `valid_to`) added additively | D-01, D-02, OD-05, OD-06 |
 | M2 | `league_enrolment_backfill` | 01 | Data-only backfill of validity windows from `joined_at` and `student_level_history`; idempotent; reported counts | M1 |
 | M3 | `league_evidence_ledger` | 02 | Ledger table (append-only), source enum, idempotency key, question version reference, institution and enrolment snapshot, integrity and eligibility status | M1 |
 | M4 | `league_ledger_adapters` | 02 | Adapters from practice, assignments, challenges, sponsor competitions, inter-school and mock exams; fix `hint_used` and `attempt_number` at source | M3 |
