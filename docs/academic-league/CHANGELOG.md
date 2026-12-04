@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-04, decisions on identity and consent for minors (documents only)
+
+Recorded the owner's answers as decision C-14: learners under 18 appear on rankings as first name plus initial, public display needs consent from a parent or a teacher, and it applies to all current markets. OD-08 is marked decided; D-08 notes that the written legal position is not in the repository; R-05 is updated because first name plus initial identifies a child more than the alias-only plan did. New open decision OD-13 lists six details C-14 leaves open (what counts as teacher consent, withdrawal, learners with no parent or school, school shown beside a name, age threshold, ranking inside a class before consent) with a recommendation for each. No code, no migration, nothing applied.
+
 ## 2026-12-04, Phase 01 slice D (school-staff roster and screens)
 
 Added: migration `20261204130000_league_school_roster.sql` and rollback (two read-only functions, `league_my_schools` and `league_school_roster`; no table or data change), test `lib/core/league-roster-sql.test.ts` (19 tests), release-kit part, section 10 of `PHASE_01_DESIGN.md`. New page `/league/roster` ("Academic League roster") where verified school staff see a school's learners and enrol, promote, transfer or end enrolments for the ones ticked, with a menu entry for teachers, the school area and administrators (only when `flags.league_hierarchy` is on). `/league` added to the pages every role may open; the database decides who may use it. Changes in a batch are separate database calls and the result names any that failed. Plain-words messages added for every error the League functions raise, with a test that fails if one is missing. **Risk R-25:** with `flags.league_enrolment_sync` on, a staff change that disagrees with the learner's profile can be overwritten by a later sync. Not applied anywhere and not run on real data.
