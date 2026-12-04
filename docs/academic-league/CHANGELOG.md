@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-04, release-kit fingerprints regenerated (tooling and documents only)
+
+Regenerated `docs/release/db_fingerprint_A.sql` and `_B.sql` in an LF checkout, so they now cover all migrations from 20261020 including the five League migrations (the old ones had not been rebuilt for many migrations). `lib/core/release-kit.test.ts` now accepts the `data-only` status and reads both parts when it checks the PARTIAL and ok logic (a version moves between A and B as migrations are added). Only the two fingerprint files were kept from the generator's output: older SQL parts and the copy list it also rewrites were left unchanged. `APPLY_LEAGUE.md` and `FINGERPRINT_HISTORY.md` updated. No migration, code behaviour or flag changed; nothing applied.
+
 ## 2026-12-04, Phase 02 slice A (evidence ledger foundation)
 
 Added: migration `20261204140000_league_evidence_ledger.sql` and rollback, test `lib/core/league-ledger-sql.test.ts` (38 tests), release-kit parts, section 5 of `PHASE_02_DESIGN_NOTES.md`, an apply section in `docs/release/APPLY_LEAGUE.md`. Two private tables (an append-only evidence ledger and an append-only status history), an internal idempotent writer that takes the enrolment snapshot itself, administrator functions to record a review decision and to read counts, and a learner read; flag `flags.league_evidence_ledger` (default off, needs `flags.league_hierarchy`, listed in the administrator feature switches). No existing table, function or policy changed. **No adapter exists, so nothing writes evidence yet.** Independence, evidence quality and unanswered questions are stored as facts; what they are worth for ranking stays with OD-07 and OD-14. Not applied anywhere and not run on real data. Release-kit fingerprints A and B were not regenerated (the Windows checkout has CRLF line endings; they need an LF copy, a separate change).

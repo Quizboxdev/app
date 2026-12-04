@@ -19,7 +19,9 @@ A GitHub issue is opened automatically on the 1st of every month (`.github/workf
    It prints `IDENTICAL` or lists every difference, and appends a dated line below. Commit the new line (a one-line pull request is enough).
 4. If it says NOT IDENTICAL: do not apply anything blindly. Send the output; the apply order and the safe re-run rules are in `docs/release/RELEASE_MANIFEST_2026-10-24.md`.
 
-When a new migration is added, regenerate the check first (`python scripts/release/make_release_kit.py`) so the new migration is included.
+When a new migration is added, regenerate the check first (`python scripts/release/make_release_kit.py`) so the new migration is included. Regenerate in a checkout with LF line endings (a Windows checkout with `core.autocrlf=true` rewrites every kit file), and commit only the fingerprint files and the new migration's parts.
+
+Regenerated 2026-12-04: parts A and B had not been rebuilt since the 20261047 era and sampled far fewer objects than there are migrations. They now cover all 108 migrations from 20261020 (A: up to 20261072100000, B: from 20261074100000 on). Status values are now `ok`, `PARTIAL`, `MISSING` and `data-only` (a migration that only inserts rows). **The 28/29 counts in the table below refer to the old, shorter checks, so the next monthly run will show more rows; compare Production with Preview as before.**
 
 ## Record
 
