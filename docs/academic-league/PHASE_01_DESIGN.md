@@ -198,8 +198,42 @@ A market selector (from the markets table) scopes every card. When the League fl
 
 ### 9.3 Not built, and what was not verified
 
-- **School-staff screens** (enrol, promote, transfer, end an enrolment). They need a read function listing a school's learners with their current enrolment, which does not exist: school staff cannot see learner ids today. That is a small migration plus screens and is the next piece.
+- **School-staff screens** (enrol, promote, transfer, end an enrolment): built in section 10. They needed a read function listing a school's learners with their current enrolment, which does not exist: school staff cannot see learner ids today. That is a small migration plus screens and is the next piece.
 - **Per-school linking** (`league_geo_set`) has no screen. A school linked to the wrong market (risk R-24) cannot yet be corrected from the page.
 - **Region or district editing and retiring**, and editing a term, are not offered (the database has no such functions yet).
 - **Not run against a real database from the browser.** The page was looked at once with sample data in the browser pane (desktop width, outside the application shell, so the menu, mobile layout and the real table styling were not checked). Clicks through to the functions are covered only by tests of the calls and of the cards, not by an end-to-end run.
 - The administrator-only functions accept `qb_challenge_admin()` administrators; the page is reachable by any admin account (the database refuses the rest), and no finer split (for example market-scoped administrators) exists yet (assumption A-3).
+
+## 10. Slice D: school-staff roster and screens
+
+Migration: `supabase/migrations/20261204130000_league_school_roster.sql` (two read functions, no table or data change). Rollback: `supabase/rollback/league_school_roster.sql`. Tests: `lib/core/league-roster-sql.test.ts` (19, isolated PostgreSQL), `lib/league/roster.test.ts`, `components/league/RosterCards.test.tsx`, and additions to `lib/league/league.test.ts` and `lib/nav/role-routes.test.ts`. Same flag as slice A (`flags.league_hierarchy`); no new flag.
+
+### 10.1 The two functions
+- `league_my_schools()`: the schools whose roster the caller may manage. Verified school staff (an active teacher, administrator or owner membership of a verified, active school) get their own schools; a QuizBox administrator gets every school already linked to a market (marked `is_staff: false` unless they are also staff). At most 500.
+- `league_school_roster(school, limit, offset)`: the learners of one school with the current enrolment of each, the school's active classes and the active levels. Caller must be staff of that school or an administrator (anyone else gets `LG_NOT_AUTHORISED`, whether or not the school exists). Limit 1 to 500, offset 0 or more (`LG_LIMIT_INVALID`).
+- **Who is on the roster:** every active student member of the school, plus anyone whose current enrolment is at the school (for example a member who has since left, so staff can end it). Counts are for the whole school, not the page.
+- **Status of each learner:** `ENROLLED` (current enrolment here), `NOT_ENROLLED` (member, no enrolment; a level suggested from the student profile is returned), `ELSEWHERE` (member whose current enrolment is at another school; **no detail of that school is returned**).
+- Read-only: nothing is written, not even an audit row (like the other read functions). Learner names come from `profiles.full_name`; no email address is returned.
+
+### 10.2 The screen
+Route `/league/roster` ("Academic League roster"; `app/(app)/league/roster/page.tsx`, state in `components/league/RosterScreen.tsx`, cards in `components/league/RosterCards.tsx`, rules in `lib/league/roster.ts`). `/league` was added to the pages every role may open (`lib/nav/role-routes.ts`) because the people who may use it are decided by the database, not by the profile role. Menu entry "Academic League roster" for teachers (Teaching), the school area and administrators, shown only when `flags.league_hierarchy` is on.
+
+Pick a school (remembered for the session), search or filter the list, tick learners, choose one action and fill the small form:
+
+| Action | Applies to | Calls | Notes |
+|---|---|---|---|
+| Enrol | Not enrolled | `league_enrol` | Level (starts at the level most ticked learners have on their profile), optional class for that level, section, start date |
+| Promote | Enrolled | `league_promote` | Target level; learners already at or above it are left out and listed |
+| Transfer here | Enrolled elsewhere | `league_transfer` | Optional level, class, section, date |
+| End enrolment | Enrolled | `league_end_enrolment` | "Left the school" or "Entered by mistake" (the two reasons the database accepts) |
+
+- The screen tells staff, before they press the button, how many ticked learners the action applies to and who is left out and why. The button stays off until what is missing is filled in. Ending an enrolment, or changing more than one learner, needs a tick on "I have checked the list".
+- **A batch is not one transaction.** Learners are changed one at a time, each in its own database call, so a failure stops nobody else. The result sentence says how many were changed and names the ones that were not (first three, then a count). Run it again for the rest. This is deliberate: one bad learner must not undo forty good changes, and every change is audited on its own.
+- Staff cannot choose how an enrolment is proven: the database sets it (VERIFIED only when the school holds the learner as an active student). Dates are optional; empty means today.
+- No database code is shown. A test fails if any `LG_` code raised by the three migrations has no sentence.
+
+### 10.3 Not built, and what was not verified
+- **Interaction with the sync (risk R-25).** While `flags.league_enrolment_sync` is on, a change made here that disagrees with the learner's profile or class can be replaced by the next profile or class change for that learner, because the sync rebuilds the cohort from the profile. Nothing here writes back to `student_profiles`. Until the authoritative record is decided (R-21), keep the sync flag off when using these screens, or accept that staff changes may be overwritten. The screen says so in one sentence.
+- No per-learner history view, no bulk upload, no editing of an ended enrolment (by design), no "unknown school" handling for learners with no school.
+- A teacher who is not a school administrator can manage the roster of a verified school they teach at, because slice A's rule lets verified teachers do so. Whether that is too wide is an owner decision.
+- Not run against a real database from the browser. The SQL ran on isolated PostgreSQL with stand-in tables; the screen was rendered in tests and (see the pull request) looked at once with sample data.

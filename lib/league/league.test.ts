@@ -5,6 +5,7 @@ import { backfillSummary, BASIS_LABELS, DISAGREEMENT_LABELS, FLAG_LABELS, LEAGUE
 const sql = (f: string) => readFileSync(f, "utf8");
 const FOUNDATION = sql("supabase/migrations/20261204100000_league_hierarchy_foundation.sql");
 const BACKFILL = sql("supabase/migrations/20261204110000_league_enrolment_backfill.sql");
+const ROSTER = sql("supabase/migrations/20261204130000_league_school_roster.sql");
 const literals = (text: string, re: RegExp) => [...new Set([...text.matchAll(re)].map((m) => m[1]))];
 
 describe("plain words", () => {
@@ -67,9 +68,9 @@ vi.mock("@/lib/supabase/client", () => ({ getSupabaseBrowserClient: () => ({ rpc
 import * as api from "@/lib/api/league";
 
 const signature = (fn: string) => {
-  const m = new RegExp(String.raw`function public\.${fn}\(([^)]*)\)`).exec(FOUNDATION + BACKFILL);
+  const m = new RegExp(String.raw`function public\.${fn}\(([^)]*)\)`).exec(FOUNDATION + BACKFILL + ROSTER);
   if (!m) throw new Error(`${fn} is not defined by the migrations`);
-  return m[1].split(",").map((p) => ({ name: p.trim().split(/\s+/)[0], hasDefault: /\bdefault\b/i.test(p) }));
+  return m[1].split(",").filter((p) => p.trim()).map((p) => ({ name: p.trim().split(/\s+/)[0], hasDefault: /\bdefault\b/i.test(p) }));
 };
 
 describe("browser calls match the database functions", () => {
@@ -79,6 +80,9 @@ describe("browser calls match the database functions", () => {
     ["league_geo_preview", () => api.geoPreview("m")], ["league_geo_apply", () => api.geoApply("m")], ["league_periods", () => api.periods("m")],
     ["league_period_create", () => api.createPeriod("m", "2026/2027", 1, "2026-09-01", "2026-12-15")], ["league_backfill_preview", () => api.backfillPreview("m")],
     ["league_backfill_apply", () => api.backfillApply("m")], ["league_reconcile_report", () => api.reconcileReport("m")],
+    ["league_my_schools", () => api.mySchools()], ["league_school_roster", () => api.schoolRoster("s")],
+    ["league_enrol", () => api.enrol({ learner: "l", school: "s", level: "B7" })], ["league_promote", () => api.promote({ learner: "l", toLevel: "B8" })],
+    ["league_transfer", () => api.transfer({ learner: "l", school: "s" })], ["league_end_enrolment", () => api.endEnrolment("l", "WITHDRAWN")],
   ];
   for (const [fn, call] of cases) {
     it(`${fn}: sends only declared arguments and every required one`, async () => {
@@ -95,6 +99,19 @@ describe("browser calls match the database functions", () => {
     expect(calls[0].args).toEqual({ p_market: "m", p_confirm: true });
     expect(calls[1].args).toEqual({ p_market: "m", p_confirm: true, p_limit: 500 });
   });
+  it("sends an empty class, section and date as nothing, and asks for one page of 200 learners at a time", async () => {
+    await api.enrol({ learner: "l", school: "s", level: "B7", classId: "", section: "  ", from: "" });
+    await api.schoolRoster("s", 400);
+    await api.endEnrolment("l", "CORRECTION", "2026-12-01");
+    expect(calls[0].args).toEqual({ p_learner: "l", p_institution: "s", p_class: null, p_level: "B7", p_section: null, p_from: null });
+    expect(calls[1].args).toEqual({ p_institution: "s", p_limit: 200, p_offset: 400 });
+    expect(calls[2].args).toEqual({ p_learner: "l", p_reason: "CORRECTION", p_on: "2026-12-01" });
+  });
+  it("never lets school staff set how an enrolment is proven (only the database may, for administrators)", async () => {
+    await api.enrol({ learner: "l", school: "s", level: "B7" });
+    expect(Object.keys(calls[0].args)).not.toContain("p_verification");
+    expect(Object.keys(calls[0].args)).not.toContain("p_market");
+  });
   it("turns a database error into a plain sentence with its code, and a network failure into the usual message", async () => {
     reply = { data: null, error: { message: "LG_PERIOD_OVERLAP" } };
     await expect(api.createPeriod("m", "2026/2027", 1, "2026-09-01", "2026-12-15")).rejects.toMatchObject({ code: "LG_PERIOD_OVERLAP", message: LEAGUE_MESSAGES.LG_PERIOD_OVERLAP });
@@ -102,5 +119,16 @@ describe("browser calls match the database functions", () => {
     await expect(api.regions("m")).rejects.toMatchObject({ code: "QB_FEATURE_DISABLED" });
     reply = { data: null, error: { message: "Failed to fetch" } };
     await expect(api.regions("m")).rejects.toMatchObject({ code: "NETWORK" });
+  });
+});
+
+describe("every error the database raises for these screens has a sentence", () => {
+  it("covers each LG_ code in the three migrations, so a person is never shown a code", () => {
+    const raised = literals(FOUNDATION + BACKFILL + ROSTER, /'(LG_[A-Z_]+)'/g);
+    expect(raised.length).toBeGreaterThan(20);
+    for (const code of raised) expect(LEAGUE_MESSAGES[code], code).toBeTruthy();
+  });
+  it("says what to do when a learner already has a current enrolment, instead of calling it a duplicate", () => {
+    expect(leagueMessage('duplicate key value violates unique constraint "learner_enrolments_one_current"')).toMatch(/Promote, transfer or end/);
   });
 });

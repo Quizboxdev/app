@@ -9,7 +9,7 @@ describe("server-side guard rules", () => {
     expect([...PROTECTED_PREFIXES].sort()).toEqual(dirs);
   });
   it("protects signed-in pages and nothing public", () => {
-    for (const p of ["/admin", "/admin/exports", "/seller/items/new", "/marketplace/mine", "/play/some-quiz", "/student", "/teacher/classes"]) expect(isProtectedPath(p), p).toBe(true);
+    for (const p of ["/admin", "/admin/exports", "/seller/items/new", "/marketplace/mine", "/play/some-quiz", "/student", "/teacher/classes", "/league/roster"]) expect(isProtectedPath(p), p).toBe(true);
     for (const p of ["/", "/login", "/pricing", "/help", "/help/some-guide", "/challenges", "/challenges/some-quiz", "/competitions", "/terms", "/privacy", "/contact", "/join/abc", "/api/payments/webhook/paystack", "/auth/callback", "/onboarding", "/_next/static/x.js", "/administrator"]) expect(isProtectedPath(p), p).toBe(false);
   });
   it("is off unless QB_SERVER_GUARD is exactly 'on'", () => {
