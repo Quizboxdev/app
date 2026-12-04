@@ -31,4 +31,5 @@ Two parts: decisions the **owner must make** before the phases that need them (O
 | C-06 | Prototype treated as design reference only; no prototype code or data imported | Placeholder brand and a different runtime | Yes |
 | C-07 | The prototype's rank bands were taken as consistent with the plan (checked against plan lines for Q-40, Q-30, Q-20) | Direct comparison | Yes |
 | C-08 | No change was made to the existing `mastery_records` formula or labels | Out of scope; must be kept separate from QMI | Yes |
+| C-10 | Phase 01 started although OD-04, OD-05, OD-06 and D-01 were still open: recommended defaults were used (private schema, region and district entities, small PRs) and recorded as assumptions A-1 to A-7 in `PHASE_01_DESIGN.md`; nothing was applied to any environment | Owner asked to start Phase 01 | Yes, before the migration is applied |
 | C-09 | Findings are tagged verified or inferred; unread material (docx sections after 08, artboard rendering) is listed as unread | Plan §22 and §25: no unsupported completion claims | n/a |

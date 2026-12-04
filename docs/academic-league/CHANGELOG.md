@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-04, Phase 01 slice A (hierarchy foundation)
+
+Added: migration `20261204100000_league_hierarchy_foundation.sql` and rollback, test `lib/core/league-hierarchy-sql.test.ts`, release-kit parts for the migration, `docs/academic-league/PHASE_01_DESIGN.md`. Flag `flags.league_hierarchy` (default off). No existing table, function or policy changed. Not applied to Preview or Production.
+
 ## 2026-12-03, Phase 00 (Discovery, audit and baseline)
 
 Added (documentation only, `docs/academic-league/`):
