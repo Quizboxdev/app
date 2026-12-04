@@ -1,6 +1,6 @@
 # Phase 03 scope: performance and mastery engine
 
-Status: **proposal for the owner to approve or change. No code, no migration, no flag.** Written 2026-12-04 after Phase 02 slices A to F were built (F is open as pull request 169, nothing is applied anywhere).
+Status: **proposal for the owner to approve or change. No code, no migration, no flag.** Written 2026-12-04 after Phase 02 slices A to F were built (all merged, nothing is applied anywhere). Updated the same day with the owner's answers to OD-17 to OD-20 (section 5) and a proposed QuizBox subject formula (section 5A).
 Sources: plan section 8 and the Phase 03 text of `MASTER_IMPLEMENTATION_PLAN.md`, `GAP_ANALYSIS.md` (QBL-03), `MIGRATION_REGISTER.md` (M5, M6), `PHASE_02_DESIGN_NOTES.md`, `DATA_AVAILABILITY_ASSESSMENT.md`, and the migrations and code named below. Facts below are tagged **(verified)** when read in the repository and **(inferred)** otherwise.
 
 ## 1. What Phase 03 must deliver
@@ -49,29 +49,66 @@ The eight plan tests, and where this scope puts each:
 
 | Slice | Content | Needs from the owner | Blocked by |
 |---|---|---|---|
-| **G0** | Ledger prerequisite: write UNANSWERED rows for questions that were assigned but not answered (from `assessment_questions` or the assignment list), with their marks available; the readers of slices B and D emit them; the read-time view that links a ledger row to its attempt and assessment | OD-17 (unanswered rule) | A to F applied on Preview |
-| **G** | Descriptive metrics (8.1, 8.2) as pure SQL functions over the ledger: totals, unique questions versus repeated attempts, correct, incorrect, unanswered, aggregate accuracy with disclosed denominator, active days. The **68.75%** fixture. No policy needed | none | G0 for the unanswered counts (the rest can start before) |
-| **H** | Scoring policy tables (migration M5): policy, immutable approved versions, effective dates, subject weights (sum to 100 enforced at approval), eligibility thresholds, tie rules, dry-run, approval with audit. Seeds nothing live | OD-18 (who approves, where weights come from), OD-01 (mastery bands) | none |
+| **G0** | Ledger prerequisite: write UNANSWERED rows (graded 0, OD-17) for questions that were assigned but not answered in a submitted attempt, with their marks available; the readers of slices B and D emit them; the read-time view that links a ledger row to its attempt and assessment | nothing more (OD-17 answered) | A to F applied on Preview to be proven on real data |
+| **G** | Descriptive metrics (8.1, 8.2) as pure SQL functions over the ledger: totals, unique questions versus repeated attempts, correct, incorrect, unanswered, aggregate accuracy with disclosed denominator, active days. The **68.75%** fixture | none | G0 for the unanswered counts (the rest can start before) |
+| **G1** | **Time to finish a question** (new, from OD-20): a server-side time for every answered question, stored in a private `question_ttf` table, with mean time per subject and per topic and per question (section 5A.4) | confirm 5A.4 | G0 |
+| **H** | Scoring policy tables (migration M5): policy, immutable approved versions, effective dates, the formula parameters of 5A (question cap, quotas, coverage threshold, time cap, tie-break order, subject weights summing to 100 at approval), dry-run, approval with audit. Seeds nothing live | confirm the OD-18 reading (section 5) and the policy numbers in 5A | none |
 | **I** | Eligible-evidence view for a policy: ledger plus status events plus independence plus quality plus family, applying the OD-15 repeat rule, the OD-16 assisted rule and the OD-07 source rule; unverified evidence excluded | OD-07, OD-15, OD-16 | G0, H, Preview numbers from the E and F reports |
-| **J** | Subject mastery and QMI (migration M6): weighted sum of eligible subject scores; PROVISIONAL when a required subject or minimum evidence is missing; controlled competition evidence attributed only where it meets the comparability rules | OD-19 (blueprint authority), OD-20 (subject score formula) | I |
-| **K** | QPI (practice), QCI (competition), QCOI (coverage: tested versus required components, at subject level now, node level in Phase 04) and QGI (current minus baseline comparable mastery, in percentage points; refused across incompatible grades, curricula or conditions) | OD-20 | J |
-| **L** | Stored results: append-only index results with policy id, input fingerprint and revision number; reprocessing test (same input gives the same output and the same fingerprint); recompute as a new revision | none | J, K |
+| **J** | The sample of up to 50 questions per subject, subject mastery and QMI (migration M6); PROVISIONAL when coverage is short; the system-generated blueprint of OD-19 | confirm 5A | I, G1 |
+| **K** | QPI (practice), QCI (competition), QCOI (coverage, as defined in 5A, subject and topic level) and QGI (current minus baseline comparable mastery, in percentage points; refused across incompatible grades, curricula or conditions) | confirm QGI baseline rule | J |
+| **L** | Stored results: append-only index results with policy id, input fingerprint and revision number; ranking keys including the time tie-break; reprocessing test (same input gives the same output); recompute as a new revision | none | J, K |
 | **M** | Administrator dry-run (counts only) and the human-readable methodology page (8.6). No learner-facing score | OD-01 | L |
 
-Order: **G0 and H can start as soon as their decisions are made, in parallel (disjoint files); G follows G0; I to M are sequential.** The first pull request I would open, once OD-17 is answered, is G0; if you prefer to start with something that needs no decision, G (descriptive metrics, aside from the unanswered counts) is the safest first slice.
+Order: **G0 and H can start now, in parallel (disjoint files); G and G1 follow G0; I to M are sequential.** First pull request proposed: G0.
 
-## 5. Decisions needed (recommended default in the last column, to be confirmed or changed by the owner)
+## 5. Decisions
 
-Open from earlier: **OD-01** mastery band cut-offs (plan 80, 68, 54, 40; existing code 85, 68, 40), **OD-07** which evidence counts for ranking, **OD-14** minimum cohort size, **OD-15** repeated questions, **OD-16** assisted evidence. Slice E and F reports on Preview supply the numbers for OD-15 and OD-16.
+Still open from earlier: **OD-01** mastery band cut-offs, **OD-07** which evidence counts for ranking, **OD-14** minimum cohort size, **OD-15** repeated questions, **OD-16** assisted evidence. The proposal below uses the register's recommended defaults for them and says so where it matters. Slice E and F reports on Preview supply the numbers for OD-15 and OD-16.
 
-New, proposed here:
+### 5.1 Answered by the owner on 2026-12-04, and how I read the answers
 
-| ID | Decision | Why it matters | Recommended default |
+| ID | Owner's answer | How it is read and applied | Needs confirming |
 |---|---|---|---|
-| OD-17 | **Unanswered required questions.** Does a question the learner never answered in a completed, controlled assessment count as incorrect in the denominator, and what about a timed-out attempt or an attempt not submitted | Plan 8.2 says follow the published rules; the rule does not exist. Without it, skipping hard questions raises the score | In a submitted controlled assessment, an unanswered required question counts as 0 of its marks, in the denominator. In practice (self-paced) it is not evidence. An attempt that was not submitted is not evidence |
-| OD-18 | **Who approves a scoring policy and where subject weights come from** (an educator panel, the owner, an authority's published weights) | Weights decide every ranking; the plan says they must be configurable and version-controlled but not who sets them | Owner approves a policy on the advice of named educators; the approving person and date are recorded; weights default to equal across the required subjects of the level until approved |
-| OD-19 | **Who writes and reviews the ranked assessment blueprints** and for which levels and subjects first | No ranked, comparable assessment exists today (section 2, point 3). Without blueprints QMI stays PROVISIONAL for everyone | Start with one level and the core subjects of the pilot (Phase 13); educators draft, the owner approves; build the blueprint schema in J, not before it is needed |
-| OD-20 | **The subject mastery formula** inside an approved policy: all eligible marks in a period over marks available, or most recent assessment, or a recency-weighted blend; the evidence period (term, year, rolling) and the minimum evidence per subject | Defines what the number means; the plan states the principle (comparable assessments, no arbitrary multipliers) but not the formula | Marks awarded over marks available across eligible comparable evidence in the policy's period, with a minimum number of questions per subject below which the subject is PROVISIONAL; no recency weighting until data supports one |
+| OD-17 Unanswered required questions | "Unanswered is graded 0." | In every **submitted** attempt, a question that has no answer counts as 0 marks out of its marks, and stays in the denominator. An attempt already records its own unanswered count (`unanswered_count`, `DATA_AVAILABILITY_ASSESSMENT.md` 5.4); whether its total marks include those questions was not checked. An attempt that was never submitted is not evidence. Source and quality labels still decide whether the policy counts it (for example self-paced practice may be left out of the official index by OD-07) | No |
+| OD-18 Who approves scoring policies and subject weights | "Quiz/competition creator" | **Reading:** the person or body that creates a quiz or competition (a teacher, a sponsor, an administrator) sets its parameters: which subjects and topics, how many questions, how many marks, and the weights of its subjects. **The formula itself, its limits and the comparability rules stay platform policy**, versioned and immutable once approved (plan 8.6). | **Yes, see 5.2 point 1** |
+| OD-19 Who writes the ranked blueprints | "System must auto rank based on parameters" | The system **generates** the blueprint from the creator's parameters and the curriculum (subject, topics, up to 50 questions per subject, even quota per topic) and ranks automatically. No educator authoring step. This **departs from plan 8.4** ("begin with educator-reviewed blueprints"); recorded as an owner decision. Generated blueprints are labelled system-generated, and educator review can be added later without changing the formula | **Yes, see 5.2 point 2** |
+| OD-20 Subject mastery formula | Propose a QuizBox formula: cover all topics and the quantity of questions per topic in sampled attempts; at most 50 questions per subject, benchmarked against total score for the highest place; time to finish used to separate equal scores; time per question tracked on each practice attempt and posted to a time-to-finish table that averages per subject and per topic | Proposed in 5A | **Yes** |
+
+### 5.2 Where the answers pull against the plan or each other (please decide)
+
+1. **Creator-set parameters against comparability.** If each teacher sets their own subjects, weights and size, two learners' scores on different quizzes are not comparable (plan 8.3). Recommendation: a quiz feeds the **official** index only when its parameters fall inside the active platform policy (the subject's required topics, the 50-question sample, equal topic quotas); a creator's own weights and marks apply to that quiz's own result and to a class view, not to the market ranking. Without this, rankings can be changed by who made the quiz.
+2. **Generated blueprints cannot balance difficulty or cognitive demand.** Their fill rate on questions is unknown and free text (section 2, point 5). The generated blueprint therefore guarantees **topic coverage and quantity**, nothing more. "Comparable" then means "same subject, same topics, same size", and the methodology page must say so. A harder set of 50 questions gives a lower score; the plan forbids adjusting for that with arbitrary multipliers, so none is applied.
+3. **Time as a tie-break.** Using time only to separate equal scores keeps it out of the score, as asked. It still rewards speed in the one place where it decides a rank, for children. It is also unfair to a slow connection, a shared device or a learner who needs more time. Recommendation: one tie-break only, a per-question time cap, server-measured time (5A.4), and an accommodation flag that removes time from the tie-break for that learner. Decision for the owner: keep, or end ties with a shared rank.
+4. **Fifty questions over many topics.** A subject with 20 topics gets 2 or 3 questions per topic, so a topic score rests on very few answers. Topic figures are shown with their counts and never ranked on their own. A subject with more than 50 required topics cannot be covered by the cap; the policy approval refuses it.
+
+## 5A. Proposed QuizBox subject formula (OD-20), version 0 for approval
+
+Every number in square brackets is a policy parameter, changed only by a new approved policy version, never in code.
+
+**5A.1 The counted sample for one learner, one subject, one policy period**
+1. Candidate evidence: ledger rows that are eligible (integrity not flagged or excluded), from the sources and qualities the policy accepts (OD-07), independent only (OD-16 default), including UNANSWERED rows graded 0 (OD-17).
+2. One answer per question family, the first (OD-15 default).
+3. Topics: the subject's required topics for the learner's level, n of them (n at most 50). Quota per topic q = 50 divided by n, the remainder going to the topics with the most available questions (the same rule the existing teacher blueprint planner uses).
+4. Per topic, the counted questions are the most recent first-answers, up to the topic's quota. The sample is at most 50 questions.
+
+**5A.2 Two numbers, always shown together**
+- **Accuracy A** = marks awarded over marks available in the sample (plan 8.2, denominator disclosed).
+- **Coverage V** = the sum over topics of min(counted in topic, quota) divided by the sum of quotas, as a percentage (50 of 50 with every topic at quota is 100%).
+- **Subject mastery (official)** = A, **only when V reaches [100%]**. Below that the subject is **PROVISIONAL** and shows "A over N of 50 questions, k of n topics". A provisional figure never ranks, and is never multiplied by coverage to look like a lower score: missing evidence is not a demonstrated zero (plan 8.3).
+- This is how "benchmarked against total score to merit highest place" is met: the highest place needs the **full 50-question benchmark and the highest accuracy on it**.
+
+**5A.3 Overall QMI and ranking**
+- **QMI** = the sum over the required subjects of (subject weight times subject mastery). Weights sum to 100 (checked when the policy is approved), equal across required subjects until approved otherwise. QMI is official only when every required subject is official; otherwise PROVISIONAL with the subjects that are missing.
+- **Ranking key**, in this order: (1) score at [2] decimals, higher first; (2) **mean time to finish** over the counted questions, lower first (for QMI, the sum of the subjects' total counted time); (3) the date the counted set was completed, earlier first; (4) still equal: shared rank. Time never changes a score.
+- Descriptive: the **round time** of each attempt (submitted minus started, both server-side) is reported with the attempt, and the learner's own mean per subject and per topic is shown, but only the tie-break above uses it for ranking.
+
+**5A.4 Time to finish a question (new, slice G1)**
+- **Today:** the learner screen measures the seconds itself and sends them with each save (`responses.response_seconds`, `lib/api/assessment.ts`); the database accepts the number as given. A browser's own figure cannot decide a rank (`AGENTS.md` 6: the browser is never trusted for review decisions).
+- **Proposal:** at submission, the existing live writer path derives the time of each question on the **server**: the gap between its answer and the previous answer in the same attempt (the first one from the attempt's start), clamped between [1] second and a cap of [300] seconds. It is stored per ledger row in a private table `quizbox_league.question_ttf` (ledger row, seconds, how it was measured: SERVER_GAP, CLIENT or NONE). It is written for practice and for assessment attempts alike, as asked. No new trigger on the answers table.
+- **Aggregates (views):** mean per learner per subject, per learner per topic, and the overall mean of the counted sample; and mean per question across all learners, which is the item-statistics foundation the plan asks for in 8.4 (nothing is claimed as calibration).
+- **Limits, stated plainly:** a gap includes time away from the screen, answering out of order, and in practice the time spent reading the feedback; a changed answer overwrites the answer time (slice F labels those answers ASSISTED, which the default policy leaves out anyway); an unanswered question has no time and is left out of the means while still scoring 0; the cap bounds the damage of a long pause but not of a very fast guess. A client figure, if present, is kept for comparison only.
+
+**5A.5 Worked fixture (to be turned into the test)** One subject with 10 topics, quota 5 each. Learner X: 50 counted questions, 41 marks of 50 (A = 82%), mean 38 s per question. Learner Y: 50 counted, 41 of 50, mean 31 s. Both V = 100%. X and Y tie on score, so Y ranks above X on mean time. Learner Z: 30 counted over 6 topics, 28 of 30 (A = 93.3%), V = 60%: PROVISIONAL, not ranked, shown as "93.3% over 30 of 50 questions, 6 of 10 topics". The plan's other fixtures (68.75%, growth 52 to 76) are unchanged.
 
 ## 6. Risks specific to Phase 03 (to be added to the register when the scope is approved)
 
@@ -79,6 +116,8 @@ New, proposed here:
 - Showing a precise-looking index on a handful of learners and a few answers. Mitigation: PROVISIONAL status, minimum evidence per subject, no screens in this phase, and OD-14 before any ranking.
 - Unanswered answers dropped silently, which rewards skipping (section 2, point 1). Mitigation: G0 before any index.
 - Self-selected practice inflating mastery (R-16). Mitigation: OD-07 default of controlled assessments only for the official index; QPI is reported separately.
+- Speed pressure on children from a time tie-break, and unfairness to slow devices, connections and learners who need more time (5.2 point 3). Mitigation: tie-break only, per-question cap, server-measured time, an accommodation flag.
+- Creator-set parameters letting the author of a quiz change who ranks first (5.2 point 1). Mitigation: only quizzes inside the active platform policy feed the official index.
 - Cost of recomputing across a large ledger. Unmeasured; results are stored (L) and computed per learner and period, not on read.
 - Hidden dependency on the real `qb_submit_attempt` and live tables, which no test has exercised (R-26, R-27). Mitigation: owner applies A to F on Preview and reads the reports before I and later.
 
@@ -88,7 +127,6 @@ Rankings and cohorts (Phase 05), curriculum drill-down and the deficiency engine
 
 ## 8. What the owner should do next
 
-1. Approve, change or reject this scope.
-2. Answer **OD-17** (it unlocks G0), and say whether to start with G0 or with G.
-3. Apply Phase 01 and ledger migrations A to F on Preview, run the reports (`league_ledger_family_report`, `league_revision_report`, the attempt-map check), and send the numbers: they settle OD-15 and OD-16 and tell us how much real evidence exists.
-4. Name who can speak for educators on OD-18 and OD-19. These two cannot be settled by code.
+1. Decide the four points in 5.2 (creator parameters against comparability; generated blueprints cover topics and quantity only; time as a tie-break; fifty questions over many topics) and confirm or change the 5A numbers: 50 questions, coverage threshold 100%, time cap 300 s, two decimals.
+2. Say whether G0 starts now. It needs nothing more.
+3. Apply Phase 01 and ledger migrations A to F on Preview, run the reports (`league_ledger_family_report`, `league_revision_report`, the attempt-map check) and send the numbers: they settle OD-15 and OD-16 and show how much real evidence exists.

@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-04, Phase 03 scope and the owner's answers on OD-17 to OD-20 (documents only)
+
+Added `PHASE_03_SCOPE.md` (what Phase 03 must deliver, what Phase 02 gives and lacks, slices G0 to M, risks), decisions OD-17 to OD-20 in the register (OD-17 and OD-19 decided, OD-18 answered with a reading to confirm, OD-20 direction given), and a proposed QuizBox subject formula (section 5A): at most 50 questions per subject over the topics, accuracy and coverage shown together, official only at full coverage, server-measured time to finish as the tie-break only. No code, migration or flag.
+
 ## 2026-12-04, Phase 02 slice F (independence of an answer, recorded at the source)
 
 Added: migration `20261204190000_league_response_revisions.sql` and rollback, test `lib/core/league-response-revisions-sql.test.ts` (24 tests), release-kit parts, section 10 of `PHASE_02_DESIGN_NOTES.md`, a slice F section in `APPLY_LEAGUE.md`, risk R-27 and decision OD-16. The code of the live submit and practice path shows there is no hint request (a hint is returned only after the answer) and that `learning_events.hint_used` and `attempt_number` are constants, so the only way an answer can be assisted is to change it after it was graded. A trigger on `public.responses` records exactly that (a count and the first graded outcome, one row only for an answer that was changed), behind `flags.league_response_revisions`, off by default; capture windows record when it was on; the slice D reader now labels ledger rows ASSISTED, INDEPENDENT or UNKNOWN. An administrator report, `league_revision_report()`, gives counts. No existing function, column, policy or grant changes. Not applied anywhere; the real functions and tables were not exercised.
