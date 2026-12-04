@@ -174,3 +174,32 @@ The enrolment table referenced `profiles(id)` with no delete rule, and a trigger
 - **Authoritative record** still undecided; both records are kept in step but neither is declared the source (R-21 stays open).
 - **Classes and institutions** are still restrict-referenced by enrolments (R-22).
 - No screen.
+
+## 9. Screens, part 1: administrator setup page
+
+Route `/admin/league` ("Academic League setup"). Files: `app/(app)/admin/league/page.tsx` (state), `components/league/LeagueCards.tsx` (four cards that only show what they are given), `lib/api/league.ts` (browser calls), `lib/league/text.ts` (plain words). The menu entry sits under "Markets & organizations" and appears only when `flags.league_hierarchy` is on (`league_hierarchy` was added to the browser flag list in `lib/core/config.ts`). **No database change.**
+
+### 9.1 What it lets an administrator do
+
+| Card | Uses | Notes |
+|---|---|---|
+| Regions and districts | `league_regions`, `league_region_create`, `league_district_create` | Lists and adds. Names are matched without regard to spacing or capitals |
+| Link schools to regions and districts | `league_geo_preview`, `league_geo_apply` | "Check" first; shows how many schools, the regions found and how many spellings were typed for each. States the market every school will be linked to; the button stays off until the box is ticked |
+| Academic years and terms | `league_periods`, `league_period_create` | Year as 2026/2027; overlap is refused by the database and explained |
+| Existing learners | `league_backfill_preview`, `league_backfill_apply`, `league_reconcile_report` | The summary sentence, the reasons learners are left out with what to do, the start-date basis and notes, a batch button (500 at a time, "run again" until none remain) and the comparison with student profiles |
+
+A market selector (from the markets table) scopes every card. When the League flag is off the page says so and links to Features, instead of showing an error.
+
+### 9.2 Rules the screen follows
+
+- Nothing is decided in the browser: every action is a database function that checks the person and the flag.
+- No database code, constraint name or raw message is shown; each is turned into a sentence, and a test fails if the database starts producing a reason, note or difference the screen has no words for.
+- Every write that changes many records (linking schools, creating enrolments) is a check, then a read of the counts, then a confirmation, then the action. Nothing is applied on page load.
+
+### 9.3 Not built, and what was not verified
+
+- **School-staff screens** (enrol, promote, transfer, end an enrolment). They need a read function listing a school's learners with their current enrolment, which does not exist: school staff cannot see learner ids today. That is a small migration plus screens and is the next piece.
+- **Per-school linking** (`league_geo_set`) has no screen. A school linked to the wrong market (risk R-24) cannot yet be corrected from the page.
+- **Region or district editing and retiring**, and editing a term, are not offered (the database has no such functions yet).
+- **Not run against a real database from the browser.** The page was looked at once with sample data in the browser pane (desktop width, outside the application shell, so the menu, mobile layout and the real table styling were not checked). Clicks through to the functions are covered only by tests of the calls and of the cards, not by an end-to-end run.
+- The administrator-only functions accept `qb_challenge_admin()` administrators; the page is reachable by any admin account (the database refuses the rest), and no finer split (for example market-scoped administrators) exists yet (assumption A-3).

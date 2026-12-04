@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-04, Phase 01 screens, part 1 (administrator setup page)
+
+Added: `/admin/league` ("Academic League setup"): regions and districts, linking schools, academic terms, the backfill of existing learners (check, confirm, create in batches) and the comparison with student profiles. Files: `app/(app)/admin/league/page.tsx`, `components/league/LeagueCards.tsx`, `lib/api/league.ts`, `lib/league/text.ts`, tests. Menu entry under "Markets & organizations", shown only when `flags.league_hierarchy` is on; `league_hierarchy` added to the browser flag list. No migration and no database change: the page only calls the slice A and B functions. School-staff screens (enrol, promote, transfer, end) are **not** built; they need a roster function that does not exist yet (section 9.3 of `PHASE_01_DESIGN.md`).
+
 ## 2026-12-04, Phase 01 slice C (enrolments follow the existing flows)
 
 Added: migration `20261204120000_league_enrolment_sync.sql` and rollback, test `lib/core/league-sync-sql.test.ts` (15 tests), release-kit parts, section 8 of `PHASE_01_DESIGN.md`. Deferred triggers on `public.student_profiles` and `public.class_memberships` keep each learner's current enrolment in step; new flag `flags.league_enrolment_sync` (default off, needs `flags.league_hierarchy`; listed in the admin feature switches); administrator function `league_sync_learner`. The backfill plan is now built on one shared derivation (`derive_cohort`). **Changed from slice A:** the learner foreign key on enrolments now cascades and the history guard allows deletion only once the learner's account is gone (reason: section 8.3). No existing function was edited; two triggers were added to two existing tables. Not applied anywhere and not run on real data.

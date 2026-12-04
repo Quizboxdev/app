@@ -22,6 +22,8 @@ export const FEATURE_FLAGS = [
   "mock_exams",
   // Inter-school competitions (menu and screens), their public campaign pages, sponsorship billing and certificates. Closed in the database until the owner turns them on.
   "interschool", "interschool_public", "interschool_sponsorship", "interschool_certificates",
+  // Academic League setup screen for administrators (regions, school links, terms, enrolment of existing learners). Closed in the database until the owner turns it on.
+  "league_hierarchy",
 ] as const;
 export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
 export type FlagMap = Record<FeatureFlag, boolean>;
@@ -31,7 +33,7 @@ export const DEFAULT_FLAGS: FlagMap = {
   student_self_pay: false, paid_challenges: false, offline_learning: false, guardian_consent_required: false, sponsor_consent_required: true, buy_coins_enabled: false,
   q_insignia_subject_cards_v02: false, q_insignia_concept_photos: false,
   design_v02_help: false, repeat_assignments: false, teacher_profile_edit: false, family_workspace: false, mock_exams: false,
-  interschool: false, interschool_public: false, interschool_sponsorship: false, interschool_certificates: false,
+  interschool: false, interschool_public: false, interschool_sponsorship: false, interschool_certificates: false, league_hierarchy: false,
 };
 
 export function flagsFromSettings(rows: Array<{ key: string; value: unknown }>): FlagMap {
