@@ -67,6 +67,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "When a learner joins a class, changes level or changes school, their League enrolment is updated automatically and the old one is kept as history.", off: "League enrolments are changed only by people. Existing ones are kept." },
   { key: "flags.league_evidence_ledger", name: "Academic League: evidence ledger", area: "Teachers and classes", kind: "feature", requires: ["flags.league_hierarchy"],
     on: "The League's evidence record accepts new entries and administrators can review them. Nothing is ranked yet.", off: "Nothing is written to the evidence ledger and its screens are refused. Anything already recorded is kept." },
+  { key: "flags.league_ledger_live", name: "Academic League: record challenge answers as they happen", area: "Teachers and classes", kind: "feature", requires: ["flags.league_evidence_ledger"],
+    on: "When a learner submits a challenge, their answers are also written to the League's evidence record. A problem there never stops the submission.", off: "Submitting a challenge does not touch the evidence record. Earlier challenges can still be added by an administrator." },
 
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",
