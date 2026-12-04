@@ -124,7 +124,7 @@ Run it with `--ignore-env` first, then without and review the grant differences 
 ## Turn it off or undo
 
 - **Off:** set `flags.league_hierarchy` (and `flags.league_enrolment_sync`) back to `'false'`. Pages and menu entries go, every function refuses, and no data is touched.
-- **Undo (removes the League objects):** run the rollbacks in **reverse** order, one per paste: `supabase/rollback/league_school_roster.sql`, then `league_enrolment_sync.sql`, then `league_enrolment_backfill.sql`, then `league_hierarchy_foundation.sql`. The files are in `supabase/rollback/`. **The last one drops `quizbox_league` and with it every region, mapping, term and enrolment written since.** Export them first if any real data was written:
+- **Undo (removes the League objects):** if the evidence ledger (below) was applied, run `supabase/rollback/league_evidence_ledger.sql` **first**: the Phase 01 foundation rollback drops the whole `quizbox_league` schema and would delete the ledger without warning. Then run the Phase 01 rollbacks in **reverse** order, one per paste: `supabase/rollback/league_school_roster.sql`, then `league_enrolment_sync.sql`, then `league_enrolment_backfill.sql`, then `league_hierarchy_foundation.sql`. The files are in `supabase/rollback/`. **The last one drops `quizbox_league` and with it every region, mapping, term and enrolment written since.** Export them first if any real data was written:
 ```sql
 select * from quizbox_league.learner_enrolments;
 ```
@@ -133,3 +133,14 @@ select * from quizbox_league.learner_enrolments;
 ## Open owner decisions that affect when this is safe to turn on
 
 Primary levels (see "What to expect"); the authoritative record of a learner's school and level (R-21, R-25); how schools are linked to a market (R-24); how wide teacher access to a roster should be; consent and public display of minors (decision C-14, details in OD-13). See `docs/academic-league/DECISION_REGISTER.md` and `RISK_REGISTER.md`.
+
+## Phase 02 slice A: the evidence ledger (apply only after Phase 01 is applied and checked)
+
+`supabase/migrations/20261204140000_league_evidence_ledger.sql` adds two private tables (`evidence_ledger`, `evidence_status_events`), a writer that no browser can call, and three administrator or learner functions. It changes no existing table, function or policy. **Nothing writes to it yet**: the adapters that would write evidence are a later slice, so with the flag on the ledger stays empty. Applying it now only prepares the ground and lets the summary function be checked.
+
+- **Needs** Phase 01 slices A to C applied (it refers to `quizbox_league.learner_enrolments`).
+- **Apply** (Preview first): `.\scripts\release\Copy-Sql.ps1 -Migration 20261204140000`, or paste `docs/release/sql-parts/20261204140000/p1.sql` to `p3.sql` in order. Each part is safe to run again.
+- **Check after** (read-only): `select to_regclass('quizbox_league.evidence_ledger'), to_regclass('quizbox_league.evidence_status_events');` should return both names, and `select count(*) from quizbox_league.evidence_ledger;` should return 0.
+- **Flag:** `flags.league_evidence_ledger`, off by default, and it also needs `flags.league_hierarchy`. Leave it off until an adapter exists.
+- **Undo:** `supabase/rollback/league_evidence_ledger.sql`. It deletes anything written to the ledger, so export first if an adapter has run. Run it before any Phase 01 rollback.
+- **Not proven:** the migration was run only on isolated PostgreSQL with stand-in tables, not on Preview or Production, and never against real evidence.
