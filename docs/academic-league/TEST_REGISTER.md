@@ -1,0 +1,68 @@
+# Test register and baseline regression report
+
+## 1. Baseline run
+
+| | |
+|---|---|
+| Revision | `origin/main` at `890697a5` (PR #146), clean worktree, `node_modules` shared from a prior `npm ci` |
+| Date | 2026-12-03 (23:24 to 23:32 UTC) |
+| Machine | Windows 11, local developer machine (not CI) |
+| Environment | `NEXT_PUBLIC_SUPABASE_URL=https://example-ci.supabase.co`, `NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_ci_dummy` (placeholders, as CI uses). No real keys, no database |
+| Not run | `npm ci` (reused existing install), `npm audit` (part of CI's `check`; **not run here**), any live-database or browser test |
+
+| Check | Command | Result |
+|---|---|---|
+| Type check | `npx tsc --noEmit` | **Pass**, 0 errors |
+| Lint | `npx eslint .` | **Pass**, 0 errors, 3 warnings (unused variables in three test files) |
+| Unit and database tests | `npx vitest run` | **2 failed**, 2620 passed, 119 skipped (2741 tests). 336 files: 328 passed, 2 failed, 6 skipped. 282 s |
+| Production build | `npm run build` | **Pass** (exit 0). Compiled with 1 warning group (below). 176 static pages generated |
+
+The 119 skipped tests are the six live-acceptance suites that need real credentials; they were not run.
+
+### Build warning (pre-existing)
+`app/api/cron/push/route.ts` imports `web-push` as a default export and the bundler reports "does not contain a default export". The build succeeds. Whether the push cron works at run time was **not tested**.
+
+### Failing tests (both pre-existing on `main`)
+
+| # | Test | Failure | Assessment |
+|---|---|---|---|
+| 1 | `lib/core/release-kit.test.ts` > "has parts for every migration from 20261020 onward, each small enough to paste" | `docs/release/sql-parts/20261055100000/p3.sql: expected 9014 to be less than or equal to 9000` | **Windows line-ending artifact, not a repository defect.** The committed `p3.sql` is 8907 characters (LF), under the limit. This checkout has `core.autocrlf=true`, which converts it to CRLF (9014 characters) in the working tree. CI runs on Linux and should not see it (CI not inspected). Verified with `git show origin/main:<file> | wc -m` against the working file. Found by the follow-up session and re-checked here |
+| 2 | `lib/scheduled-assignments/scheduled-assignments-sql.test.ts` > "records bounded, deduplicated active learning heartbeats and serves parent analytics" | `expected [] to have a length of 1 but got +0` at line 317 (`intel.active_intervals`) | **Probable cause, not proven:** the heartbeat is stamped with the database clock (`now()`), but the test reads a fixed window `'2026-11-29'` to `'2026-12-01'`. Today is 2026-12-03, outside that window. The test would have passed while the date was inside the window. Fix is to make the window relative to the test clock. Not attempted |
+
+Consequence: failure 1 is local to Windows checkouts. Failure 2 is date-dependent and would also fail on Linux, so the CI job `check` is **possibly red on `main` today** (CI result not inspected). Recorded as risks R-12 and R-13 and dependency D-11. Anyone developing on Windows should expect failure 1 locally unless `core.autocrlf` is off or the test normalises line endings.
+
+## 2. Existing test infrastructure (inventory)
+
+| Layer | What exists | Notes |
+|---|---|---|
+| Unit | Vitest 5, `lib/**/*.test.ts`, plain functions | Fast |
+| Database contract | About 92 `*-sql.test.ts` files running the real migrations on in-memory PostgreSQL (PGlite) | Hand-written stand-ins for baseline tables (audit 4.4); long timeouts |
+| Migration hygiene | `lib/core/migration-hygiene.test.ts` (search_path pinned, grants explicit, anon allow-list) | Directly constrains new League functions |
+| Release kit | `lib/core/release-kit.test.ts` | Currently failing (above) |
+| Live acceptance | Six suites, skipped without credentials | Not run in Phase 00 |
+| API / route | Route handler tests exist for several areas | Not enumerated |
+| End-to-end browser | **None** | Needed for Phases 08 to 10 |
+| Accessibility | **None** | Plan §22 |
+| Visual regression | **None** | Plan §22 |
+| Load / performance | **None** | Plan Phase 12 |
+| Security | Row-level security assertions inside SQL tests; `npm audit` in CI | No penetration or authorisation matrix suite |
+
+## 3. League test plan (preview; to be refined per phase)
+
+Tests the plan requires that do not exist yet, mapped to where they will be created. Names are placeholders.
+
+| ID | Test | Phase |
+|---|---|---|
+| T-01 | Fixture: 68.75% aggregate accuracy reproduces from raw rows | 03 |
+| T-02 | Fixture: baseline 52 and current 76 gives 24 percentage-point growth | 03 |
+| T-03 | Fixture: School A, B, C ranking with the sample-size gate (A 400 of 500, B, C) | 05 |
+| T-04 | Ties share a rank; tie-break order deterministic and stable | 05 |
+| T-05 | Every published rank reproducible from evidence rows and policy version | 05 |
+| T-06 | Ledger idempotency: replayed submission does not double count | 02 |
+| T-07 | Source reconciliation: per-source totals equal ledger totals | 02 |
+| T-08 | Authorisation matrix: learner, guardian (linked and unlinked), teacher (own and other class), school admin (own and other school), admin; every League RPC | 05 to 11 |
+| T-09 | Minors: public surfaces never expose full name, school or contact | 08, 11 |
+| T-10 | Flag off means no behavioural change (per `AGENTS.md` §6) | Every phase |
+| T-11 | Migration test: applies on top of stand-ins and (when D-01 is met) on the real baseline; rollback reverses it | Every migration |
+| T-12 | Accessibility: no colour-only meaning; axe on every League screen | 06 to 10 |
+| T-13 | Load: leaderboard read latency and refresh duration on the synthetic dataset | 12 |
