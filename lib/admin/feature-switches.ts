@@ -65,6 +65,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "Administrators and school staff can record regions, academic periods and where each learner is enrolled, with history kept.", off: "These League functions are refused. Anything already recorded is kept." },
   { key: "flags.league_enrolment_sync", name: "Academic League: keep enrolments in step", area: "Teachers and classes", kind: "feature", requires: ["flags.league_hierarchy"],
     on: "When a learner joins a class, changes level or changes school, their League enrolment is updated automatically and the old one is kept as history.", off: "League enrolments are changed only by people. Existing ones are kept." },
+  { key: "flags.league_evidence_ledger", name: "Academic League: evidence ledger", area: "Teachers and classes", kind: "feature", requires: ["flags.league_hierarchy"],
+    on: "The League's evidence record accepts new entries and administrators can review them. Nothing is ranked yet.", off: "Nothing is written to the evidence ledger and its screens are refused. Anything already recorded is kept." },
 
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",

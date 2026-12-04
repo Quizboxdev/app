@@ -41,3 +41,18 @@ These are proposals, not decisions.
 ## 4. What is not decided here
 
 Weights, minimum evidence per learner, how many questions make a result count, how ties and corrections affect standings, and any public display. Those belong to Phase 03 and later and need real volume.
+
+## 5. Slice A as built (2026-12-04)
+
+Migration `20261204140000_league_evidence_ledger.sql` with rollback `supabase/rollback/league_evidence_ledger.sql` and test `lib/core/league-ledger-sql.test.ts`. It is the part of section 2 that does not depend on the open decisions. Not applied anywhere and not run on real data. **No adapter exists, so nothing writes evidence yet.**
+
+- **Tables (private schema `quizbox_league`):** `evidence_ledger` (one row per answered or unanswered question) and `evidence_status_events` (integrity and eligibility over time; the latest event is the current status, none means UNREVIEWED and PENDING). Row-level security on, no browser grants.
+- **Append-only:** updates are refused, deletes are refused unless the learner's account is already gone (then the evidence goes with it, as enrolments do), and `TRUNCATE` is refused. A review decision is a new status event; evidence rows are never edited.
+- **Idempotency:** unique on (source, source reference). The writer returns the existing row for a repeat and refuses a repeat that carries different facts (`LG_LEDGER_CONFLICT`), so a retry can never change history.
+- **Snapshot:** the writer copies the learner's enrolment on the evidence date (UTC) and the academic period of that date. It is never taken from the caller. A learner with no enrolment that day gets no snapshot, and the result says so.
+- **Stored as facts, not judged:** independence (INDEPENDENT, ASSISTED, UNKNOWN), evidence quality (CONTROLLED, SELF_PACED, COMPETITION, UNKNOWN) and an UNANSWERED outcome are accepted as given. What they are worth for ranking is OD-07 and OD-14, not decided here. No foreign key to a question or question version, so evidence outlives content changes.
+- **Functions:** `quizbox_league.ledger_append` (internal writer, no browser can call it), `public.league_ledger_set_status` and `public.league_ledger_summary` (administrators; the summary returns counts only), `public.league_evidence_for` (the learner, an administrator, or a guardian with consent; school staff do not see individual evidence).
+- **Flag:** `flags.league_evidence_ledger`, off by default, also needs `flags.league_hierarchy`. Off: the writer writes nothing and returns null; the public functions refuse with `QB_FEATURE_DISABLED`. It is listed in the administrator feature switches.
+- **Not built:** adapters (M4), the historical backfill and its dry-run report, corrections that reference an earlier row, any ranking read, any screen.
+
+What the tests prove and do not prove: they run the Phase 01 migrations and this one unchanged on isolated PostgreSQL, with stand-in existing tables. They cover the flag, the stored facts, the snapshot rules, idempotency and conflict, append-only, permissions, review status, the summary, the learner read, account removal, applying twice, and the rollback. Deliberately breaking the migration (removing the append-only trigger, taking the snapshot from today, removing the flag check, accepting a conflicting repeat, ignoring the guardian rule) made the matching tests fail; removing the explicit permission revoke on the writer did not, because browser roles are also denied usage of the private schema, so that layer is not tested on its own. Integration with the real tables and functions, and with any real writer, is not proven.
