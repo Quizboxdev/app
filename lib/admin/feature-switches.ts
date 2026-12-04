@@ -63,6 +63,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "Learners and schools get certificates for inter-school competitions.", off: "No new certificates are issued. Issued ones are kept." },
   { key: "flags.league_hierarchy", name: "Academic League: regions, periods and enrolments", area: "Teachers and classes", kind: "feature",
     on: "Administrators and school staff can record regions, academic periods and where each learner is enrolled, with history kept.", off: "These League functions are refused. Anything already recorded is kept." },
+  { key: "flags.league_enrolment_sync", name: "Academic League: keep enrolments in step", area: "Teachers and classes", kind: "feature", requires: ["flags.league_hierarchy"],
+    on: "When a learner joins a class, changes level or changes school, their League enrolment is updated automatically and the old one is kept as history.", off: "League enrolments are changed only by people. Existing ones are kept." },
 
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",
