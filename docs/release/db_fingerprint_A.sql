@@ -173,4 +173,5 @@ union all select '20261063100000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261064100000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261065100000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261071100000', 0::bigint, 0::bigint, 'data-only', ''
+union all select '20261073100000', 0::bigint, 0::bigint, 'data-only', ''
 order by 1;

@@ -154,7 +154,11 @@ with c(v, k, o) as (values
   ('20261204140000','f','public.league_evidence_for'),
   ('20261204150000','f','quizbox_league.ledger_source_rows'),
   ('20261204150000','f','public.league_ledger_backfill_apply'),
-  ('20261204150000','f','public.league_ledger_reconcile')), r as (
+  ('20261204150000','f','public.league_ledger_reconcile'),
+  ('20261204160000','t','quizbox_league.ledger_live_failures'),
+  ('20261204160000','f','quizbox_league.ledger_challenge_rows'),
+  ('20261204160000','f','quizbox_league.ledger_challenge_live'),
+  ('20261204160000','f','public.league_ledger_live_status')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null
@@ -167,7 +171,6 @@ select * from (select v as version, count(*) as checks, count(*) filter (where o
   case when bool_and(ok) then 'ok' when not bool_or(ok) then 'MISSING' else 'PARTIAL' end as status,
   coalesce(string_agg(o, ', ') filter (where not ok), '') as missing
 from r group by v) x
-union all select '20261073100000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261086100000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261117100000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261117110000', 0::bigint, 0::bigint, 'data-only', ''
