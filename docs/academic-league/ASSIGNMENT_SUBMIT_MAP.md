@@ -2,6 +2,8 @@
 
 **Status: a map and a list of findings, not a design and not a change.** Nothing here alters code, a migration or a flag. It was made on 2026-12-04 by reading the migration files in `supabase/migrations/` and the app code, to decide how to write a **live** assignment writer for the evidence ledger (the challenge writer is slice C, `PHASE_02_DESIGN_NOTES.md` section 7).
 
+**Update (slice D):** findings 3 to 5 and 7 in section 5 are acted on by slice D (`PHASE_02_DESIGN_NOTES.md` section 8), built and not applied. The section 6 proposal differs in one point: the live writer has its own flag, `flags.league_ledger_live_attempts`.
+
 **What this study can and cannot know.** It reads the migration **files**. The live Preview and Production databases hold function copies that were made and edited by later migrations (section 2), so the files are not proof of what runs. A read-only script that reads the live shape (names, hashes of function bodies, trigger definitions, counts) is ready for the owner: `Content\Academic League\db-checks\league-attempt-map-check.ps1` (outside the repository, aggregates only). Every statement below marked **(files)** is from the files; nothing is marked verified against a live database.
 
 ## 1. One choke point, many kinds of attempt

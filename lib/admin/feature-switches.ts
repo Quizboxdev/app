@@ -69,6 +69,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "The League's evidence record accepts new entries and administrators can review them. Nothing is ranked yet.", off: "Nothing is written to the evidence ledger and its screens are refused. Anything already recorded is kept." },
   { key: "flags.league_ledger_live", name: "Academic League: record challenge answers as they happen", area: "Teachers and classes", kind: "feature", requires: ["flags.league_evidence_ledger"],
     on: "When a learner submits a challenge, their answers are also written to the League's evidence record. A problem there never stops the submission.", off: "Submitting a challenge does not touch the evidence record. Earlier challenges can still be added by an administrator." },
+  { key: "flags.league_ledger_live_attempts", name: "Academic League: record assignment, practice, sponsor and mock answers as they happen", area: "Teachers and classes", kind: "feature", requires: ["flags.league_evidence_ledger"],
+    on: "When a learner submits any attempt (a teacher's assignment, practice, a sponsor competition or a mock exam), their graded answers are also written to the League's evidence record. A problem there never stops the submission.", off: "Submitting an attempt does not touch the evidence record. Earlier attempts can still be added by an administrator." },
 
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",

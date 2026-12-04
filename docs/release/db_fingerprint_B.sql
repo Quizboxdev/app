@@ -158,7 +158,9 @@ with c(v, k, o) as (values
   ('20261204160000','t','quizbox_league.ledger_live_failures'),
   ('20261204160000','f','quizbox_league.ledger_challenge_rows'),
   ('20261204160000','f','quizbox_league.ledger_challenge_live'),
-  ('20261204160000','f','public.league_ledger_live_status')), r as (
+  ('20261204160000','f','public.league_ledger_live_status'),
+  ('20261204170000','f','quizbox_league.ledger_attempt_rows'),
+  ('20261204170000','f','quizbox_league.ledger_attempt_live')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null
