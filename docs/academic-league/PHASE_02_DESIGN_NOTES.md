@@ -31,7 +31,7 @@ These are proposals, not decisions.
 | Item | Needed | Why |
 |---|---|---|
 | OD-07 which evidence counts for ranking | Owner decision | Decides what eligibility status means and which sources are adapted first. The recommendation already in the register is controlled assessment evidence for ranking, with practice at lower weight. |
-| Minimum cohort size for showing any ranking | Owner decision (new) | No level has 10 learners with events; small cohorts can single out minors (R-05, OD-13). |
+| Minimum cohort size for showing any ranking (OD-14) | Owner decision | No level has 10 learners with events; small cohorts can single out minors (R-05, OD-13). |
 | R-21 and R-25: which record of school and level is authoritative | Owner decision | The enrolment snapshot copies one of two records that can disagree. |
 | Whether an unanswered question counts as evidence | Owner decision, with OD-07 | See the unanswered-questions row in section 1. |
 | Preview scoring check (6 of 23) | Optional: owner re-runs the follow-up on Preview | Only to confirm the same cause; Production is consistent. |
