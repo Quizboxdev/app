@@ -170,18 +170,26 @@ Paste the aggregate output into a private document, not the repository. For any 
 | Levels with at least 10 learners who have events (Q-11) | none | none |
 | Events by month (P-02) | Oct 75, Nov 577, Dec 12 | Nov 177 |
 | Attempt status values (P-03) | submitted 64, in progress 46 | submitted 23, in progress 4 |
-| Scoring smoke check (Q-12) | 9 of 64 submitted attempts disagree | 6 of 23 disagree |
+| Scoring smoke check (Q-12) | 9 of 64 submitted attempts disagree (cause found: see 5.4) | 6 of 23 disagree (follow-up not run on Preview) |
 | `question_versions` rows | about 102,000 | about 74,000 |
 | `assignment_question_versions` rows | about 125 | about 132 |
-| `assessment_results` rows (estimate) | about 48 | 0 |
+| `assessment_results` rows | 64 counted (the planner estimate was about 48) | 0 (estimate) |
 
 ### 5.3 What the results do not prove
 
-- **The scoring disagreement is not established as a defect.** Q-12 assumes every question of an attempt has a response row and one mark per response. If unanswered questions have no row, the check disagrees for a harmless reason. It needs a follow-up read-only query that compares `attempts.score` and `attempts.total_marks` with the sum of `marks_awarded` and the question count. Until then it is an open question, not a finding.
-- **`assessment_results` is unexamined.** It holds about 48 rows on Production and none on Preview. Whether it is an evidence source for the ledger is not known.
+- **The scoring disagreement and `assessment_results` were open when this section was first written.** They were resolved for Production by a follow-up run on 2026-12-04 (section 5.4). Preview was not re-run.
 - **Both databases are small and recent.** Preview is test data. Production holds under three months of events from 14 learners. Spelling spread of regions and districts (Q-07) could not be measured because no institution has a region or district.
 - Estimated row counts are estimates (see 5.1). Exact counts are given where the pack counts them.
 - Nothing was measured for consent coverage, guardian-link verification, or `grade` against `grade_code` consistency (section 1 rows). The pack did not cover them.
+
+### 5.4 Follow-up on Production (2026-12-04)
+
+Run by the owner with the same read-only method (section 5.1); counts and column names only.
+
+- **The scoring disagreement is not a defect on Production.** Of 64 submitted attempts, the percentage agrees with its own score and total marks on all 64, the score equals the sum of `marks_awarded` on all 64, and `correct_count` matches the responses on all 64. 11 attempts have fewer response rows than questions, and all 9 attempts that failed the Q-12 smoke check are among them. So the Q-12 result came from the check's assumption, not from wrong scoring.
+- **Unanswered questions are not stored as responses.** For those 11 attempts the number of questions is known only from the attempt's own counts (`answered_count`, `unanswered_count`). A ledger rebuilt from `responses` alone would not see an unanswered question.
+- **Preview** (6 of 23) was not re-run. The same cause is likely but not verified.
+- **`assessment_results` is an attempt-level summary, not question-level evidence.** It holds 64 rows, the same as the number of submitted attempts. Its columns are identifiers (attempt, assessment, assignment, class, tenant, student), subject code, grade as text, question, answered, correct, incorrect and unanswered counts, score, total marks, percentage, pass mark and result, times, submission reason and status. It carries no per-question data. That its rows correspond one to one with submitted attempts is suggested by the equal count and not verified.
 
 ## 6. What this means for Phase 02
 

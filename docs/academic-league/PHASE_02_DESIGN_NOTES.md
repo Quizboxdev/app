@@ -12,7 +12,8 @@
 | `responses` joined to `attempts` is the complete record; `learning_events` is a summary | The historical backfill reads `responses` and `attempts`, not `learning_events`. |
 | Only the challenge engine holds competition evidence (25 to 28 attempts); other engines are empty or absent | The first adapter covers challenge attempts. The others are added when they have data (risk R-03). |
 | Under 10 learners per level, in both databases | A minimum cohort size is a design input, not a later tuning step. |
-| 9 of 64 (Production) and 6 of 23 (Preview) submitted attempts fail a scoring smoke check | Not yet a defect (assessment section 5.3). The adapter must recompute scores from responses and record both values, and the ledger must report disagreements per source before any ranking reads it. |
+| 9 of 64 (Production) and 6 of 23 (Preview) submitted attempts failed a scoring smoke check | Production follow-up (assessment 5.4): not a defect. Scores, percentages and correct counts are consistent on all 64 attempts; the disagreement came from attempts with unanswered questions, which have no response row. The adapter still records the source's own score next to the recomputed one and reports disagreements per source before any ranking reads it. |
+| Unanswered questions have no row in `responses` (11 of 64 Production attempts) | The ledger must decide whether an unanswered question is evidence. If it is, the adapter takes the count from the attempt (`unanswered_count`) or the assigned question list, not from `responses`. This is part of decision OD-07. |
 
 ## 2. Proposed shape (for review)
 
@@ -32,8 +33,9 @@ These are proposals, not decisions.
 | OD-07 which evidence counts for ranking | Owner decision | Decides what eligibility status means and which sources are adapted first. The recommendation already in the register is controlled assessment evidence for ranking, with practice at lower weight. |
 | Minimum cohort size for showing any ranking | Owner decision (new) | No level has 10 learners with events; small cohorts can single out minors (R-05, OD-13). |
 | R-21 and R-25: which record of school and level is authoritative | Owner decision | The enrolment snapshot copies one of two records that can disagree. |
-| Scoring disagreement (assessment 5.3) | A read-only follow-up query, owner runs | Decides whether the adapter needs a rule for recomputing scores. |
-| `assessment_results` (about 48 Production rows) | Owner or agent review of its columns | It may be an evidence source or a duplicate of one. |
+| Whether an unanswered question counts as evidence | Owner decision, with OD-07 | See the unanswered-questions row in section 1. |
+| Preview scoring check (6 of 23) | Optional: owner re-runs the follow-up on Preview | Only to confirm the same cause; Production is consistent. |
+| `assessment_results` | None needed now | It is an attempt-level summary (64 rows, equal to submitted attempts); the ledger reads `attempts` and `responses`, not this table. |
 | Phase 01 applied on Preview, then Production, with learners enrolled | Owner (`APPLY_LEAGUE.md`) | Without enrolments the ledger cannot take snapshots. |
 
 ## 4. What is not decided here
