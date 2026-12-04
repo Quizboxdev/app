@@ -754,5 +754,12 @@
   "chars": 19894,
   "parts": 3,
   "note": ""
+ },
+ {
+  "version": "20261204150000",
+  "name": "league_ledger_adapters",
+  "chars": 16355,
+  "parts": 2,
+  "note": ""
  }
 ]

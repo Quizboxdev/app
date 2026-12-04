@@ -151,7 +151,10 @@ with c(v, k, o) as (values
   ('20261204140000','t','quizbox_league.evidence_status_events'),
   ('20261204140000','f','quizbox_league.ledger_guard'),
   ('20261204140000','f','quizbox_league.ledger_status'),
-  ('20261204140000','f','public.league_evidence_for')), r as (
+  ('20261204140000','f','public.league_evidence_for'),
+  ('20261204150000','f','quizbox_league.ledger_source_rows'),
+  ('20261204150000','f','public.league_ledger_backfill_apply'),
+  ('20261204150000','f','public.league_ledger_reconcile')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null
