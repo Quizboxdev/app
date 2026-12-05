@@ -101,6 +101,10 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "Administrators can work out the indices of a period under an approved scoring policy and keep the results. A changed result is a new revision with a reason and the old one stays. Administrators can read the results, see them in ranking order and re-check that they still come out the same. Learners, teachers and parents see nothing yet, and nothing is published.",
     off: "The stored-results functions are closed. Nothing else changes." },
 
+  { key: "flags.league_scoring_review", name: "Academic League: scoring dry run", area: "Teachers and classes", kind: "feature", requires: ["flags.league_hierarchy", "flags.league_evidence_ledger", "flags.league_scoring_policy", "flags.league_scoring_eligibility", "flags.league_scoring_mastery", "flags.league_scoring_indices", "flags.league_scoring_results"],
+    on: "Administrators can ask what working out the indices of a term would do, as counts only: how many learners would be official or provisional, what holds them back, how many answers have no time, and what storing would add or change. Nothing is written. Learners, teachers and parents see nothing.",
+    off: "The dry run is closed. Nothing else changes." },
+
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",
     on: "People can start a Coin purchase.", off: "Buying Coins is closed. Balances are kept and can still be spent." },

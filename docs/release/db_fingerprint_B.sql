@@ -185,7 +185,9 @@ with c(v, k, o) as (values
   ('20261205040000','t','quizbox_league.index_results'),
   ('20261205040000','f','quizbox_league.results_guard'),
   ('20261205040000','f','quizbox_league.results_scope'),
-  ('20261205040000','f','public.league_results_verify')), r as (
+  ('20261205040000','f','public.league_results_verify'),
+  ('20261205050000','f','quizbox_league.require_review_admin'),
+  ('20261205050000','f','public.league_scoring_dry_run')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null

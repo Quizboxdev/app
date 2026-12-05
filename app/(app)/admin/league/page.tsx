@@ -37,6 +37,7 @@ export default function AdminLeaguePage() {
   return (
     <>
       <Head title="Academic League setup" lead="Regions, school links, terms and the enrolment of existing learners. Nothing here is visible to learners or schools yet." />
+      <p><Link className="qb-link" href="/admin/league/scoring">Scoring methodology and dry run</Link></p>
       <Notice error={act.error || loadError} done={act.done} />
       <section className="qb-card"><div className="qb-field"><label htmlFor="lg-market">Market</label>
         <select id="lg-market" value={market} onChange={(e) => setMarket(e.target.value)}>{markets.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div></section>

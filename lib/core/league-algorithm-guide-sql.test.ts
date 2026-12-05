@@ -24,7 +24,8 @@ const ELIGIBILITY = "supabase/migrations/20261205010000_league_scoring_eligibili
 const MASTERY = "supabase/migrations/20261205020000_league_subject_mastery.sql";
 const INDICES = "supabase/migrations/20261205030000_league_scoring_indices.sql";
 const RESULTS = "supabase/migrations/20261205040000_league_scoring_results.sql";
-const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS, TTF, POLICY, ELIGIBILITY, MASTERY, INDICES, RESULTS];
+const REVIEW = "supabase/migrations/20261205050000_league_scoring_review.sql";
+const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS, TTF, POLICY, ELIGIBILITY, MASTERY, INDICES, RESULTS, REVIEW];
 
 const GH = id(1001);
 const ADMIN = id(1), ADMIN2 = id(2), STAFF = id(11), GUARDIAN = id(12);
@@ -189,7 +190,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     await enrolment(AMA, SCHOOL_A, "B7", "2026-01-05");
     await enrolment(KOFI, SCHOOL_A, "B7", "2026-02-01");
     await q("update public.questions set duplicate_group_id = 'fractions-set-1' where id in ($1,$2)", [Q(2), Q(3)]);
-    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive", "flags.league_time_to_finish", "flags.league_scoring_policy", "flags.league_scoring_eligibility", "flags.league_scoring_mastery", "flags.league_scoring_indices", "flags.league_scoring_results"]) await flag(k, true);
+    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive", "flags.league_time_to_finish", "flags.league_scoring_policy", "flags.league_scoring_eligibility", "flags.league_scoring_mastery", "flags.league_scoring_indices", "flags.league_scoring_results", "flags.league_scoring_review"]) await flag(k, true);
     await q("select pg_sleep(0.03)");
   }, 60_000);
 
@@ -511,6 +512,14 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     expect(ord.map((r) => r.value)).toEqual([100, 60, 30]);
     emit("league_results_order(version, term 1, QCOI): the stored official results in ranking order (QCOI has no time, so equal values share a rank)", md(ord.map((r) => ({ rank: r.rank, learner: label(r.learner_user_id), value: r.value, shared: r.shared })), ["rank", "learner", "value", "shared"]));
     expect(await call(ADMIN, "select public.league_results_verify($1,$2,null,null)", [main, P1])).toMatchObject({ checked: 12, same: 12, differ: 0 });
+    // the dry run: what working the period out would do, counts only
+    const dry = await call(ADMIN, "select public.league_scoring_dry_run($1,$2,null,null)", [main, P1]);
+    const counts = (r: any) => Object.entries(r.indices).map(([code, c]: any) => ({ index: code, learners: c.learners, official: c.official, provisional: c.provisional, counted_answers: c.counted_answers, untimed_answers: c.untimed_answers ?? "n/a" }));
+    emit("league_scoring_dry_run(version, term 1): the counts for the four indices of every learner with evidence in term 1 (counts only: no learner and no figure of a learner; the last column counts the counted answers that have no stored time, and QCOI carries no time)", md(counts(dry), ["index", "learners", "official", "provisional", "counted_answers", "untimed_answers"]));
+    emit("league_scoring_dry_run(version, term 1): what storing now would do (Esi, Yaw and Efua are already stored and unchanged, so the other three learners would each get four new results)", md([{ ...dry.would_store, learners_total: dry.learners_total }], ["learners_total", "new", "revised", "unchanged", "not_stored", "needs_reason"]));
+    const dryGrowth = await call(ADMIN, "select public.league_scoring_dry_run($1,$2,$3,null)", [grow, P2, P1]);
+    emit("league_scoring_dry_run(version, term 2, term 1): the growth counts and why some are not official (each reason is a count of learners)", md([{ learners: dryGrowth.indices.QGI.learners, official: dryGrowth.indices.QGI.official, provisional: dryGrowth.indices.QGI.provisional, refused: dryGrowth.indices.QGI.refused, reasons: Object.entries(dryGrowth.indices.QGI.reason_counts).map(([r, n]) => `${r} ${n}`).join(", "), would_store_new: dryGrowth.would_store.new, would_store_not_stored: dryGrowth.would_store.not_stored }], ["learners", "official", "provisional", "refused", "reasons", "would_store_new", "would_store_not_stored"]));
+    expect(dry.writes_nothing).toBe(true); expect(JSON.stringify(dry)).not.toContain(ESI);
   });
 
   it("the enrolment history these rows copied from: one current row per learner, dates half-open", async () => {
@@ -525,7 +534,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     if (process.env.GUIDE_DUMP) await (await import("node:fs")).promises.writeFile(process.env.GUIDE_DUMP, out.join("\n"), "utf8");
     const guide = read("docs/academic-league/ALGORITHM_GUIDE.md").replace(/\*\*/g, "");
     const rows = out.flatMap((t) => t.split("\n").filter((l) => l.startsWith("| ")).slice(1));                                 // the data rows: after the header (the separator does not start with "| ")
-    expect(rows.length).toBe(103);
+    expect(rows.length).toBe(109);
     for (const r of rows) if (!/\d{2}:\d{2}:\d{2}\.\d{3}Z/.test(r)) expect(guide, r).toContain(r);                              // the one row dated by the run itself (the submit time) is not compared
   });
 });
