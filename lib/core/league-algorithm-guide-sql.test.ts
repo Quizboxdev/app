@@ -17,7 +17,8 @@ const LIVE_ATTEMPTS = "supabase/migrations/20261204170000_league_ledger_live_att
 const REVISIONS = "supabase/migrations/20261204190000_league_response_revisions.sql";
 const MIGRATION = "supabase/migrations/20261204200000_league_ledger_unanswered.sql";
 const QUESTION_FAMILIES = "supabase/migrations/20261204180000_league_question_families.sql";
-const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION];
+const METRICS = "supabase/migrations/20261204210000_league_descriptive_metrics.sql";
+const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS];
 
 const GH = id(1001);
 const ADMIN = id(1), STAFF = id(11), GUARDIAN = id(12);
@@ -181,7 +182,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     await enrolment(AMA, SCHOOL_A, "B7", "2026-01-05");
     await enrolment(KOFI, SCHOOL_A, "B7", "2026-02-01");
     await q("update public.questions set duplicate_group_id = 'fractions-set-1' where id in ($1,$2)", [Q(2), Q(3)]);
-    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions"]) await flag(k, true);
+    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive"]) await flag(k, true);
     await q("select pg_sleep(0.03)");
   }, 60_000);
 
@@ -265,6 +266,21 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     emit("evidence_with_attempt (a view)", md(link, ["source_ref", "attempt_id", "assessment_id", "assignment_id", "challenge_attempt_id"]));
   });
 
+  it("descriptive metrics: the figures these rows support, as the learner reads them, with the marks behind every percentage", async () => {
+    const figures = [];
+    for (const [who, nm] of [[AMA, "Ama"], [KOFI, "Kofi"]] as const) {
+      await as(who);
+      const m = await rpc<any>("select public.league_metrics_for($1)", [who]);
+      await db.exec("reset role");
+      figures.push({ learner: nm, ...m.overall, ...Object.fromEntries(Object.entries(m.disclosure).map(([k, v]) => [`d_${k}`, v])) });
+    }
+    expect(figures.map((f) => [f.learner, f.rows, f.answered, f.correct, f.incorrect, f.unanswered, Number(f.marks_awarded), Number(f.marks_available), f.accuracy_pct, f.accuracy_answered_pct]))
+      .toEqual([["Ama", 4, 2, 1, 1, 2, 2, 5, 40, 66.67], ["Kofi", 4, 2, 1, 1, 2, 1, 4, 25, 50]]);
+    expect(figures.every((f) => f.unique_questions_answered === 2 && f.repeat_answers === 0 && f.active_days === 1 && f.sessions === 1)).toBe(true);
+    emit("league_metrics_for(learner): the overall block (a learner calling it for themselves)", md(figures, ["learner", "rows", "answered", "correct", "incorrect", "unanswered", "marks_awarded", "marks_available", "accuracy_pct", "accuracy_answered_pct", "unique_questions_answered", "repeat_answers", "active_days", "sessions"]));
+    emit("league_metrics_for(learner): what it discloses beside the figures", md(figures, ["learner", "d_rows_in_range", "d_excluded_rows", "d_flagged_rows", "d_rows_without_attempt_link"]));
+  });
+
   it("the enrolment history these rows copied from: one current row per learner, dates half-open", async () => {
     const en = await q<any>("select learner_user_id, institution_id, level_code, valid_from::text as valid_from, valid_to::text as valid_to, verification, source, end_reason from quizbox_league.learner_enrolments order by learner_user_id");
     expect(en.length).toBeGreaterThanOrEqual(2);
@@ -277,7 +293,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     if (process.env.GUIDE_DUMP) await (await import("node:fs")).promises.writeFile(process.env.GUIDE_DUMP, out.join("\n"), "utf8");
     const guide = read("docs/academic-league/ALGORITHM_GUIDE.md").replace(/\*\*/g, "");
     const rows = out.flatMap((t) => t.split("\n").filter((l) => l.startsWith("| ")).slice(1));                                 // the data rows: after the header (the separator does not start with "| ")
-    expect(rows.length).toBe(22);
+    expect(rows.length).toBe(26);
     for (const r of rows) if (!/\d{2}:\d{2}:\d{2}\.\d{3}Z/.test(r)) expect(guide, r).toContain(r);                              // the one row dated by the run itself (the submit time) is not compared
   });
 });

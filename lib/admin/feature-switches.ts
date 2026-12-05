@@ -74,6 +74,9 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
   { key: "flags.league_response_revisions", name: "Academic League: record answers changed after feedback", area: "Teachers and classes", kind: "feature",
     on: "When a learner changes an answer after it was graded (practice shows the result at once), the change is recorded so the League can tell an independent answer from an assisted one. Normal answers record nothing. A problem there never stops the answer being saved.", off: "Nothing is recorded. Evidence added to the League's record is marked independence unknown." },
 
+  { key: "flags.league_scoring_descriptive", name: "Academic League: descriptive metrics", area: "Teachers and classes", kind: "feature", requires: ["flags.league_evidence_ledger"],
+    on: "A learner (and a guardian with consent, or an administrator) can read the figures the League's evidence supports: questions answered, correct, incorrect, unanswered, accuracy with the marks behind it, unique questions, active days. Nothing is ranked or scored.", off: "These figures are not available. The evidence record is unaffected." },
+
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",
     on: "People can start a Coin purchase.", off: "Buying Coins is closed. Balances are kept and can still be spent." },

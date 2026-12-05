@@ -217,17 +217,39 @@ The family is **read when asked, not stored**, so a duplicate found later counts
 
 The view `quizbox_league.evidence_with_attempt` gives each ledger row its attempt, assessment and assignment (or challenge attempt), computed from `source_ref`: a 36-character id is a response (`RESPONSE`), `uuid:uuid` is an attempt and question pair (`PAIR`, an unanswered question or a challenge answer); anything else reads as no link. This is how an auditor goes from a figure to the attempt behind it, and how a later rule can keep an attempt's unanswered rows together with its answered rows.
 
-## 11. Layer 9: scores, indices and ranking (SPECIFIED, Phase 03, not built)
+## 11. Layer 9: figures, scores, indices and ranking (11.1 BUILT, the rest SPECIFIED, Phase 03)
 
-> **Nothing in this section produces a figure yet.** The numbers marked [ ] are policy parameters: they live in a versioned, approved, immutable scoring policy (slice H), never in code. The owner accepted these defaults on 2026-12-04 (`PHASE_03_SCOPE.md` 5.1, 5.2, 5A). Where a number is still a proposal it says so.
+> **Only 11.1 (descriptive figures) is built. Nothing from 11.2 onward produces a figure yet, and no score, index or rank exists.** The numbers marked [ ] are policy parameters: they live in a versioned, approved, immutable scoring policy (slice H), never in code. The owner accepted these defaults on 2026-12-04 (`PHASE_03_SCOPE.md` 5.1, 5.2, 5A). Where a number is still a proposal it says so.
 
-### 11.1 Descriptive accuracy (plan 8.2, slice G)
+### 11.1 Descriptive metrics (plan 8.1 and 8.2) (BUILT, slice G, flag `flags.league_scoring_descriptive`)
+
+`public.league_metrics_for(learner, from, to)` returns the figures one learner's ledger rows support, as one document. A learner reads their own; a guardian reads them only while a consented link allows viewing progress; an administrator reads any; **anyone else gets an empty object**, which does not reveal whether the learner has evidence. These are **descriptions of what the learner did**, not scores: nothing is ranked, weighted or graded, and the figures never decide eligibility for a ranking (that is the scoring policy's job).
 
 ```
-aggregate accuracy  =  Σ marks_awarded  ÷  Σ marks_available   × 100        (marks over marks, denominator always shown)
+accuracy_pct          =  round( Σ marks_awarded  ÷  Σ marks_available × 100 , 2 )          (marks over marks; null when Σ marks_available = 0)
+accuracy_answered_pct =  the same over ANSWERED rows only (outcome CORRECT or INCORRECT)    (shown beside it, so both readings are visible)
+practice, competition and combined accuracy = the same formula over those rows: an aggregate, never an average of percentages
 ```
 
-Never an average of session percentages. **Fixture (must reproduce):** assessments of 10 of 10, 60 of 100 and 40 of 50 give 110 ÷ 160 = **68.75%**, not (100 + 60 + 80) ÷ 3 = 80%.
+Every percentage is returned with its denominator (`marks_available`, `answered_marks_available`). **Fixture, reproduced by the test:** assessments of 10 of 10, 60 of 100 and 40 of 50 are 110 ÷ 160 = **68.75%**, not (100 + 60 + 80) ÷ 3 = 80%. Unanswered questions are in the denominator (OD-17): 2 right, 2 wrong and 2 left blank, one mark each, is 2 ÷ 6 = 33.33% overall and 2 ÷ 4 = 50% of what was answered.
+
+| Figure | Definition |
+|---|---|
+| `rows`, `answered`, `correct`, `incorrect`, `unanswered` | counts of ledger rows by outcome (`answered = correct + incorrect`) |
+| `unique_questions_answered` | distinct questions among answered rows |
+| `unique_families_answered` | distinct question families (section 9) among answered rows: a copy is a new question, not a new family |
+| `repeat_answers` | answered rows that have a question, minus the distinct questions among them (3 answers to one question: 1 unique, 2 repeats) |
+| `answers_without_question` | answered rows whose question is not linked to the bank (some challenge questions); they are not in the unique or repeat figures |
+| `active_days` | distinct **UTC** dates of answered rows (a blank or never-reached question is not learning activity) |
+| `sessions` | distinct submitted attempts, or challenge attempts, with at least one row; found through the attempt link (section 10) |
+| `first_answer_at`, `last_answer_at` | earliest and latest answered row |
+| `by_kind` | `practice` (source `PRACTICE`), `competition` (`CHALLENGE`, `SPONSOR`, `INTERSCHOOL`), `assessment` (`ASSIGNMENT`, `MOCK`), each with the block above |
+| `by_source` | the same block per source |
+| `disclosure` | `rows_in_range`; `excluded_rows` (left out); `flagged_rows` (kept); `rows_without_attempt_link` (in the totals, not in sessions); counted rows by `independence` and by `evidence_quality` |
+
+**Which rows are counted.** All rows of the learner in the date range (both end dates included, UTC), except rows whose **latest** review says integrity `EXCLUDED` (section 8). A `FLAGGED` row stays counted until a reviewer excludes it, and is disclosed. A row excluded and then cleared is counted again (the latest event wins). Independence, quality and eligibility do **not** change a descriptive figure; they are disclosed so a reader can see how much of it is `ASSISTED` or `UNKNOWN`.
+
+**Limits.** The ledger holds only **submitted** attempts, so abandoned sessions are not in it and "total sessions" cannot be given. Competitions entered or won, curriculum coverage, mastered indicators and ranks need other tables and later slices. Days are UTC, not the learner's local day. The figures are only as complete as the ledger: evidence from attempts that no live writer or backfill has written is absent. Reading cost on a large ledger has not been measured.
 
 ### 11.2 The counted sample for one learner, one subject, one policy period (slice J)
 
@@ -383,6 +405,24 @@ If Ama had answered both Q2 and Q3 in a ranked sample, the default rule (OD-15) 
 
 The same test attempts, as a signed-in database user: `update evidence_ledger set marks_awarded = 1 …`, `delete from evidence_ledger …` and `truncate evidence_status_events` are each refused with `LG_LEDGER_IMMUTABLE`; calling `ledger_append` again for an existing row with a different `independence` is refused with `LG_LEDGER_CONFLICT`; calling it with identical facts returns the existing row with `created = false` and writes nothing.
 
+#### 12.6A Descriptive metrics of the same two learners (section 11.1)
+
+`league_metrics_for(learner)`, overall block, called by each learner for themselves:
+
+| learner | rows | answered | correct | incorrect | unanswered | marks_awarded | marks_available | accuracy_pct | accuracy_answered_pct | unique_questions_answered | repeat_answers | active_days | sessions |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Ama | 4 | 2 | 1 | 1 | 2 | 2 | 5 | 40 | 66.67 | 2 | 0 | 1 | 1 |
+| Kofi | 4 | 2 | 1 | 1 | 2 | 1 | 4 | 25 | 50 | 2 | 0 | 1 | 1 |
+
+What it discloses beside the figures:
+
+| learner | d_rows_in_range | d_excluded_rows | d_flagged_rows | d_rows_without_attempt_link |
+|---|---|---|---|---|
+| Ama | 4 | 0 | 0 | 0 |
+| Kofi | 4 | 0 | 0 | 0 |
+
+How to read it: Ama's 40% is 2 marks of 5 (the question worth 2 marks was right, the other three questions scored 0 of 1 each, one wrong, one blank, one never reached); of the **two she answered**, 2 of 3 marks, 66.67%. Kofi's 25% is 1 of 4 marks; of the two he answered, 1 of 2, 50%. Kofi's question 2 had been flagged and then cleared (12.4); the latest review decides, so it is counted. If a reviewer had instead set it to `EXCLUDED`, Kofi's rows would read 3 and `d_excluded_rows` 1.
+
 ## 13. Open decisions that change a figure
 
 | ID | Question | Assumed until decided | Affects |
@@ -392,6 +432,7 @@ The same test attempts, as a signed-in database user: `update evidence_ledger se
 | OD-14 | Smallest cohort for showing any ranking | At least 10 learners with enough evidence (recommendation) | Ranking display |
 | OD-15 | How repeated questions are credited | First answer per family | 11.2 step 2 |
 | OD-16 | How `ASSISTED` and `UNKNOWN` evidence counts | Independent only | 11.2 step 1 |
+| OD-21 | Defaults taken for the descriptive metrics (slice G): only `EXCLUDED` rows are left out, `FLAGGED` rows are kept and disclosed; days are UTC; sessions are submitted attempts only | As stated; **confirmed by the owner on 2026-12-05** | 11.1 |
 | OD-18 | Who approves policies and weights | Creator sets a quiz's own parameters; the formula stays platform policy (reading to be confirmed) | 11.9 |
 | OD-20 | The subject formula | Proposal 11.2 to 11.6, numbers accepted 2026-12-04 | All of section 11 |
 | Decided | OD-17 unanswered is graded 0; OD-19 the system generates blueprints from topics and quantity only; C-14 learners under 18 appear as first name plus initial with parent or teacher consent | built (OD-17) / specified | 5.2, 11.2 |
@@ -408,8 +449,9 @@ All flags are in `platform_settings` (key `flags.<name>`, default `false`), show
 | 4 | `flags.league_evidence_ledger` | the ledger, its writer and its functions | 1 |
 | 5 | `flags.league_ledger_live` | live writing of challenge answers | 4 |
 | 6 | `flags.league_ledger_live_attempts` | live writing of assignment, practice, sponsor and mock answers | 4 (and 3) |
+| 7 | `flags.league_scoring_descriptive` | the descriptive metrics of section 11.1 | 4 |
 
-Phase 03 will add `flags.league_scoring_*`. **None of these has been switched on in Preview or Production at the time of writing.**
+Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of these has been switched on in Preview or Production at the time of writing.**
 
 ## 15. Not proven, stated plainly
 
@@ -435,3 +477,4 @@ A new slice that adds a table must list it with its columns, constraints, who wr
 | Date | Pull request | Change |
 |---|---|---|
 | 2026-12-04 | this document | First version: Phases 01 and 02 (slices A to F), Phase 03 slice G0, and the specified formulas of Phase 03 (`PHASE_03_SCOPE.md` 5A) with worked records from `league-algorithm-guide-sql.test.ts` |
+| 2026-12-04 | slice G (descriptive metrics) | Section 11.1 now BUILT with its definitions and limits; flag `flags.league_scoring_descriptive` in section 14; defaults OD-21 in section 13; sample records 12.6A from the test |

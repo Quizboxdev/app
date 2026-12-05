@@ -61,6 +61,10 @@ The eight plan tests, and where this scope puts each:
 
 Order: **G0 and H can start now, in parallel (disjoint files); G and G1 follow G0; I to M are sequential.** First pull request proposed: G0.
 
+## 4A. Slice G as built (2026-12-04)
+
+Migration `20261204210000_league_descriptive_metrics.sql`, flag `flags.league_scoring_descriptive` (off). One public function, `league_metrics_for(learner, from, to)`, backed by a private one. It is a description of what the learner did: no score, weight, rank or eligibility. The accuracy is marks over marks across all counted rows (110 of 160 is 68.75%, not the 80% of an average of percentages); unanswered questions are in the denominator (OD-17), with the answered-only reading beside it. Unique questions, repeated answers, question families, active UTC days and sessions are given overall, per kind (practice, competition, assessment) and per source. Integrity `EXCLUDED` rows are left out; everything left out, flagged or unlinked is disclosed (OD-21). Not in this slice, by design: competitions entered or won, curriculum coverage and mastered indicators (they need the policy and indices slices), time to finish (G1), and abandoned sessions (the ledger holds submitted attempts only). The full rules are in `ALGORITHM_GUIDE.md` section 11.1 and a worked sample in 12.6A.
+
 ## 5. Decisions
 
 Still open from earlier: **OD-01** mastery band cut-offs, **OD-07** which evidence counts for ranking, **OD-14** minimum cohort size, **OD-15** repeated questions, **OD-16** assisted evidence. The proposal below uses the register's recommended defaults for them and says so where it matters. Slice E and F reports on Preview supply the numbers for OD-15 and OD-16.
