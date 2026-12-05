@@ -81,6 +81,10 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "When an attempt is submitted, the League works out how long each answer took from the database's own clock (the gap to the previous answer, between 1 and 300 seconds), and a learner (or a guardian with consent, or an administrator) can read the figures. The browser's own timer is never used, and time never changes a score. A problem there never stops a submission or the evidence being recorded.",
     off: "No times are worked out or shown. Nothing already recorded changes." },
 
+  { key: "flags.league_scoring_policy", name: "Academic League: scoring policy", area: "Teachers and classes", kind: "feature", requires: ["flags.league_hierarchy"],
+    on: "Administrators can create and approve the League's scoring policy (the parameters of the ranking: the sample size, coverage, time limits, subject weights). Approval needs a second administrator and an approved version never changes. Market members can read the policy that applies. No score or ranking uses it yet.",
+    off: "The policy screens and functions are closed. Nothing else changes." },
+
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",
     on: "People can start a Coin purchase.", off: "Buying Coins is closed. Balances are kept and can still be spent." },
