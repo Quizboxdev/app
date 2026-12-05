@@ -250,7 +250,7 @@ describe("slice I: which evidence counts", () => {
       expect(await refused({ counted_evidence: null })).toEqual(["COUNTED_EVIDENCE_NOT_A_LIST"]);
       expect(await refused({ counted_evidence: [] })).toEqual(["COUNTED_EVIDENCE_EMPTY"]);
       for (const item of ["ASSIGNMENT", { source: "ASSIGNMENT" }, { source: "ASSIGNMENT", quality: "CONTROLLED", extra: 1 }, { source: "HOMEWORK", quality: "CONTROLLED" }, { source: "ASSIGNMENT", quality: "UNKNOWN" },
-        { source: "ASSIGNMENT", quality: "OTHER" }, { source: 1, quality: "CONTROLLED" }, { source: "ASSIGNMENT", quality: ["CONTROLLED"] }, null, 7])
+        { source: "ASSIGNMENT", quality: "OTHER" }, { source: 1, quality: "CONTROLLED" }, { source: "ASSIGNMENT", quality: ["CONTROLLED"] }, { source: null, quality: "CONTROLLED" }, { source: "ASSIGNMENT", quality: null }, null, 7])
         expect(await refused({ counted_evidence: [item] }), JSON.stringify(item)).toEqual(["COUNTED_EVIDENCE_ITEM"]);
       expect(await refused({ counted_evidence: [{ source: "MOCK", quality: "SELF_PACED" }, { source: "MOCK", quality: "SELF_PACED" }] })).toEqual(["COUNTED_EVIDENCE_DUPLICATE"]);
       expect(await refused({ counted_evidence: [{ source: "MOCK", quality: "SELF_PACED" }, { source: "MOCK", quality: "CONTROLLED" }] })).toEqual([]);   // same source, two qualities: allowed
@@ -273,6 +273,8 @@ describe("slice I: which evidence counts", () => {
       expect(await refused({ accepted_enrolment_verification: [] })).toEqual(["ENROLMENT_VERIFICATION_EMPTY"]);
       expect(await refused({ accepted_enrolment_verification: ["VERIFIED", "TRUSTED"] })).toEqual(["ENROLMENT_VERIFICATION_VALUE"]);
       expect(await refused({ accepted_enrolment_verification: [1] })).toEqual(["ENROLMENT_VERIFICATION_VALUE"]);
+      expect(await refused({ accepted_enrolment_verification: [null] })).toEqual(["ENROLMENT_VERIFICATION_VALUE"]);                      // a JSON null is not a value either
+      expect(await refused({ accepted_enrolment_verification: ["VERIFIED", null] })).toEqual(["ENROLMENT_VERIFICATION_VALUE"]);
       expect(await refused({ accepted_enrolment_verification: ["VERIFIED", "VERIFIED"] })).toEqual(["ENROLMENT_VERIFICATION_DUPLICATE"]);
       expect(await refused({ accepted_enrolment_verification: ["VERIFIED", "SELF_DECLARED", "RECONSTRUCTED"] })).toEqual([]);
     });
