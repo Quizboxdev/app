@@ -27,6 +27,10 @@ export const LEAGUE_MESSAGES: Record<string, string> = {
   LG_REASON_INVALID: "Choose why the enrolment is ending.",
   LG_ENROLMENT_OVERLAP: "That date overlaps another enrolment of this learner.",
   LG_HISTORY_IMMUTABLE: "An enrolment that has ended cannot be changed.",
+  LG_POLICY_VERSION_NOT_FOUND: "That scoring policy version was not found. Refresh the page and try again.",
+  LG_PERIOD_NOT_FOUND: "That term was not found. Refresh the page and try again.",
+  LG_PERIOD_MARKET: "That term belongs to a different market than the scoring policy.",
+  LG_ARGUMENT_INVALID: "The number of learners to look at must be 1 or more, or left empty for all.",
 };
 
 // Postgres messages that reach the browser unchanged: turn the ones an administrator can cause into a sentence.

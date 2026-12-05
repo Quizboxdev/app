@@ -50,6 +50,8 @@ Three rules hold everywhere:
 | An approved policy never changes, and no one approves their own | A database trigger refuses any update or delete of an approved or rejected policy version (`LG_POLICY_IMMUTABLE`); the administrator who drafted or edited a version cannot approve it (`LG_SELF_APPROVAL`) | `policy_version_guard`, `league_policy_approve`; section 11.2B |
 | Every answer has a stated reason for counting or not | One function, `eligibility_rows`, returns for every ledger row the first reason that stops it, or none; the tests prove each reason and their order, and the result is shown for any learner and any version before approval | `quizbox_league.eligibility_rows`, `league_eligibility_preview`; section 11.2C |
 | A subject score never hides missing evidence | A subject's mastery is empty unless its coverage reaches the policy's threshold; the accuracy is always shown with the questions and topics behind it; QMI is empty unless every required subject is official and the weights add to 100 | `quizbox_league.mastery_subject_rows`, `league_mastery_preview`; section 11.2D |
+| A stored result is evidence and is never edited | Updates, deletes and truncates of `index_results` are refused (`LG_RESULT_IMMUTABLE`; the only delete is the cascade when the learner's account is removed); a correction is a new revision with a reason; every row names the approved policy version and its hash, and a hash of the inputs; `league_results_verify` recomputes and says whether a result still comes out the same | `index_results_guard`, `league_results_compute`, `league_results_verify`; section 11.2F |
+| A dry run changes nothing and shows no learner | `league_scoring_dry_run` is `STABLE`, writes no row and no audit entry, and returns counts only (no learner id, no learner's figure); it uses the same functions as the stored-results call, and tests compare what it predicts with what storing does | `league_scoring_dry_run`; section 11.2G |
 | No browser can read the tables | `revoke all` on the schema and every table; row-level security on; tests check the grants | tests on every migration |
 
 ## 3. Layer 1: the hierarchy (BUILT, Phase 01)
@@ -220,9 +222,9 @@ The family is **read when asked, not stored**, so a duplicate found later counts
 
 The view `quizbox_league.evidence_with_attempt` gives each ledger row its attempt, assessment and assignment (or challenge attempt), computed from `source_ref`: a 36-character id is a response (`RESPONSE`), `uuid:uuid` is an attempt and question pair (`PAIR`, an unanswered question or a challenge answer); anything else reads as no link. This is how an auditor goes from a figure to the attempt behind it, and how a later rule can keep an attempt's unanswered rows together with its answered rows.
 
-## 11. Layer 9: figures, scores, indices and ranking (11.1, 11.2B, 11.2C, 11.2D, 11.3, 11.4 and 11.6 BUILT, the rest SPECIFIED, Phase 03)
+## 11. Layer 9: figures, scores, indices and ranking (11.1, 11.2B to 11.2G, 11.3, 11.4, 11.5, 11.6, 11.7 and 11.9 BUILT, Phase 03)
 
-> **Only 11.1 (descriptive figures), 11.2B (the policy that holds the parameters), 11.2C (which evidence counts), 11.2D with 11.3 and 11.4 (the counted sample, subject mastery and QMI) and 11.6 (time to finish a question) are built. 11.1 and 11.6 describe; 11.2B holds rules, 11.2C says which answers may count, and 11.2D computes subject mastery and QMI on request for one learner, an administrator preview or a count: **nothing is stored, ranked or shown to a learner yet** (stored results are slice L, ranking keys slice L, screens later phases).** The numbers marked [ ] are policy parameters: they live in a versioned, approved, immutable scoring policy (11.2B), never in code. No policy is seeded, and only the slice J readers (11.2D) read one. The owner accepted these defaults on 2026-12-04 (`PHASE_03_SCOPE.md` 5.1, 5.2, 5A). Where a number is still a proposal it says so.
+> **Built: 11.1 (descriptive figures), 11.2B (the policy that holds the parameters), 11.2C (which evidence counts), 11.2D with 11.3 and 11.4 (the counted sample, subject mastery and QMI), 11.2E with 11.7 (the practice, competition, coverage and growth indices), 11.2F with 11.5 (stored results, revisions and the ranking keys) and 11.6 (time to finish a question). 11.1 and 11.6 describe; 11.2B holds rules, 11.2C says which answers may count, 11.2D and 11.2E compute the indices on request, and 11.2F stores them for administrators: **nothing is published, shown to a learner, ranked across a cohort or turned into a badge yet** (cohort rules and publication are Phase 05, screens later phases).** The numbers marked [ ] are policy parameters: they live in a versioned, approved, immutable scoring policy (11.2B), never in code. No policy is seeded, and only the readers of slices J, K and L (11.2D to 11.2F) read one. The owner accepted these defaults on 2026-12-04 (`PHASE_03_SCOPE.md` 5.1, 5.2, 5A). Where a number is still a proposal it says so.
 
 ### 11.1 Descriptive metrics (plan 8.1 and 8.2) (BUILT, slice G, flag `flags.league_scoring_descriptive`)
 
@@ -391,6 +393,112 @@ QMI is `OFFICIAL` only when **every** required subject is official **and** the w
 
 **Who can read it, and the limits.** Same access as 11.2C. Tested on isolated PostgreSQL with stand-in `curriculum_nodes` and `questions`: the real curriculum tree, the real bank and real evidence were not exercised (R-33). The quota reads the bank at the time of evaluation, so a bank change can move a remainder: stored results (slice L) will record the blueprint they used. With the defaults of 11.2C no answer counts today, so **no learner has a mastery or a QMI yet**. Nested required subjects (one inside another) use the nearest, so the number of topics can differ from the count slice H guards at approval (it only ever counts more, which is the safe side).
 
+### 11.2E The practice, competition, coverage and growth indices (BUILT, slice K, flag `flags.league_scoring_indices`)
+
+Four functions work out, **on request and storing nothing**, the four indices of a learner in a period and the growth between two periods. `league_indices_for(learner, period, code, date)` and `league_growth_for(learner, baseline, current, code, date)` (the learner, an administrator or a guardian with consent; anyone else, an unknown period or no policy in force gets null), and `league_indices_preview(version, learner, period)` and `league_growth_preview(version, learner, baseline, current)` (administrators; any version, a draft included, with what approval would still refuse). Every index is reported **on its own and is never merged into another** (plan 8, QMI is the default academic measure).
+
+**1. Two more parameters of a scoring policy** (through the hooks slice H left open, so the other parameters and their checks are exactly as slice I made them; a version written before this slice takes the defaults):
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `practice_evidence` | `PRACTICE` with `SELF_PACED` | the answers QPI reads |
+| `competition_evidence` | `SPONSOR`, `CHALLENGE` and `INTERSCHOOL`, each with `COMPETITION` | the answers QCI reads |
+
+Each is a non-empty list of distinct `{source, quality}` pairs, checked like `counted_evidence` (problem codes `PRACTICE_EVIDENCE_NOT_A_LIST`, `_EMPTY`, `_ITEM`, `_DUPLICATE` and the same four for `COMPETITION_EVIDENCE`); quality `UNKNOWN` can never be listed.
+
+**2. The indices.**
+
+| Index | What it says | Evidence it reads | Formula |
+|---|---|---|---|
+| QMI | academic mastery (11.2D) | `counted_evidence` | `Σ weight × subject mastery ÷ 100` |
+| QPI | mastery shown in practice | `practice_evidence` | the same formula, blueprint, coverage threshold and first-answer rule, over that evidence. **A practice index, never an academic ranking measure** |
+| QCI | mastery shown in competitions | `competition_evidence` | the same, over that evidence |
+| QCOI | how much of the curriculum was genuinely assessed | the QMI evidence | `Σ weight × V ÷ 100`, with `V` the coverage of each required subject (11.2D) |
+| QGI | growth between two periods | the QMI of each period | `QMI(current) − QMI(baseline)` |
+
+**3. The streams are independent.** The repeat rule of 11.2C is applied only among the rows that passed the source filter of that stream, so a practice answer to a question never stops the same question from counting in an assignment, and the reverse. With the defaults a sponsor answer is listed for QMI and for QCI and reaches both, a challenge or inter-school answer reaches QCI only, a practice answer QPI only, and an assisted answer reaches none. A policy may list other pairs: the test shows QPI reading assignments and QCI reading practice.
+
+**4. QCOI.** Coverage is counted questions against the topic quotas (11.2D), never exposure, and correctness does not matter: all-wrong answers give the same QCOI as all-right ones. It is `OFFICIAL` when the weights add to 100 and every required subject has questions in its blueprint, and otherwise `PROVISIONAL` with no value. It is rounded at `score_decimals`, half away from zero: Mathematics 5 of 8 is 62.5, weighted 60 gives 37.5, shown as 38 at no decimals. A learner with no evidence has QCOI 0, which is true of their breadth.
+
+**5. QGI (growth).**
+
+```
+QGI (percentage points) = QMI(current period) − QMI(baseline period)          the two QMIs as shown (already rounded), under ONE policy version
+```
+
+Checked in this order, and refused rather than estimated:
+
+| Order | Condition | Status and reason |
+|---|---|---|
+| 1 | the two periods are the same | `REFUSED`, `SAME_PERIOD` |
+| 2 | the baseline does not start before the current period | `REFUSED`, `BASELINE_NOT_FIRST` |
+| 3 | the counted answers of either period were given at more than one level, or at a different level from the other period | `REFUSED`, `LEVEL_NOT_COMPARABLE` |
+| 4 | the baseline QMI is not official | `PROVISIONAL`, `BASELINE_NOT_OFFICIAL` |
+| 5 | the current QMI is not official | `PROVISIONAL`, `CURRENT_NOT_OFFICIAL` |
+| none | | `OFFICIAL`, with the value, the unit `percentage points` and both QMIs and levels |
+
+There is no way yet to link one grade's scale to another (plan 8.5), so a change of level is never compared. Using the QMIs as shown means a reader can reproduce the growth from the numbers on the page: with no decimals, 87.5 shows as 88 and 100 as 100, growth **12**, not 12.5. *Fixture of the plan, reproduced by the test:* a learner with 26 right of 50 in the first period and 38 of 50 in the second, at one level, has QMI 52 then 76: growth **+24**; the reverse is −24.
+
+**6. A fingerprint of the inputs.** `index_fingerprint` is a hash of exactly what an index rests on: the sample rows (ledger id, marks awarded, marks available, clamped seconds), the quota of every required topic and the decimals. Evidence of another stream, another period or another learner does not change it; QCOI has the same fingerprint as QMI because it reads the same evidence. Slice L stores it beside each result.
+
+**Who can read it, and the limits.** Same access as 11.2C and 11.2D. Tested on isolated PostgreSQL with stand-in tables; the real curriculum, the real bank and real evidence were not exercised (R-33, R-34). QPI and QCI inherit every limit of 11.2D, including that the quota follows the bank at the time of evaluation. The two evidence lists are policy parameters and the owner's judgement, not something the data can settle (OD-26). With the defaults of 11.2C no assignment answer counts today, so no learner has a QMI or a growth yet; QPI and QCI do not depend on that cut-off but still need independence recorded as `INDEPENDENT`.
+
+### 11.2F Stored results, revisions and the ranking keys (BUILT, slice L, flag `flags.league_scoring_results`)
+
+Four functions for **administrators only** work out the indices of a period under an approved policy version and keep what they find. `league_results_compute(version, period, baseline, learner, reason)` works out QMI, QPI, QCI and QCOI of every learner with evidence in the period (or of one learner), or QGI between a baseline period and the period, and stores what changed; `league_results_read(version, period, learner, index, baseline, history)` returns the latest revision of each result, or every revision; `league_results_order(version, period, index, baseline)` returns the stored official results in ranking order; `league_results_verify(version, period, baseline, learner)` recomputes the latest results and says whether they come out the same, writing nothing. Nothing here is shown to a learner, ranked across a cohort or published: that is Phase 05.
+
+**1. The table** `quizbox_league.index_results` is private (no browser role can touch it, row-level security on) and append-only:
+
+| Column | Meaning |
+|---|---|
+| `policy_version_id`, `content_hash` | the **approved** version the result was worked out under, and its hash (plan 8.6: a scoring policy identifier in every finalised record) |
+| `index_code` | QMI, QPI, QCI, QCOI or QGI |
+| `market_id`, `learner_user_id`, `period_id`, `baseline_period_id` | whose result, in which period; the baseline period only for QGI |
+| `revision_no`, `reason` | 1, 2, 3 and so on; the reason is empty for revision 1 and required afterwards |
+| `status`, `value` | `OFFICIAL` with a value, or `PROVISIONAL` with none; QGI is stored only when `OFFICIAL` |
+| `total_seconds`, `completed_at` | the ranking keys below (empty for QCOI and QGI) |
+| `document` | the whole explanation of the result as the live function gave it |
+| `input_fingerprint` | the hash of the inputs (11.2E point 6); for QGI the two QMI fingerprints together |
+| `computed_by`, `computed_at` | who worked it out and when |
+
+The database refuses a growth without a baseline, a baseline on any other index, an official result without a value, a first revision with a reason, a later revision without one, a repeated revision number and an unknown version.
+
+**2. The rules.**
+
+1. Only an **approved** policy version can produce a stored result (`LG_POLICY_NOT_APPROVED`), and a result is of one version: the same learner under a later version has results of its own, starting again at revision 1.
+2. A row is **never changed or deleted** (`LG_RESULT_IMMUTABLE`, even for the owner of the database; the one exception is the cascade when the learner's account is removed). A correction is a **new revision**.
+3. Working a period out again with the same inputs stores nothing: a new revision is stored only when the input fingerprint, the status or the value differs, and each index is judged on its own (a practice answer revises QPI and leaves QMI alone). A new revision needs a `reason` (`LG_REASON_REQUIRED`) and the whole call is refused without it, so nothing is half stored.
+4. A refused or provisional growth is **not stored**; the compute call counts it (`not_stored`).
+5. Every compute call writes one audit entry with counts only and no learner.
+6. `verify` is the reprocessing test: it recomputes the latest result of each learner from the evidence and the version and reports `checked`, `same`, `differ` and up to fifty differences, each with `value_same` and `inputs_same`. A result also differs if its stored policy hash is not the version's, or if a figure was altered behind the table's back.
+
+**3. The ranking keys (decision 5A.5, plan 8.5).** `league_results_order` takes the latest revision of each learner whose result is `OFFICIAL` and orders by
+
+```
+(1) value, higher first     (2) total counted time in seconds, lower first     (3) the date the counted set was completed, earlier first     (4) equal on all three: a SHARED rank (rank() leaves the next place free)
+```
+
+The same blueprint for everyone means the same number of counted questions, so the total time orders exactly as the mean time does. Time never changes a score: it only separates equal scores. QCOI and QGI carry no time and tie on value alone. The tests show learners of equal value ordered by time (160 s before 240 s), by completion date when time is equal, equal on all three sharing rank 1 with the next learner at 3, a provisional learner left out, and a corrected learner moving up on the latest revision only. The accommodation flag of 5.2 point 3, which removes time for a learner who needs more of it, is **not built**: until it is, an ordering by time must not be published for such a learner (R-30).
+
+**Who can read it, and the limits.** Administrators only (a learner, guardian or school sees nothing here). Tested on isolated PostgreSQL with stand-in tables. Computing a whole market is a loop over its learners and its cost on real data is unmeasured (R-35). A result keeps the quota it was worked out with: if the question bank changes later, the next compute finds a different fingerprint and stores a new revision with a reason, and `verify` shows which results are out of date. Defaults taken: OD-27.
+
+### 11.2G The scoring dry run and the methodology page (BUILT, slice M, flag `flags.league_scoring_review`)
+
+One function for **administrators only**, `league_scoring_dry_run(version, period, baseline, limit)`, says what working a period out **would** do, as counts only, and writes nothing. A page at `/admin/league/scoring` shows it beside the methodology of the chosen policy version in plain words.
+
+**1. What it returns.** For any version (a draft included) and a period: the number of learners with evidence and how many were looked at; for QMI, QPI, QCI and QCOI the number of learners who are `OFFICIAL` and `PROVISIONAL`, the counted answers, the eligible and not eligible evidence rows, which required subject holds learners back (a count per subject), and how many counted answers have **no stored time** (the limit of R-35: such an answer counts as zero seconds in the tie-break); with a baseline period instead, QGI counts by status and by reason (`SAME_PERIOD`, `BASELINE_NOT_FIRST`, `LEVEL_NOT_COMPARABLE`, `BASELINE_NOT_OFFICIAL`, `CURRENT_NOT_OFFICIAL`); what storing would do (`new`, `revised`, `unchanged`, `not_stored` and whether a reason would be needed), or `VERSION_NOT_APPROVED` for a version that is not approved; the blueprint of each subject and whether the question bank can fill it; and what the content check still finds before approval.
+
+**2. The rules.**
+
+1. **It writes nothing**, not even an audit row. The function is declared `STABLE`, so the database itself refuses any write, and a test compares the count of every table it could touch before and after.
+2. **Counts only.** No learner id, no learner's value, time or date is returned, so it can be shown to an administrator who must not see individual results. A test searches the whole answer for every learner id in the database.
+3. **It predicts what storing does.** It uses the same index documents and input fingerprints as `league_results_compute`, and tests compare the two: the counts of new, unchanged and revised results equal what the compute call then inserts and leaves alone, and the need for a reason matches the refusal `LG_REASON_REQUIRED`.
+4. `limit` looks at a fixed sample of learners, ordered by a hash of the learner id (the same sample every time), to keep a first look cheap. The answer says how many learners there are, how many were looked at, and that the counts are a sample. Without a limit it works on every learner, and the cost on a whole market is **unmeasured** (R-35): use a limit on Preview first.
+5. A version with parameters of the wrong shape returns its problems and counts nothing.
+
+**3. The methodology page** is a pure text generator (`lib/league/methodology.ts`) that turns the parameters of one policy version into sentences: what the League measures, which answers count, the sample and blueprint with each required subject, how mastery is worked out, the other indices, time and ties, records and corrections, and what is not settled. Its default values are the same object the database uses for a setting a policy leaves out, and a test compares the two, so the words cannot drift from the numbers. It names the policy version and its content hash, so a printed page can be matched to a stored result. It is for administrators; showing it to learners, teachers and parents is Phase 05 (OD-28).
+
+**Who can read it, and the limits.** Administrators only. Tested on isolated PostgreSQL with stand-in tables and with component tests; the page was not looked at in a browser. A dry run is only as good as the evidence and the question bank on the day it is run.
 ### 11.3 Accuracy, coverage and the official subject score (BUILT, slice J: section 11.2D)
 
 ```
@@ -411,7 +519,7 @@ QMI = Σ over required subjects of ( weight_s × subject_mastery_s ) ÷ 100,    
 
 QMI is official only when every required subject is official; otherwise PROVISIONAL, with the missing subjects named. *Illustration (invented numbers):* weights 40, 30, 30 and subject scores 82, 75, 90 give (40·82 + 30·75 + 30·90) ÷ 100 = (3280 + 2250 + 2700) ÷ 100 = **82.3**. The existing practice mastery score (`mastery_records`) is a different thing and is never called QMI (decision C-08).
 
-### 11.5 Ranking key (SPECIFIED, slice L; its inputs are built in 11.2D)
+### 11.5 Ranking key (BUILT as stored keys and an administrator ordering, slice L: section 11.2F; the published ranking is Phase 05)
 
 Equal scores are separated in this order, and only this order: (1) score at **[2]** decimals, higher first; (2) **mean time to finish** over the counted questions, lower first (for QMI, the sum of the subjects' total counted time); (3) the date the counted set was completed, earlier first; (4) still equal: **shared rank**. **Time never changes a score.** Proposed safeguards (5.2 point 3): one tie-break only, a per-question cap, server-measured time, and an accommodation flag that removes time from the tie-break for a learner.
 
@@ -439,15 +547,15 @@ What is read, through `public.league_time_for(learner, from, to)` (a learner the
 
 **Limits, stated plainly.** A gap includes time away from the screen and, in practice, the time spent reading feedback. The cap bounds the damage of a long pause, not of a very fast guess. The bounds 1 and 300 are constants in the code until the scoring policy tables (slice H) make them approved parameters; each row records the bounds that produced it. **Time never changes a score;** only the ranking tie-break of slice L will use it. Reading cost on a large ledger, and how well the stamps reflect real thinking time on real traffic, are unmeasured.
 
-### 11.7 Growth and the other indices (slice K)
+### 11.7 Growth and the other indices (BUILT, slice K: section 11.2E)
 
 ```
 growth (percentage points) = current comparable mastery − baseline comparable mastery          e.g. 76 − 52 = +24 points
 ```
 
-Refused across incompatible grades, curricula or conditions. QPI (practice), QCI (competition) and QCOI (coverage) are reported separately and never merged into QMI.
+Refused across incompatible grades, curricula or conditions. QPI (practice), QCI (competition) and QCOI (coverage) are reported separately and never merged into QMI. **Built in slice K: section 11.2E** (QPI, QCI, QCOI and QGI on request), and stored with revisions in slice L (11.2F).
 
-### 11.8 Worked fixture for the sample (A, V, ranking) (the scores are reproduced by the slice J test; the ranking is slice L)
+### 11.8 Worked fixture for the sample (A, V, ranking) (the scores are reproduced by the slice J test; the time tie-break is reproduced by the slice L test with its own learners)
 
 | Learner | Counted | Marks | A | Topics covered | V | Mean time | Result |
 |---|---|---|---|---|---|---|---|
@@ -455,9 +563,9 @@ Refused across incompatible grades, curricula or conditions. QPI (practice), QCI
 | Y | 50 | 41 of 50 | 82.00% | 10 of 10 | 100% | 31 s | official, ranks **above X** on time |
 | Z | 30 | 28 of 30 | 93.33% | 6 of 10 | 60% | n/a | **PROVISIONAL**, not ranked: "93.3% over 30 of 50 questions, 6 of 10 topics" |
 
-### 11.9 Governance (11.2B BUILT; stored results slice L and the methodology page slice M SPECIFIED)
+### 11.9 Governance (11.2B, stored results 11.2F and the methodology page and dry run 11.2G BUILT)
 
-Approved policies are immutable and need two administrators (11.2B, built); which evidence a policy lets count is stated in 11.2C (built); how the counted sample, subject mastery and QMI are worked out is stated in 11.2D (built, nothing stored). A published score will carry its **policy id and fingerprint** and a **fingerprint of its input evidence**; a recomputation writes a **new revision** and never overwrites (slice L); a human-readable methodology page will state every rule above (plan 8.6, slice M). **Who sets what (OD-18, reading confirmed by the owner on 2026-12-05):** the creator of a quiz or competition sets that quiz's own subjects, topics, size and weights, and they feed that quiz's own result and class view; the formula, its limits and the comparability rules are platform policy; a quiz feeds the **official** market ranking only if its parameters fall inside the active platform policy (the required topics, the 50-question sample and equal topic quotas).
+Approved policies are immutable and need two administrators (11.2B, built); which evidence a policy lets count is stated in 11.2C (built); how the counted sample, subject mastery and QMI are worked out is stated in 11.2D and the other indices in 11.2E (built). A stored result carries its **policy version and hash** and a **fingerprint of its input evidence**, and a recomputation writes a **new revision** with a reason and never overwrites (11.2F, built, for administrators only). A published score, shown to anyone else, is Phase 05; a human-readable methodology page, written from the policy itself, states every rule above for administrators (11.2G, plan 8.6, slice M); showing it to learners is Phase 05. **Who sets what (OD-18, reading confirmed by the owner on 2026-12-05):** the creator of a quiz or competition sets that quiz's own subjects, topics, size and weights, and they feed that quiz's own result and class view; the formula, its limits and the comparability rules are platform policy; a quiz feeds the **official** market ranking only if its parameters fall inside the active platform policy (the required topics, the 50-question sample and equal topic quotas).
 
 ## 12. Worked example with real records (sample data, produced by the SQL)
 
@@ -702,6 +810,87 @@ where each learner's rows went (Esi's first answer in Number was wrong and older
 
 How to read it: the blueprint is the same for every learner. **Esi** has 8 of 8 in each subject, so both are official: 87.5 in Mathematics (7 of 8 marks) and 75 in English (6 of 8), and QMI = (60 × 87.5 + 40 × 75) ÷ 100 = (5250 + 3000) ÷ 100 = **82.5**. Her 17 rows give 16 in the sample, because her older wrong answer in Number lies beyond that topic's quota of 2 and is `OVER_QUOTA`: it is kept in the ledger and shown here, but it does not count. **Yaw** is official in Mathematics (100) but has no English evidence, so English is provisional with no mastery and **QMI is empty**: his 100 is never averaged with a zero for English. **Efua** answered 4 of the 8 required Mathematics questions in 3 of 4 topics: her accuracy is 75, but with coverage 50% (below the threshold) the subject is provisional and shows no mastery, and QMI is empty with both subjects missing.
 
+#### 12.6F The other indices, growth and stored results: three learners, two terms (sections 11.2E and 11.2F)
+
+The same policy as 12.6E (a sample of 8; Mathematics 60 and English 40; level B7) with a second term added. Esi also did practice (Mathematics 6 of 8, English 4 of 8). Yaw also took a school competition (Mathematics 8 of 8, English 7 of 8). Efua is as in 12.6E. For growth, a second policy requires Mathematics alone (weight 100) at levels B7 and B8: Esi answers every Mathematics question right in term 2; Yaw does nothing in term 2; Kwame answers every question right in both terms but moves from B7 to B8 on 2026-06-01.
+
+league_indices_preview(version, learner, period): the four indices of each learner in term 1 (each reads its own evidence: assignments for QMI, practice for QPI, competitions for QCI; QCOI is coverage of the QMI evidence):
+
+| learner | QMI | QPI | QCI | QCOI |
+|---|---|---|---|---|
+| Esi | OFFICIAL 82.5 | OFFICIAL 65 | PROVISIONAL none | OFFICIAL 100 |
+| Yaw | PROVISIONAL none | PROVISIONAL none | OFFICIAL 95 | OFFICIAL 60 |
+| Efua | PROVISIONAL none | PROVISIONAL none | PROVISIONAL none | OFFICIAL 30 |
+
+league_growth_preview(version, learner, term 1, term 2): growth in percentage points for the Mathematics-only policy, and the comparisons that are refused:
+
+| learner | status | reason | value | term_1 | term_2 | level_term_1 | level_term_2 |
+|---|---|---|---|---|---|---|---|
+| Esi | OFFICIAL | none | 12.5 | 87.5 | 100 | B7 | B7 |
+| Yaw | PROVISIONAL | CURRENT_NOT_OFFICIAL | null | 100 | none | B7 | none |
+| Kwame | REFUSED | LEVEL_NOT_COMPARABLE | null | 100 | 100 | B7 | B8 |
+
+league_results_read(version, term 1, learner): what was stored for each learner, revision 1 (the value, the time and the date are the ranking keys; Yaw and Efua have no QMI figure yet):
+
+| learner | index | revision_no | status | value | total_seconds |
+|---|---|---|---|---|---|
+| Esi | QCI | 1 | PROVISIONAL | null | 0 |
+| Esi | QCOI | 1 | OFFICIAL | 100 | null |
+| Esi | QMI | 1 | OFFICIAL | 82.5 | 400 |
+| Esi | QPI | 1 | OFFICIAL | 65 | 0 |
+| Yaw | QCI | 1 | OFFICIAL | 95 | 0 |
+| Yaw | QCOI | 1 | OFFICIAL | 60 | null |
+| Yaw | QMI | 1 | PROVISIONAL | null | 0 |
+| Yaw | QPI | 1 | PROVISIONAL | null | 0 |
+| Efua | QCI | 1 | PROVISIONAL | null | 0 |
+| Efua | QCOI | 1 | OFFICIAL | 30 | null |
+| Efua | QMI | 1 | PROVISIONAL | null | 0 |
+| Efua | QPI | 1 | PROVISIONAL | null | 0 |
+
+league_results_read(version, term 1, Esi, QMI, history): a changed input is a new revision with its reason; revision 1 stays:
+
+| revision_no | value | reason |
+|---|---|---|
+| 1 | 82.5 | none |
+| 2 | 67.5 | two later answers in Number were added |
+
+league_results_order(version, term 1, QCOI): the stored official results in ranking order (QCOI has no time, so equal values share a rank):
+
+| rank | learner | value | shared |
+|---|---|---|---|
+| 1 | Esi | 100 | false |
+| 2 | Yaw | 60 | false |
+| 3 | Efua | 30 | false |
+
+How to read it: each index reads its own evidence. **Esi** has QMI 82.5 from her assignments (12.6E) and QPI **65** from her practice: Mathematics 6 of 8 is 75 and English 4 of 8 is 50, and (60 × 75 + 40 × 50) ÷ 100 = 65. She has no competition answers, so QCI is provisional. **Yaw** has no English assignment, so QMI is provisional, but his competition gives QCI (60 × 100 + 40 × 87.5) ÷ 100 = **95**. QCOI is coverage only: Esi covered every required question (100), Yaw covered Mathematics but not English (60) and Efua covered 4 of 8 Mathematics questions (30), whatever the answers were. **Growth:** Esi's Mathematics went from 87.5 to 100, **+12.5 points**; Yaw has no official figure in term 2, so his growth is provisional with the reason `CURRENT_NOT_OFFICIAL`; Kwame's two terms are both 100, but his answers were given at B7 and then B8, so the comparison is **refused** and no figure is given. **Stored results:** the first table is revision 1 of each result for the three learners (the time and the date of the counted set are kept as the ranking keys: Esi's QMI took 400 seconds). Two later wrong answers in Number change Esi's QMI inputs, so computing again without a reason is refused; with a reason it stores revision 2 (67.5) of QMI and of QCOI (whose inputs changed although its figure did not) and leaves QPI and QCI alone, and revision 1 stays. The last table orders QCOI, which has no time: three different values, three ranks, no tie. The verify call finds all twelve stored results still come out the same.
+
+#### 12.6G The scoring dry run: counts only, for the learners of 12.6F (section 11.2G)
+
+The same data as 12.6F, after the correction was stored. The dry run is called with the sample policy and then with the growth policy. It returns no learner and no figure of a learner.
+
+#### league_scoring_dry_run(version, term 1): the counts for the four indices of every learner with evidence in term 1 (counts only: no learner and no figure of a learner; the last column counts the counted answers that have no stored time, and QCOI carries no time)
+
+| index | learners | official | provisional | counted_answers | untimed_answers |
+|---|---|---|---|---|---|
+| QCI | 6 | 1 | 5 | 16 | 16 |
+| QMI | 6 | 1 | 5 | 36 | 22 |
+| QPI | 6 | 1 | 5 | 16 | 16 |
+| QCOI | 6 | 6 | 0 | 36 | n/a |
+
+#### league_scoring_dry_run(version, term 1): what storing now would do (Esi, Yaw and Efua are already stored and unchanged, so the other three learners would each get four new results)
+
+| learners_total | new | revised | unchanged | not_stored | needs_reason |
+|---|---|---|---|---|---|
+| 6 | 12 | 0 | 12 | 0 | false |
+
+#### league_scoring_dry_run(version, term 2, term 1): the growth counts and why some are not official (each reason is a count of learners)
+
+| learners | official | provisional | refused | reasons | would_store_new | would_store_not_stored |
+|---|---|---|---|---|---|---|
+| 2 | 1 | 0 | 1 | LEVEL_NOT_COMPARABLE 1 | 1 | 1 |
+
+How to read it: six learners have evidence in term 1 (Ama and Kofi from the first example, and Esi, Yaw, Efua and Kwame). **Only Esi has an official QMI** (after the correction stored in 12.6F), and only Esi has an official QPI and Yaw an official QCI, so each shows one official and five provisional. QCOI is official for all six because coverage always has a figure when the blueprint can be filled (zero when nothing counted); it carries no time. The last column of the first table counts the counted answers that have no stored time: 22 of the 36 counted QMI answers, and all 16 of the practice and competition answers, were written without a time in this example, and such an answer would count as zero seconds in the tie-break, which is the limit recorded in R-35. The second table shows that, with Esi, Yaw and Efua already stored and unchanged (twelve results), storing now would add twelve new results for the other three learners and revise nothing. The third table is the growth between the two terms: of the two learners with evidence in term 2, Esi has an official growth, which would be stored, and Kwame's comparison is refused because he changed level, which would not be stored.
+
 ## 13. Open decisions that change a figure
 
 | ID | Question | Assumed until decided | Affects |
@@ -718,6 +907,9 @@ How to read it: the blueprint is the same for every learner. **Esi** has 8 of 8 
 | OD-24 | Defaults taken for the eligibility rules (slice I): an answer nobody reviewed is not blocked (only `FLAGGED`, `EXCLUDED` and `INELIGIBLE` block); only `VERIFIED` enrolments count; an answer that is a repeat is judged inside the market and the period asked for; an answered row beats an earlier unanswered row of the same family; a row with no question in the bank cannot count; the cut-off date is read in UTC and the cut-off day itself is not "before"; with no cut-off date no `UNKNOWN`-independence answer counts, so nothing written so far counts until independence is recorded or a cut-off is set | As stated; awaiting confirmation | 11.2C |
 | OD-20 | The subject formula | Proposal 11.2 to 11.6, numbers accepted 2026-12-04; 5A.4 confirmed 2026-12-05; the sample, accuracy, coverage and QMI (5A.1 to 5A.3, 5A.5) built in slice J (11.2D) and awaiting the owner's check of the defaults in OD-25 | All of section 11 |
 | OD-25 | Defaults taken for subject mastery and QMI (slice J): a subject's topics are every topic below it (nearest required subject wins); a row belongs to its nearest topic; the quota depends on the bank (active, approved or validated, distinct families), never the learner; the remainder goes to the topics with the biggest bank, ties by topic id; the sample is the most recent counted rows per topic; time is re-clamped to the policy bounds; QMI is the weighted mean of the subject figures **as shown** (rounded) and is empty unless every subject is official and the weights add to 100; nothing is stored | As stated; awaiting confirmation | 11.2D |
+| OD-26 | Defaults taken for the other indices (slice K): QPI reads `PRACTICE` with `SELF_PACED` and QCI reads `SPONSOR`, `CHALLENGE` and `INTERSCHOOL` competition evidence, both lists being policy parameters; each uses the same blueprint, coverage threshold, rounding and first-answer rule as QMI, the rule applied inside its own stream; QCOI is the weights times the coverage of the QMI evidence, official when the weights add to 100 and every subject has a quota, whatever the answers were; QGI is the difference of the QMIs as shown, under one version, only when both are official and the counted answers of both periods are at the same single level and the baseline starts first, and is refused (not estimated) across a change of level; nothing is stored | As stated; awaiting confirmation | 11.2E |
+| OD-27 | Defaults taken for stored results (slice L): only an approved version stores; one series of revisions per version, index, learner and period (and baseline); a new revision when the input fingerprint, status or value differs, and always with a reason; a refused or provisional growth is not stored; the ranking keys are value (higher first), total counted seconds (lower first), completion date (earlier first), then a shared rank, with QCOI and QGI tying on value alone; only administrators read; nothing is published and no cohort rule applies yet | As stated; awaiting confirmation | 11.2F |
+| OD-28 | **Defaults taken for the scoring dry run and the methodology page** (slice M): the dry run is for administrators only, works on any version and writes nothing, returns counts only (no learner and no learner's figure) and may look at a fixed sample of learners; the methodology page is written from the policy version itself and is shown to administrators only; showing it to learners, teachers and parents, and the wording they see, wait for Phase 05 | As stated; awaiting confirmation | 11.2G |
 | Decided | OD-17 unanswered is graded 0; OD-19 the system generates blueprints from topics and quantity only (built in slice J, 11.2D); C-14 learners under 18 appear as first name plus initial with parent or teacher consent | built (OD-17) / specified | 5.2, 11.2 |
 
 ## 14. Switches and the order to turn them on
@@ -737,6 +929,10 @@ All flags are in `platform_settings` (key `flags.<name>`, default `false`), show
 | 9 | `flags.league_scoring_policy` | creating, drafting, approving and reading scoring policies (section 11.2B). Nothing reads a policy yet, so turning it on changes no figure | 1 |
 | 10 | `flags.league_scoring_eligibility` | reading which evidence counts (section 11.2C) and the four extra policy parameters. Nothing scores anyone yet, so turning it on changes no figure | 1, 4 and 9 |
 | 11 | `flags.league_scoring_mastery` | computing a counted sample, subject mastery and QMI on request (section 11.2D). Nothing is stored, ranked or shown to a learner, so turning it on changes no figure anyone sees | 1, 4, 9 and 10 |
+| 12 | `flags.league_scoring_indices` | working out QPI, QCI, QCOI and growth on request and the two extra policy parameters (section 11.2E). Nothing is stored, ranked or shown to a learner, so turning it on changes no figure anyone sees | 1, 4, 9, 10 and 11 |
+| 13 | `flags.league_scoring_results` | storing the indices of a period under an approved version, with revisions, and reading or ordering the stored results, for administrators only (section 11.2F). Nothing is published, so turning it on changes nothing anyone but an administrator sees | 1, 4, 9, 10, 11 and 12 |
+
+| 14 | `flags.league_scoring_review` | the administrator scoring dry run, counts only, and the page that shows it (section 11.2G). Nothing is written or shown to a learner, so turning it on changes no figure anyone sees | 1, 4, 9, 10, 11, 12 and 13 |
 
 Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of these has been switched on in Preview or Production at the time of writing.**
 
@@ -750,7 +946,10 @@ Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of th
 - The scoring policy (section 11.2B) was tested with stand-in `curriculum_nodes`, `academic_levels` and `profiles`; the real curriculum tree, and the rule for which topics are required at a level, were not exercised. No policy exists and none is read by anything yet.
 - The eligibility rules (section 11.2C) were tested with stand-in tables and the question bank's duplicate groups as stand-ins; the real bank, real enrolments and real evidence were not exercised (R-32). With the defaults no answer counts until independence is recorded or a cut-off date is set.
 - Subject mastery and QMI (section 11.2D) were tested with stand-in `curriculum_nodes` and `questions`; the real curriculum tree, the real bank (and so the real quotas) and real evidence were not exercised (R-33). The quota follows the bank at the time of evaluation. With the defaults of 11.2C no answer counts today, so no learner has a mastery or QMI yet. Nothing is stored.
-- No stored score, ranking, badge or screen exists yet. Section 11 is mostly a specification.
+- The other indices (section 11.2E) were tested with stand-in tables. The two evidence lists, the single-level rule for growth and the defaults of OD-26 are policy and judgement, not something the data settles; growth across a change of level is refused because no linking method exists (R-34). With the defaults of 11.2C no assignment answer counts today, so no learner has a QMI or growth yet.
+- Stored results (section 11.2F) were tested with stand-in tables. Computing a whole market is a loop over its learners and its cost on real data is unmeasured; the accommodation flag that removes time from the tie-break is not built; an answer with no stored time counts as zero seconds, so on equal value a learner whose answers carry no times ranks before one whose answers are timed, which must be decided before any ranking is published; the ranking is an administrator ordering, not a published ranking (R-35).
+- The dry run and the methodology page (section 11.2G) were tested with stand-in tables and component tests. The page was not looked at in a browser, a dry run over a whole market is unmeasured (use a limit on Preview first), and the wording of the methodology was written by the builders and has not been read by the owner or a teacher.
+- No published score, cohort ranking, badge or learner screen exists yet. Cohorts and publication are Phase 05.
 
 ## 16. Keeping this guide true (rule for every contributor)
 
@@ -773,3 +972,5 @@ A new slice that adds a table must list it with its columns, constraints, who wr
 | 2026-12-05 | slice H (scoring policy tables) | New section 11.2B BUILT (parameters, quota formula, approval by two administrators, immutability, fingerprint, effective dates); 11.9 updated; OD-18 confirmed and OD-23 added in section 13; flag `flags.league_scoring_policy` in section 14; sample records 12.6C from the test; sections 2 and 15 updated |
 | 2026-12-05 | slice I (which evidence counts) | New section 11.2C BUILT (four policy parameters, the eight reasons in order, the repeat rule with its formula, scope, who can read it); 11.2 steps 1 and 2 point to it; OD-07, OD-15 and OD-16 confirmed and OD-24 added in section 13; flag `flags.league_scoring_eligibility` in section 14; sample records 12.6D from the test; sections 2, 9, 11.9 and 15 updated |
 | 2026-12-05 | slice J (sample, subject mastery and QMI) | New section 11.2D BUILT (blueprint and quota, sample, accuracy and coverage, QMI, time re-clamp, the 5A.5 fixture, limits); 11.2 steps 3 and 4, 11.3, 11.4 and 11.5 updated; OD-25 added and OD-19 and OD-20 updated in section 13; flag `flags.league_scoring_mastery` in section 14; sample records 12.6E from the test; sections 2 and 15 updated |
+| 2026-12-05 | slices K and L (indices and stored results) | New sections 11.2E (QPI, QCI, QCOI and QGI, two new policy parameters, the refusals of growth) and 11.2F (the `index_results` table, revisions with a reason, the ranking keys, verify) BUILT; 11.5, 11.7, 11.8 and 11.9 updated; OD-26 and OD-27 added in section 13; flags 12 and 13 in section 14; sample records 12.6F from the test; sections 2 and 15 updated |
+| 2026-12-05 | slice M (scoring dry run and methodology page) | New section 11.2G BUILT (the counts-only dry run, its rules, the methodology generator); 11.9 updated; OD-28 added in section 13; flag 14 in section 14; one guarantee in section 2; sample records 12.6G from the test; section 15 updated |
