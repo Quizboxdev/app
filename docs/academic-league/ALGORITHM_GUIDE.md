@@ -47,6 +47,7 @@ Three rules hold everywhere:
 | Enrolment history is never rewritten | A row can be closed once; two rows of one learner can never overlap (`LG_ENROLMENT_OVERLAP`) | `enrolment_guard` |
 | Everything new is off until switched on | Every behaviour sits behind a default-off flag in `platform_settings` (section 14) | Admin, Feature switches |
 | A failure in the League can never block a learner | Live writers run in one exception block; a failure is logged and swallowed, the learner's save or submission goes through | `ledger_live_failures`, `league_ledger_live_status()` |
+| An approved policy never changes, and no one approves their own | A database trigger refuses any update or delete of an approved or rejected policy version (`LG_POLICY_IMMUTABLE`); the administrator who drafted or edited a version cannot approve it (`LG_SELF_APPROVAL`) | `policy_version_guard`, `league_policy_approve`; section 11.2B |
 | No browser can read the tables | `revoke all` on the schema and every table; row-level security on; tests check the grants | tests on every migration |
 
 ## 3. Layer 1: the hierarchy (BUILT, Phase 01)
@@ -217,9 +218,9 @@ The family is **read when asked, not stored**, so a duplicate found later counts
 
 The view `quizbox_league.evidence_with_attempt` gives each ledger row its attempt, assessment and assignment (or challenge attempt), computed from `source_ref`: a 36-character id is a response (`RESPONSE`), `uuid:uuid` is an attempt and question pair (`PAIR`, an unanswered question or a challenge answer); anything else reads as no link. This is how an auditor goes from a figure to the attempt behind it, and how a later rule can keep an attempt's unanswered rows together with its answered rows.
 
-## 11. Layer 9: figures, scores, indices and ranking (11.1 and 11.6 BUILT, the rest SPECIFIED, Phase 03)
+## 11. Layer 9: figures, scores, indices and ranking (11.1, 11.2B and 11.6 BUILT, the rest SPECIFIED, Phase 03)
 
-> **Only 11.1 (descriptive figures) and 11.6 (time to finish a question) are built, and they describe; neither is a score. Nothing else in this section produces a figure yet, and no score, index or rank exists.** The numbers marked [ ] are policy parameters: they live in a versioned, approved, immutable scoring policy (slice H), never in code. The owner accepted these defaults on 2026-12-04 (`PHASE_03_SCOPE.md` 5.1, 5.2, 5A). Where a number is still a proposal it says so.
+> **Only 11.1 (descriptive figures), 11.2B (the policy that will hold the parameters) and 11.6 (time to finish a question) are built. 11.1 and 11.6 describe; neither is a score, and 11.2B holds rules, not results. Nothing else in this section produces a figure yet, and no score, index or rank exists.** The numbers marked [ ] are policy parameters: they live in a versioned, approved, immutable scoring policy (11.2B), never in code. No policy is seeded, and no figure reads one yet (slices I to L). The owner accepted these defaults on 2026-12-04 (`PHASE_03_SCOPE.md` 5.1, 5.2, 5A). Where a number is still a proposal it says so.
 
 ### 11.1 Descriptive metrics (plan 8.1 and 8.2) (BUILT, slice G, flag `flags.league_scoring_descriptive`)
 
@@ -257,6 +258,55 @@ Every percentage is returned with its denominator (`marks_available`, `answered_
 2. **One answer per question family**, the first (OD-15 default).
 3. **Topics:** the subject's required topics for the learner's level, `n` of them (`n ≤ 50`; a policy for a subject with more is refused at approval). **Quota per topic** `q = ⌊50 ÷ n⌋`; the remainder `r = 50 − n·⌊50 ÷ n⌋` goes one each to the `r` topics with the most available questions. Example: `n = 8` gives six topics of 6 and two of 7 (6·6 + 2·7 = 50).
 4. **Per topic**, the counted questions are the most recent first answers, up to that topic's quota. The sample is at most **[50]** questions.
+
+### 11.2B The scoring policy: parameters, quotas, approval (BUILT, slice H, flag `flags.league_scoring_policy`)
+
+A **policy** is a named set of parameters for a market (for example code `quizbox-subject`). It has **versions**; a version is a DRAFT until a second administrator approves it (APPROVED) or rejects it (REJECTED). **An approved or rejected version never changes again**: to change a rule, draft a new version with a later effective date. Nothing is seeded: until an administrator creates, drafts and approves one, no policy exists, and no ranking reads one yet.
+
+**The parameters (schema version 1).** A key that is not in this table, a wrong type, or a number outside its range is refused when the draft is saved.
+
+| Key | Meaning | Default (accepted 2026-12-04) | Allowed |
+|---|---|---|---|
+| `sample_cap` | Questions counted per subject | 50 | whole number 1 to 100 |
+| `coverage_threshold_pct` | Coverage V needed before a subject score is official | 100 | above 0, at most 100 |
+| `time_floor_seconds`, `time_cap_seconds` | Bounds of the time of one answer (11.6) | 1 and 300 | floor 0 or more, cap 1 to 3600, floor not above cap |
+| `score_decimals` | Decimals of a score | 2 | 0 to 4 |
+| `tiebreak_order` | Order of the ranking key (11.5) | `SCORE`, `MEAN_TIME`, `COMPLETION_DATE`, `SHARED_RANK` | a permutation of these four with `SCORE` first |
+| `level_codes` | The academic levels the policy covers | none (required for approval) | non-empty, no repeats, each an active level |
+| `required_subjects` | List of `{subject_node_id, weight}` | none (required for approval) | each a subject node of the curriculum, weight above 0 and at most 100, no subject twice |
+
+**Weights.** The weights must add to exactly **100** when the version is approved (a draft may be incomplete). Example: Mathematics 50 and English 50.
+
+**Quota per topic (formula).** A subject with `n` topics gets
+```
+q = ⌊ sample_cap ÷ n ⌋            r = sample_cap − n × q         (r goes to the r topics with the most available questions, decided when a learner is evaluated, slice J)
+```
+Example, `sample_cap = 50`: Mathematics with `n = 8` topics gives `q = 6` and `r = 2` (8 × 6 + 2 = 50); English with `n = 3` gives `q = 16` and `r = 2` (3 × 16 + 2 = 50). A subject with **more topics than `sample_cap`** is refused at approval (`SUBJECT_TOPICS_EXCEED_SAMPLE`): some topic would have a quota of 0. A subject with no topics is refused too. A subject's topics are counted from `curriculum_nodes`: every descendant of type `topic`, at any depth; learning indicators are never counted. Which topics are *required* for a level is decided with slice I and J, so this slice only guards that the sample can cover the subject.
+
+**The dry run** (`league_policy_dry_run(version)`) lists every problem approval would find (all at once, each with a code), the quota table above for every subject, the weights sum, the version it would supersede, the fingerprint it would get, and whether the caller may approve. It writes nothing: no row, no event, no audit entry.
+
+**Approval, in order** (`league_policy_approve`):
+1. The caller is an administrator and **not** the one who drafted the version, **nor anyone who edited it** (`LG_SELF_APPROVAL`). Two administrators are therefore always involved. (OD-18, confirmed by the owner 2026-12-05.)
+2. The version is still a DRAFT and the policy is not retired.
+3. Shape and content problems: none (`LG_POLICY_INVALID` names them).
+4. The effective date is **today or later (UTC)** and **after the effective date of every version of this policy already approved**, so a result computed under an earlier version is never silently re-read under a later one.
+5. The version becomes APPROVED with the approver, the time, an optional note and a **fingerprint**:
+```
+content_hash = sha256( parameters as canonical jsonb text  ||  '|'  ||  effective_from )          (64 hexadecimal characters; a stored result will cite it, slice L)
+```
+Every step writes an event (`scoring_policy_events`, append-only) and an audit entry (`league.policy_create`, `_draft`, `_revise`, `_approve`, `_reject`, `_retire`). Rejection needs a reason of at least 3 characters; the drafter may withdraw their own draft by rejecting it. Only one draft of a policy may be open at a time.
+
+**Which version applies on a day.** The approved version with the **latest `effective_from` on or before the day**, unless the policy has been **retired** from a day on or before it (`league_policy_retire`, a date not in the past, with a reason, once; no version is deleted). Any member of the market may read the applying version (`league_policy_active`) and the approved versions (`league_policy_list`), because anyone contesting a ranking must be able to see the rule; only administrators see drafts, rejected versions, who acted and the notes.
+
+**Tables** (private schema `quizbox_league`; no browser role can read them; written only by the functions above):
+
+| Table | Holds | Key constraints |
+|---|---|---|
+| `scoring_policies` | `market_id`, `code` (lower case, 2 to 40 characters), `name`, `created_by`, `retired_on`, `retired_by` | unique `(market_id, code)`; never deleted; only `retired_on` can be set, once |
+| `scoring_policy_versions` | `policy_id`, `version_no`, `status`, `parameters` (jsonb), `effective_from`, `drafted_by`, `contributors` (everyone who drafted or edited), `decided_by`, `decided_at`, `decision_note`, `content_hash` | unique `(policy_id, version_no)`; one DRAFT per policy; `scoring_policy_versions_decided` ties each status to its decision fields; a decided row cannot change or be deleted |
+| `scoring_policy_events` | `seq`, `policy_id`, `version_id`, `event` (CREATED, DRAFTED, EDITED, APPROVED, REJECTED, RETIRED), `actor_user_id`, `note`, `details`, `at` | append-only |
+
+**Limits, stated plainly.** Tested on isolated PostgreSQL with stand-in `curriculum_nodes`, `academic_levels` and `profiles`; the real curriculum tree (its depth, node types and the topics that are required per level) was not exercised. Nothing reads a policy yet, so no figure changes when one is approved. See OD-23 in section 13 for the defaults taken.
 
 ### 11.3 Accuracy, coverage and the official subject score
 
@@ -322,9 +372,9 @@ Refused across incompatible grades, curricula or conditions. QPI (practice), QCI
 | Y | 50 | 41 of 50 | 82.00% | 10 of 10 | 100% | 31 s | official, ranks **above X** on time |
 | Z | 30 | 28 of 30 | 93.33% | 6 of 10 | 60% | n/a | **PROVISIONAL**, not ranked: "93.3% over 30 of 50 questions, 6 of 10 topics" |
 
-### 11.9 Governance (slice H, L, M)
+### 11.9 Governance (11.2B BUILT; stored results slice L and the methodology page slice M SPECIFIED)
 
-A published score will carry its **policy id** and a **fingerprint of its input evidence**; a recomputation writes a **new revision** and never overwrites; approved policies are immutable; a human-readable methodology page will state every rule above (plan 8.6). The creator of a quiz or competition sets that quiz's own parameters (OD-18, reading to be confirmed); the formula, its limits and the comparability rules remain platform policy, and a quiz feeds the official index only when it falls inside the active policy.
+Approved policies are immutable and need two administrators (11.2B, built). A published score will carry its **policy id and fingerprint** and a **fingerprint of its input evidence**; a recomputation writes a **new revision** and never overwrites (slice L); a human-readable methodology page will state every rule above (plan 8.6, slice M). **Who sets what (OD-18, reading confirmed by the owner on 2026-12-05):** the creator of a quiz or competition sets that quiz's own subjects, topics, size and weights, and they feed that quiz's own result and class view; the formula, its limits and the comparability rules are platform policy; a quiz feeds the **official** market ranking only if its parameters fall inside the active platform policy (the required topics, the 50-question sample and equal topic quotas).
 
 ## 12. Worked example with real records (sample data, produced by the SQL)
 
@@ -456,6 +506,35 @@ What she reads of it:
 
 How to read it: Q3's gap was 6 minutes, so it is stored as the 300-second cap and the real 360 is kept in `raw_gap_seconds`; Q4 has no time and is left out of the mean while its 0 marks stay in her accuracy (11.1); the mean is (9 + 15 + 300) ÷ 3 = 108 seconds, the figure the specification of 11.6 gives.
 
+#### 12.6C A scoring policy: draft, dry run, approval, and which version applies (section 11.2B)
+
+The administrator drafts policy `quizbox-subject` for Mathematics (8 topics) and English (3 topics), weights 50 and 50, effective in 7 days. A second administrator runs the dry run, which writes nothing:
+
+| title | weight | topics | quota_per_topic | remainder |
+|---|---|---|---|---|
+| Mathematics | 50 | 8 | 6 | 2 |
+| English | 50 | 3 | 16 | 2 |
+
+Mathematics: ⌊50 ÷ 8⌋ = 6 and 50 − 8 × 6 = 2, so six topics of 6 and two of 7 questions once the two extra questions are given to the topics with the most available questions. English: ⌊50 ÷ 3⌋ = 16 and 50 − 3 × 16 = 2. When the administrator who drafted the version tries to approve it, the database refuses with `LG_SELF_APPROVAL`; the second administrator approves it, and the fingerprint is stored (64 hexadecimal characters, equal to the SHA-256 of the stored parameters text, a bar and the effective date, which the test recomputes). The history of the policy:
+
+| event | actor_user_id | note |
+|---|---|---|
+| CREATED | Administrator | null |
+| DRAFTED | Administrator | first draft |
+| APPROVED | Second administrator | agreed with the curriculum team |
+
+A second version (the same parameters with one decimal, effective in 30 days) is then approved by the second administrator. Which version applies on a day:
+
+| on | version | score_decimals |
+|---|---|---|
+| today | none | null |
+| today + 6 days | none | null |
+| today + 7 days | version 1 | 2 |
+| today + 29 days | version 1 | 2 |
+| today + 30 days | version 2 | 1 |
+
+How to read it: before day 7 no version applies, so nothing may be ranked under this policy; from day 7 version 1 applies; from day 30 version 2 applies, and a result computed on day 20 is never re-read under version 2.
+
 ## 13. Open decisions that change a figure
 
 | ID | Question | Assumed until decided | Affects |
@@ -467,7 +546,8 @@ How to read it: Q3's gap was 6 minutes, so it is stored as the 300-second cap an
 | OD-16 | How `ASSISTED` and `UNKNOWN` evidence counts | Independent only | 11.2 step 1 |
 | OD-21 | Defaults taken for the descriptive metrics (slice G): only `EXCLUDED` rows are left out, `FLAGGED` rows are kept and disclosed; days are UTC; sessions are submitted attempts only | As stated; **confirmed by the owner on 2026-12-05** | 11.1 |
 | OD-22 | Defaults taken for time to finish (slice G1): no `CLIENT` measure is stored; answers ordered by their database stamp; gaps rounded to whole seconds; excluded rows left out; subject and topic are the nearest curriculum ancestors of the question's node; per-question statistics need at least 2 (default 5) learners; the bounds 1 s and 300 s are constants until slice H | As stated; formula 5A.4 itself **confirmed by the owner on 2026-12-05** | 11.6 |
-| OD-18 | Who approves policies and weights | Creator sets a quiz's own parameters; the formula stays platform policy (reading to be confirmed) | 11.9 |
+| OD-18 | Who sets parameters and who approves policies | Creators set their own quiz's subjects, topics, size and weights (they feed that quiz's own result); the formula, limits and comparability are platform policy; a quiz feeds the official ranking only inside the active policy; **two administrators** approve a policy version, one drafts and a different one approves. **Reading and approval rule confirmed by the owner on 2026-12-05** | 11.2B, 11.9 |
+| OD-23 | Defaults taken for the policy tables (slice H): a subject's topics are every descendant of type topic at any depth; one open draft per policy; the drafter may withdraw their own draft; the time floor may be 0; levels and subjects are required only at approval; a policy can be retired from today onward; any market member can read the applying policy | As stated; awaiting confirmation | 11.2B |
 | OD-20 | The subject formula | Proposal 11.2 to 11.6, numbers accepted 2026-12-04 | All of section 11 |
 | Decided | OD-17 unanswered is graded 0; OD-19 the system generates blueprints from topics and quantity only; C-14 learners under 18 appear as first name plus initial with parent or teacher consent | built (OD-17) / specified | 5.2, 11.2 |
 
@@ -485,6 +565,7 @@ All flags are in `platform_settings` (key `flags.<name>`, default `false`), show
 | 6 | `flags.league_ledger_live_attempts` | live writing of assignment, practice, sponsor and mock answers | 4 (and 3) |
 | 7 | `flags.league_scoring_descriptive` | the descriptive metrics of section 11.1 | 4 |
 | 8 | `flags.league_time_to_finish` | deriving and reading the time of each answer (section 11.6); the live derivation also needs flag 6 to have ledger rows to work on | 4 |
+| 9 | `flags.league_scoring_policy` | creating, drafting, approving and reading scoring policies (section 11.2B). Nothing reads a policy yet, so turning it on changes no figure | 1 |
 
 Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of these has been switched on in Preview or Production at the time of writing.**
 
@@ -495,6 +576,7 @@ Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of th
 - Evidence written before the independence capture was on keeps `UNKNOWN`; the ledger is append-only.
 - Whether the learner screen lets a learner re-answer after "Check answer" was read, not run.
 - The derived times (section 11.6) come from database stamps on stand-in tables; real traffic, the extra work per submission and the real curriculum tree's node types were not exercised (R-30).
+- The scoring policy (section 11.2B) was tested with stand-in `curriculum_nodes`, `academic_levels` and `profiles`; the real curriculum tree, and the rule for which topics are required at a level, were not exercised. No policy exists and none is read by anything yet.
 - No score, index, ranking, badge or screen exists yet. Section 11 is mostly a specification.
 
 ## 16. Keeping this guide true (rule for every contributor)
@@ -515,3 +597,4 @@ A new slice that adds a table must list it with its columns, constraints, who wr
 | 2026-12-04 | this document | First version: Phases 01 and 02 (slices A to F), Phase 03 slice G0, and the specified formulas of Phase 03 (`PHASE_03_SCOPE.md` 5A) with worked records from `league-algorithm-guide-sql.test.ts` |
 | 2026-12-04 | slice G (descriptive metrics) | Section 11.1 now BUILT with its definitions and limits; flag `flags.league_scoring_descriptive` in section 14; defaults OD-21 in section 13; sample records 12.6A from the test |
 | 2026-12-05 | slice G1 (time to finish) | Section 11.6 now BUILT with its rules, limits and the confirmed formula 5A.4; flag `flags.league_time_to_finish` in section 14; defaults OD-22 in section 13; sample records 12.6B from the test; section 15 updated |
+| 2026-12-05 | slice H (scoring policy tables) | New section 11.2B BUILT (parameters, quota formula, approval by two administrators, immutability, fingerprint, effective dates); 11.9 updated; OD-18 confirmed and OD-23 added in section 13; flag `flags.league_scoring_policy` in section 14; sample records 12.6C from the test; sections 2 and 15 updated |

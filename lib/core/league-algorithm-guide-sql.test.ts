@@ -19,10 +19,11 @@ const MIGRATION = "supabase/migrations/20261204200000_league_ledger_unanswered.s
 const QUESTION_FAMILIES = "supabase/migrations/20261204180000_league_question_families.sql";
 const METRICS = "supabase/migrations/20261204210000_league_descriptive_metrics.sql";
 const TTF = "supabase/migrations/20261204220000_league_question_ttf.sql";
-const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS, TTF];
+const POLICY = "supabase/migrations/20261204230000_league_scoring_policy.sql";
+const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS, TTF, POLICY];
 
 const GH = id(1001);
-const ADMIN = id(1), STAFF = id(11), GUARDIAN = id(12);
+const ADMIN = id(1), ADMIN2 = id(2), STAFF = id(11), GUARDIAN = id(12);
 const SCHOOL_A = id(201), SCHOOL_B = id(202);
 const U = (n: number) => id(500 + n);
 const Q = (n: number) => id(9000 + n), NODE = (n: number) => id(9200 + n), QV1 = id(9101), QV2 = id(9102);
@@ -176,7 +177,7 @@ const AMA = U(1), KOFI = U(2);
 
 describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => {
   beforeAll(async () => {
-    name(AMA, "Ama"); name(KOFI, "Kofi"); name(GH, "Ghana"); name(SCHOOL_A, "School A"); name(ADMIN, "Administrator");
+    name(AMA, "Ama"); name(KOFI, "Kofi"); name(GH, "Ghana"); name(SCHOOL_A, "School A"); name(ADMIN, "Administrator"); name(ADMIN2, "Second administrator");
     for (let n = 1; n <= 4; n++) { name(Q(n), `Q${n}`); name(NODE(n), `topic ${n}`); }
     name(AS(1), "assessment 1"); name(AS(3), "assessment 3"); name(ASG(1), "assignment 1"); name(AT(1), "attempt A1"); name(AT(2), "attempt K1");
     for (const [at, who] of [[1, "A1"], [2, "K1"]] as const) for (let n = 1; n <= 4; n++) name(R(at, n), `response ${who}-Q${n}`);
@@ -184,7 +185,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     await enrolment(AMA, SCHOOL_A, "B7", "2026-01-05");
     await enrolment(KOFI, SCHOOL_A, "B7", "2026-02-01");
     await q("update public.questions set duplicate_group_id = 'fractions-set-1' where id in ($1,$2)", [Q(2), Q(3)]);
-    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive", "flags.league_time_to_finish"]) await flag(k, true);
+    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive", "flags.league_time_to_finish", "flags.league_scoring_policy"]) await flag(k, true);
     await q("select pg_sleep(0.03)");
   }, 60_000);
 
@@ -304,6 +305,43 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     emit("league_time_for(learner): what Esi reads of it", md([one], ["learner", "timed_answers", "total_seconds", "mean_seconds", "median_seconds", "at_cap", "at_floor", "unanswered_rows", "answered_without_time"]));
   });
 
+  it("scoring policy: a draft, a dry run, a refused self-approval, a second administrator's approval, and which version applies on which day", async () => {
+    await q("insert into public.profiles(id, role, status) values ($1,'admin','active')", [ADMIN2]);
+    const today: string = (await q<any>("select ((now() at time zone 'UTC')::date)::text as d"))[0].d;
+    const day = (n: number) => { const d = new Date(`${today}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+    const MATHS = id(9800), ENGLISH = id(9801);
+    await q("insert into public.curriculum_nodes values ($1,null,'subject','Mathematics'),($2,null,'subject','English')", [MATHS, ENGLISH]);
+    name(MATHS, "Mathematics"); name(ENGLISH, "English");
+    for (let n = 1; n <= 8; n++) await q("insert into public.curriculum_nodes values ($1,$2,'topic',$3)", [id(9810 + n), MATHS, `Maths topic ${n}`]);
+    for (let n = 1; n <= 3; n++) await q("insert into public.curriculum_nodes values ($1,$2,'topic',$3)", [id(9830 + n), ENGLISH, `English topic ${n}`]);
+    const call = async (user: string, sql: string, params: unknown[] = []) => { await as(user); try { return await rpc<any>(sql, params); } finally { await db.exec("reset role"); } };
+    const params = { level_codes: ["B7"], required_subjects: [{ subject_node_id: MATHS, weight: 50 }, { subject_node_id: ENGLISH, weight: 50 }] };
+    const policy = (await call(ADMIN, "select public.league_policy_create($1,'quizbox-subject','QuizBox subject formula')", [GH])).policy_id as string;
+    const v1 = await call(ADMIN, "select public.league_policy_draft($1,$2::jsonb,$3::date,'first draft')", [policy, JSON.stringify(params), day(7)]);
+    const dry = await call(ADMIN2, "select public.league_policy_dry_run($1)", [v1.version_id]);
+    expect(dry.problems).toEqual([]);
+    expect(dry.subjects.map((s: any) => [s.title, s.weight, s.topics, s.quota_per_topic, s.remainder])).toEqual([["Mathematics", 50, 8, 6, 2], ["English", 50, 3, 16, 2]]);
+    emit("league_policy_dry_run(version): what approval would check, for a draft of two subjects (nothing is written)", md(dry.subjects, ["title", "weight", "topics", "quota_per_topic", "remainder"]));
+    await as(ADMIN);
+    await expect(db.query("select public.league_policy_approve($1,null)", [v1.version_id])).rejects.toThrow(/LG_SELF_APPROVAL/);                // the administrator who drafted it cannot approve it
+    await db.exec("reset role");
+    const a1 = await call(ADMIN2, "select public.league_policy_approve($1,'agreed with the curriculum team')", [v1.version_id]);
+    const stored = (await q<any>("select parameters::text as t, effective_from::text as d, content_hash as h from quizbox_league.scoring_policy_versions where id = $1", [v1.version_id]))[0];
+    expect(a1.content_hash).toBe(stored.h);
+    expect(stored.h).toMatch(/^[0-9a-f]{64}$/);
+    const v2 = await call(ADMIN, "select public.league_policy_draft($1,$2::jsonb,$3::date,null)", [policy, JSON.stringify({ ...params, score_decimals: 1 }), day(30)]);
+    await call(ADMIN2, "select public.league_policy_approve($1,null)", [v2.version_id]);
+    const events = await call(ADMIN, "select public.league_policy_events($1)", [policy]);
+    emit("scoring_policy_events: who did what, in order", md(events.map((e: any) => ({ event: e.event, actor_user_id: e.actor_user_id, note: e.note })).slice(0, 3), ["event", "actor_user_id", "note"]));
+    const applies: any[] = [];
+    for (const [offset, text] of [[0, "today"], [6, "today + 6 days"], [7, "today + 7 days"], [29, "today + 29 days"], [30, "today + 30 days"]] as const) {
+      const r = await call(ADMIN, "select public.league_policy_active($1,'quizbox-subject',$2::date)", [GH, day(offset)]);
+      applies.push({ on: text, version: r ? `version ${r.version_no}` : "none", score_decimals: r ? r.parameters.score_decimals : "null" });
+    }
+    expect(applies.map((a) => [a.version, a.score_decimals])).toEqual([["none", "null"], ["none", "null"], ["version 1", 2], ["version 1", 2], ["version 2", 1]]);
+    emit("league_policy_active(market, code, date): the version that applies on a day (version 1 takes effect on day 7, version 2 on day 30)", md(applies, ["on", "version", "score_decimals"]));
+  });
+
   it("the enrolment history these rows copied from: one current row per learner, dates half-open", async () => {
     const en = await q<any>("select learner_user_id, institution_id, level_code, valid_from::text as valid_from, valid_to::text as valid_to, verification, source, end_reason from quizbox_league.learner_enrolments order by learner_user_id");
     expect(en.length).toBeGreaterThanOrEqual(2);
@@ -316,7 +354,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     if (process.env.GUIDE_DUMP) await (await import("node:fs")).promises.writeFile(process.env.GUIDE_DUMP, out.join("\n"), "utf8");
     const guide = read("docs/academic-league/ALGORITHM_GUIDE.md").replace(/\*\*/g, "");
     const rows = out.flatMap((t) => t.split("\n").filter((l) => l.startsWith("| ")).slice(1));                                 // the data rows: after the header (the separator does not start with "| ")
-    expect(rows.length).toBe(31);
+    expect(rows.length).toBe(41);
     for (const r of rows) if (!/\d{2}:\d{2}:\d{2}\.\d{3}Z/.test(r)) expect(guide, r).toContain(r);                              // the one row dated by the run itself (the submit time) is not compared
   });
 });

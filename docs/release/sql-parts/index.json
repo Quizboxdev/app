@@ -810,5 +810,12 @@
   "chars": 23065,
   "parts": 3,
   "note": ""
+ },
+ {
+  "version": "20261204230000",
+  "name": "league_scoring_policy",
+  "chars": 42417,
+  "parts": 7,
+  "note": ""
  }
 ]
