@@ -77,6 +77,10 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
   { key: "flags.league_scoring_descriptive", name: "Academic League: descriptive metrics", area: "Teachers and classes", kind: "feature", requires: ["flags.league_evidence_ledger"],
     on: "A learner (and a guardian with consent, or an administrator) can read the figures the League's evidence supports: questions answered, correct, incorrect, unanswered, accuracy with the marks behind it, unique questions, active days. Nothing is ranked or scored.", off: "These figures are not available. The evidence record is unaffected." },
 
+  { key: "flags.league_time_to_finish", name: "Academic League: time to finish a question", area: "Teachers and classes", kind: "feature", requires: ["flags.league_evidence_ledger"],
+    on: "When an attempt is submitted, the League works out how long each answer took from the database's own clock (the gap to the previous answer, between 1 and 300 seconds), and a learner (or a guardian with consent, or an administrator) can read the figures. The browser's own timer is never used, and time never changes a score. A problem there never stops a submission or the evidence being recorded.",
+    off: "No times are worked out or shown. Nothing already recorded changes." },
+
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",
     on: "People can start a Coin purchase.", off: "Buying Coins is closed. Balances are kept and can still be spent." },

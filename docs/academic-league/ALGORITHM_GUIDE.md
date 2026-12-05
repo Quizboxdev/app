@@ -217,9 +217,9 @@ The family is **read when asked, not stored**, so a duplicate found later counts
 
 The view `quizbox_league.evidence_with_attempt` gives each ledger row its attempt, assessment and assignment (or challenge attempt), computed from `source_ref`: a 36-character id is a response (`RESPONSE`), `uuid:uuid` is an attempt and question pair (`PAIR`, an unanswered question or a challenge answer); anything else reads as no link. This is how an auditor goes from a figure to the attempt behind it, and how a later rule can keep an attempt's unanswered rows together with its answered rows.
 
-## 11. Layer 9: figures, scores, indices and ranking (11.1 BUILT, the rest SPECIFIED, Phase 03)
+## 11. Layer 9: figures, scores, indices and ranking (11.1 and 11.6 BUILT, the rest SPECIFIED, Phase 03)
 
-> **Only 11.1 (descriptive figures) is built. Nothing from 11.2 onward produces a figure yet, and no score, index or rank exists.** The numbers marked [ ] are policy parameters: they live in a versioned, approved, immutable scoring policy (slice H), never in code. The owner accepted these defaults on 2026-12-04 (`PHASE_03_SCOPE.md` 5.1, 5.2, 5A). Where a number is still a proposal it says so.
+> **Only 11.1 (descriptive figures) and 11.6 (time to finish a question) are built, and they describe; neither is a score. Nothing else in this section produces a figure yet, and no score, index or rank exists.** The numbers marked [ ] are policy parameters: they live in a versioned, approved, immutable scoring policy (slice H), never in code. The owner accepted these defaults on 2026-12-04 (`PHASE_03_SCOPE.md` 5.1, 5.2, 5A). Where a number is still a proposal it says so.
 
 ### 11.1 Descriptive metrics (plan 8.1 and 8.2) (BUILT, slice G, flag `flags.league_scoring_descriptive`)
 
@@ -282,15 +282,29 @@ QMI is official only when every required subject is official; otherwise PROVISIO
 
 Equal scores are separated in this order, and only this order: (1) score at **[2]** decimals, higher first; (2) **mean time to finish** over the counted questions, lower first (for QMI, the sum of the subjects' total counted time); (3) the date the counted set was completed, earlier first; (4) still equal: **shared rank**. **Time never changes a score.** Proposed safeguards (5.2 point 3): one tie-break only, a per-question cap, server-measured time, and an accommodation flag that removes time from the tie-break for a learner.
 
-### 11.6 Time to finish a question (slice G1)
+### 11.6 Time to finish a question (BUILT, slice G1, flag `flags.league_time_to_finish`; formula 5A.4 confirmed by the owner on 2026-12-05)
 
-Today the learner's browser measures seconds and sends them (`responses.response_seconds`); the database takes the number as given, so it cannot decide a rank. Specified: at submission, the server derives each question's time:
+Today the learner's browser measures seconds and sends them (`responses.response_seconds`); the database takes the number as given, so **it cannot decide a rank** and is never used. The database stamps every saved answer with its own clock (`responses.answered_at` is `now()` at each save). At submission, the live writer works out each answer's time from those stamps:
 
 ```
-ttf_i = clamp( answered_at_i − answered_at_(i−1) ,  [1] s ,  [300] s )        (first question: from the attempt's start)
+ttf_i = clamp( round( answered_at_i − answered_at_(i−1) ) ,  floor 1 s ,  cap 300 s )        (the first answer is measured from attempts.started_at)
 ```
 
-stored per ledger row in a private `question_ttf` table (seconds, how measured: `SERVER_GAP`, `CLIENT`, `NONE`). *Illustration:* attempt started 10:00:00, answers at 10:00:09, 10:00:24 and 10:06:24 give gaps 9, 15 and 360, clamped to 9, 15 and **300**; mean = (9 + 15 + 300) ÷ 3 = **108 s**. Limits: a gap includes time away from the screen; an unanswered question has no time and is left out of the means while still scoring 0.
+Answers are ordered by their stamp (ties by source reference). **Illustration, reproduced by the test:** an attempt started at 10:00:00 with answers at 10:00:09, 10:00:24 and 10:06:24 has gaps 9, 15 and 360, stored as 9, 15 and **300** (the raw 360 is kept); the mean is (9 + 15 + 300) ÷ 3 = **108 s**, the total 324 s, the median 15 s.
+
+| Rule | What the SQL does |
+|---|---|
+| Where it is stored | private table `quizbox_league.question_ttf`, one row per ledger row of an attempt: `seconds`, `measured` (`SERVER_GAP` or `NONE`), `raw_gap_seconds` (before clamping), `client_seconds` (the browser's figure, **for comparison only**), and the `floor_seconds` and `cap_seconds` that produced the row. Append-only: an update or a delete is refused (`LG_TTF_IMMUTABLE`); a row goes only with its ledger row |
+| Not answered | an `UNANSWERED` row has no time (`NONE`, seconds null). It is left out of every mean and still scores 0. It is also **not** the "previous answer" of the next one |
+| No start time | the first answer of an attempt without `started_at` is `NONE`; the next answer is measured from it |
+| Before the start | an answer stamped before the start has a negative raw gap and is stored as 1 s |
+| A changed answer | takes a new stamp, so it moves to the end of the order and the gaps around it change. Stated, not hidden: such answers are labelled `ASSISTED` by slice F, and the default policy leaves them out |
+| Not covered | challenge answers (no per-answer stamp in the ledger path). They are counted apart (`answered_not_from_attempts`) |
+| When it is written | in the same live writer as the ledger (`ledger_attempt_live`), **in a separate exception block**: whatever fails there, the ledger rows and the submission stand, and the failure is logged under source `TTF`. A backfill derives the times of attempts already in the ledger (administrator, preview first, in batches) and gives the same values the live path gives for the same stamps |
+
+What is read, through `public.league_time_for(learner, from, to)` (a learner their own, a consented guardian, an administrator any; anyone else gets `{}`): overall `timed_answers`, `total_seconds`, `mean_seconds`, `median_seconds`; the mean per **subject** and per **topic** (the nearest subject or topic above the question's curriculum node); and a disclosure (`excluded_rows` left out, answers counted without a time, `at_floor`, `at_cap`, the browser's mean beside the server's, answers that have no subject or topic). Integrity `EXCLUDED` rows are left out, as in 11.1. For administrators: `league_time_status()` (counts by measure, cap, floor, failures) and `league_question_time_stats(min_learners, limit)`, the mean time per question across learners, shown only when at least `min_learners` (at least 2, default 5) different learners were timed on it. That is the item-statistics foundation of plan 8.4 and **not a difficulty calibration**.
+
+**Limits, stated plainly.** A gap includes time away from the screen and, in practice, the time spent reading feedback. The cap bounds the damage of a long pause, not of a very fast guess. The bounds 1 and 300 are constants in the code until the scoring policy tables (slice H) make them approved parameters; each row records the bounds that produced it. **Time never changes a score;** only the ranking tie-break of slice L will use it. Reading cost on a large ledger, and how well the stamps reflect real thinking time on real traffic, are unmeasured.
 
 ### 11.7 Growth and the other indices (slice K)
 
@@ -423,6 +437,25 @@ What it discloses beside the figures:
 
 How to read it: Ama's 40% is 2 marks of 5 (the question worth 2 marks was right, the other three questions scored 0 of 1 each, one wrong, one blank, one never reached); of the **two she answered**, 2 of 3 marks, 66.67%. Kofi's 25% is 1 of 4 marks; of the two he answered, 1 of 2, 50%. Kofi's question 2 had been flagged and then cleared (12.4); the latest review decides, so it is counted. If a reviewer had instead set it to `EXCLUDED`, Kofi's rows would read 3 and `d_excluded_rows` 1.
 
+#### 12.6B Time to finish a question, for a third learner (section 11.6)
+
+Esi (B7, School A) did the same assignment. Her attempt started at 10:00:00 and her answers were saved at 10:00:09, 10:00:24 and 10:06:24 by the database clock; she never reached question 4. The browser sent its own seconds (2, 4 and 8), which are kept and not used. The stored times, one row per ledger row:
+
+| question | measured | seconds | raw_gap_seconds | client_seconds | floor_seconds | cap_seconds |
+|---|---|---|---|---|---|---|
+| Q1 | SERVER_GAP | 9 | 9 | 2 | 1 | 300 |
+| Q2 | SERVER_GAP | 15 | 15 | 4 | 1 | 300 |
+| Q3 | SERVER_GAP | 300 | 360 | 8 | 1 | 300 |
+| Q4 | NONE | null | null | null | 1 | 300 |
+
+What she reads of it:
+
+| learner | timed_answers | total_seconds | mean_seconds | median_seconds | at_cap | at_floor | unanswered_rows | answered_without_time |
+|---|---|---|---|---|---|---|---|---|
+| Esi | 3 | 324 | 108 | 15 | 1 | 0 | 1 | 0 |
+
+How to read it: Q3's gap was 6 minutes, so it is stored as the 300-second cap and the real 360 is kept in `raw_gap_seconds`; Q4 has no time and is left out of the mean while its 0 marks stay in her accuracy (11.1); the mean is (9 + 15 + 300) ÷ 3 = 108 seconds, the figure the specification of 11.6 gives.
+
 ## 13. Open decisions that change a figure
 
 | ID | Question | Assumed until decided | Affects |
@@ -433,6 +466,7 @@ How to read it: Ama's 40% is 2 marks of 5 (the question worth 2 marks was right,
 | OD-15 | How repeated questions are credited | First answer per family | 11.2 step 2 |
 | OD-16 | How `ASSISTED` and `UNKNOWN` evidence counts | Independent only | 11.2 step 1 |
 | OD-21 | Defaults taken for the descriptive metrics (slice G): only `EXCLUDED` rows are left out, `FLAGGED` rows are kept and disclosed; days are UTC; sessions are submitted attempts only | As stated; **confirmed by the owner on 2026-12-05** | 11.1 |
+| OD-22 | Defaults taken for time to finish (slice G1): no `CLIENT` measure is stored; answers ordered by their database stamp; gaps rounded to whole seconds; excluded rows left out; subject and topic are the nearest curriculum ancestors of the question's node; per-question statistics need at least 2 (default 5) learners; the bounds 1 s and 300 s are constants until slice H | As stated; formula 5A.4 itself **confirmed by the owner on 2026-12-05** | 11.6 |
 | OD-18 | Who approves policies and weights | Creator sets a quiz's own parameters; the formula stays platform policy (reading to be confirmed) | 11.9 |
 | OD-20 | The subject formula | Proposal 11.2 to 11.6, numbers accepted 2026-12-04 | All of section 11 |
 | Decided | OD-17 unanswered is graded 0; OD-19 the system generates blueprints from topics and quantity only; C-14 learners under 18 appear as first name plus initial with parent or teacher consent | built (OD-17) / specified | 5.2, 11.2 |
@@ -450,6 +484,7 @@ All flags are in `platform_settings` (key `flags.<name>`, default `false`), show
 | 5 | `flags.league_ledger_live` | live writing of challenge answers | 4 |
 | 6 | `flags.league_ledger_live_attempts` | live writing of assignment, practice, sponsor and mock answers | 4 (and 3) |
 | 7 | `flags.league_scoring_descriptive` | the descriptive metrics of section 11.1 | 4 |
+| 8 | `flags.league_time_to_finish` | deriving and reading the time of each answer (section 11.6); the live derivation also needs flag 6 to have ledger rows to work on | 4 |
 
 Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of these has been switched on in Preview or Production at the time of writing.**
 
@@ -459,7 +494,8 @@ Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of th
 - If the app ever shows a learner fewer questions than `assessment_questions` lists (a random subset, for example), the learner would get zeros for questions they never saw (R-28). The owner check on Preview is in `docs/release/APPLY_LEAGUE.md`.
 - Evidence written before the independence capture was on keeps `UNKNOWN`; the ledger is append-only.
 - Whether the learner screen lets a learner re-answer after "Check answer" was read, not run.
-- No score, index, ranking, badge or screen exists yet. Section 11 is a specification.
+- The derived times (section 11.6) come from database stamps on stand-in tables; real traffic, the extra work per submission and the real curriculum tree's node types were not exercised (R-30).
+- No score, index, ranking, badge or screen exists yet. Section 11 is mostly a specification.
 
 ## 16. Keeping this guide true (rule for every contributor)
 
@@ -478,3 +514,4 @@ A new slice that adds a table must list it with its columns, constraints, who wr
 |---|---|---|
 | 2026-12-04 | this document | First version: Phases 01 and 02 (slices A to F), Phase 03 slice G0, and the specified formulas of Phase 03 (`PHASE_03_SCOPE.md` 5A) with worked records from `league-algorithm-guide-sql.test.ts` |
 | 2026-12-04 | slice G (descriptive metrics) | Section 11.1 now BUILT with its definitions and limits; flag `flags.league_scoring_descriptive` in section 14; defaults OD-21 in section 13; sample records 12.6A from the test |
+| 2026-12-05 | slice G1 (time to finish) | Section 11.6 now BUILT with its rules, limits and the confirmed formula 5A.4; flag `flags.league_time_to_finish` in section 14; defaults OD-22 in section 13; sample records 12.6B from the test; section 15 updated |

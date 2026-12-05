@@ -18,7 +18,8 @@ const REVISIONS = "supabase/migrations/20261204190000_league_response_revisions.
 const MIGRATION = "supabase/migrations/20261204200000_league_ledger_unanswered.sql";
 const QUESTION_FAMILIES = "supabase/migrations/20261204180000_league_question_families.sql";
 const METRICS = "supabase/migrations/20261204210000_league_descriptive_metrics.sql";
-const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS];
+const TTF = "supabase/migrations/20261204220000_league_question_ttf.sql";
+const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS, TTF];
 
 const GH = id(1001);
 const ADMIN = id(1), STAFF = id(11), GUARDIAN = id(12);
@@ -72,7 +73,8 @@ const sources = `
   create table public.assessment_questions(id uuid primary key default gen_random_uuid(), assessment_id uuid, question_id uuid, marks_snapshot numeric default 1, question_version_snapshot integer);
   create table public.assignments(id uuid primary key, assessment_id uuid, mode text default 'ASSESSMENT');
   create table public.assignment_question_versions(id uuid primary key default gen_random_uuid(), assignment_id uuid, question_id uuid, question_version integer, marks numeric default 1);
-  create table public.attempts(id uuid primary key, assessment_id uuid, assignment_id uuid, allocation_id uuid, scheduled_assignment_id uuid, student_user_id uuid, status public.attempt_status default 'in_progress', submitted_at timestamptz, score numeric);
+  create table public.attempts(id uuid primary key, assessment_id uuid, assignment_id uuid, allocation_id uuid, scheduled_assignment_id uuid, student_user_id uuid, status public.attempt_status default 'in_progress', submitted_at timestamptz, score numeric, started_at timestamptz default now());
+  create table public.curriculum_nodes(id uuid primary key, parent_id uuid, node_type text, title text);
   create table public.responses(id uuid primary key, attempt_id uuid, assignment_id uuid, question_id uuid, selected_answer text, selected_value jsonb, is_correct boolean, marks_awarded numeric default 0,
     response_seconds integer default 0, answered_at timestamptz default now(), unique (attempt_id, question_id));
   create table public.challenge_questions(id uuid primary key, source_question_id uuid);
@@ -182,7 +184,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     await enrolment(AMA, SCHOOL_A, "B7", "2026-01-05");
     await enrolment(KOFI, SCHOOL_A, "B7", "2026-02-01");
     await q("update public.questions set duplicate_group_id = 'fractions-set-1' where id in ($1,$2)", [Q(2), Q(3)]);
-    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive"]) await flag(k, true);
+    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive", "flags.league_time_to_finish"]) await flag(k, true);
     await q("select pg_sleep(0.03)");
   }, 60_000);
 
@@ -281,6 +283,27 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     emit("league_metrics_for(learner): what it discloses beside the figures", md(figures, ["learner", "d_rows_in_range", "d_excluded_rows", "d_flagged_rows", "d_rows_without_attempt_link"]));
   });
 
+  it("time to finish: each answer's gap to the previous one, by the database clock, clamped to 1 to 300 seconds, and what a learner reads of it", async () => {
+    const ESI = U(3);
+    await enrolment(ESI, SCHOOL_A, "B7", "2026-01-05");
+    await q("insert into public.attempts(id, assessment_id, assignment_id, student_user_id, status, started_at) values ($1,$2,$3,$4,'in_progress','2026-03-10T10:00:00Z')", [AT(3), AS(1), ASG(1), ESI]);
+    const stamps: [number, string, number][] = [[1, "2026-03-10T10:00:09Z", 2], [2, "2026-03-10T10:00:24Z", 4], [3, "2026-03-10T10:06:24Z", 8]];            // question 4 is never reached
+    for (const [qn, at, secs] of stamps)
+      await q("insert into public.responses(id, attempt_id, assignment_id, question_id, selected_answer, response_seconds, answered_at) values ($1,$2,$3,$4,'A',$5,$6::timestamptz)", [R(3, qn), AT(3), ASG(1), Q(qn), secs, at]);
+    expect(await submit(ESI, 3)).toMatchObject({ ok: true });
+    const t = await q<any>(`select l.question_id, t.measured, t.seconds, t.raw_gap_seconds, t.client_seconds, t.floor_seconds, t.cap_seconds from quizbox_league.question_ttf t
+      join quizbox_league.evidence_ledger l on l.id = t.ledger_id where t.attempt_id = $1 order by l.question_id`, [AT(3)]);
+    const rows = t.map((r) => ({ question: `Q${[1, 2, 3, 4].find((k) => Q(k) === r.question_id)}`, ...r }));
+    expect(rows.map((r) => [r.question, r.measured, r.seconds, r.raw_gap_seconds, r.client_seconds])).toEqual([["Q1", "SERVER_GAP", 9, 9, 2], ["Q2", "SERVER_GAP", 15, 15, 4], ["Q3", "SERVER_GAP", 300, 360, 8], ["Q4", "NONE", null, null, null]]);
+    emit("question_ttf, Esi's assignment attempt (one row per ledger row; Q3's gap of 360 s is stored as 300 and the raw gap is kept; Q4 was never reached)", md(rows, ["question", "measured", "seconds", "raw_gap_seconds", "client_seconds", "floor_seconds", "cap_seconds"]));
+    await as(ESI);
+    const f = await rpc<any>("select public.league_time_for($1)", [ESI]);
+    await db.exec("reset role");
+    expect(f.overall).toEqual({ timed_answers: 3, total_seconds: 324, mean_seconds: 108, median_seconds: 15 });
+    const one = { learner: "Esi", ...f.overall, at_cap: f.disclosure.at_cap, at_floor: f.disclosure.at_floor, unanswered_rows: f.disclosure.unanswered_rows, answered_without_time: f.disclosure.answered_without_time };
+    emit("league_time_for(learner): what Esi reads of it", md([one], ["learner", "timed_answers", "total_seconds", "mean_seconds", "median_seconds", "at_cap", "at_floor", "unanswered_rows", "answered_without_time"]));
+  });
+
   it("the enrolment history these rows copied from: one current row per learner, dates half-open", async () => {
     const en = await q<any>("select learner_user_id, institution_id, level_code, valid_from::text as valid_from, valid_to::text as valid_to, verification, source, end_reason from quizbox_league.learner_enrolments order by learner_user_id");
     expect(en.length).toBeGreaterThanOrEqual(2);
@@ -293,7 +316,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     if (process.env.GUIDE_DUMP) await (await import("node:fs")).promises.writeFile(process.env.GUIDE_DUMP, out.join("\n"), "utf8");
     const guide = read("docs/academic-league/ALGORITHM_GUIDE.md").replace(/\*\*/g, "");
     const rows = out.flatMap((t) => t.split("\n").filter((l) => l.startsWith("| ")).slice(1));                                 // the data rows: after the header (the separator does not start with "| ")
-    expect(rows.length).toBe(26);
+    expect(rows.length).toBe(31);
     for (const r of rows) if (!/\d{2}:\d{2}:\d{2}\.\d{3}Z/.test(r)) expect(guide, r).toContain(r);                              // the one row dated by the run itself (the submit time) is not compared
   });
 });
