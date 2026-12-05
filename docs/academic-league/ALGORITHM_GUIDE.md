@@ -432,7 +432,7 @@ How to read it: Ama's 40% is 2 marks of 5 (the question worth 2 marks was right,
 | OD-14 | Smallest cohort for showing any ranking | At least 10 learners with enough evidence (recommendation) | Ranking display |
 | OD-15 | How repeated questions are credited | First answer per family | 11.2 step 2 |
 | OD-16 | How `ASSISTED` and `UNKNOWN` evidence counts | Independent only | 11.2 step 1 |
-| OD-21 | Defaults taken for the descriptive metrics (slice G): only `EXCLUDED` rows are left out, `FLAGGED` rows are kept and disclosed; days are UTC; sessions are submitted attempts only | As stated | 11.1 |
+| OD-21 | Defaults taken for the descriptive metrics (slice G): only `EXCLUDED` rows are left out, `FLAGGED` rows are kept and disclosed; days are UTC; sessions are submitted attempts only | As stated; **confirmed by the owner on 2026-12-05** | 11.1 |
 | OD-18 | Who approves policies and weights | Creator sets a quiz's own parameters; the formula stays platform policy (reading to be confirmed) | 11.9 |
 | OD-20 | The subject formula | Proposal 11.2 to 11.6, numbers accepted 2026-12-04 | All of section 11 |
 | Decided | OD-17 unanswered is graded 0; OD-19 the system generates blueprints from topics and quantity only; C-14 learners under 18 appear as first name plus initial with parent or teacher consent | built (OD-17) / specified | 5.2, 11.2 |
