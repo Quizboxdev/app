@@ -89,6 +89,10 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "Administrators can see which answers would count toward a ranking under a scoring policy, and why each other answer does not (assisted, not a counted source, not independent, not a verified enrolment, a repeat of the same question). A learner can see the same for their own answers. The scoring policy also accepts four more settings. No score or ranking uses it yet.",
     off: "The eligibility functions are closed. Nothing else changes." },
 
+  { key: "flags.league_scoring_mastery", name: "Academic League: subject mastery and QMI", area: "Teachers and classes", kind: "feature", requires: ["flags.league_hierarchy", "flags.league_evidence_ledger", "flags.league_scoring_policy", "flags.league_scoring_eligibility"],
+    on: "Administrators can see the quiz blueprint of a scoring policy (how many questions each topic contributes) and, for a learner, the sample of answers that would count, each subject's accuracy with its coverage, and the overall mastery index when every subject is complete. A learner can see the same for themselves. Nothing is stored or ranked and no screen shows a score yet.",
+    off: "The mastery functions are closed. Nothing else changes." },
+
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",
     on: "People can start a Coin purchase.", off: "Buying Coins is closed. Balances are kept and can still be spent." },
