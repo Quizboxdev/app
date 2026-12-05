@@ -49,6 +49,7 @@ Three rules hold everywhere:
 | A failure in the League can never block a learner | Live writers run in one exception block; a failure is logged and swallowed, the learner's save or submission goes through | `ledger_live_failures`, `league_ledger_live_status()` |
 | An approved policy never changes, and no one approves their own | A database trigger refuses any update or delete of an approved or rejected policy version (`LG_POLICY_IMMUTABLE`); the administrator who drafted or edited a version cannot approve it (`LG_SELF_APPROVAL`) | `policy_version_guard`, `league_policy_approve`; section 11.2B |
 | Every answer has a stated reason for counting or not | One function, `eligibility_rows`, returns for every ledger row the first reason that stops it, or none; the tests prove each reason and their order, and the result is shown for any learner and any version before approval | `quizbox_league.eligibility_rows`, `league_eligibility_preview`; section 11.2C |
+| A subject score never hides missing evidence | A subject's mastery is empty unless its coverage reaches the policy's threshold; the accuracy is always shown with the questions and topics behind it; QMI is empty unless every required subject is official and the weights add to 100 | `quizbox_league.mastery_subject_rows`, `league_mastery_preview`; section 11.2D |
 | No browser can read the tables | `revoke all` on the schema and every table; row-level security on; tests check the grants | tests on every migration |
 
 ## 3. Layer 1: the hierarchy (BUILT, Phase 01)
@@ -219,9 +220,9 @@ The family is **read when asked, not stored**, so a duplicate found later counts
 
 The view `quizbox_league.evidence_with_attempt` gives each ledger row its attempt, assessment and assignment (or challenge attempt), computed from `source_ref`: a 36-character id is a response (`RESPONSE`), `uuid:uuid` is an attempt and question pair (`PAIR`, an unanswered question or a challenge answer); anything else reads as no link. This is how an auditor goes from a figure to the attempt behind it, and how a later rule can keep an attempt's unanswered rows together with its answered rows.
 
-## 11. Layer 9: figures, scores, indices and ranking (11.1, 11.2B, 11.2C and 11.6 BUILT, the rest SPECIFIED, Phase 03)
+## 11. Layer 9: figures, scores, indices and ranking (11.1, 11.2B, 11.2C, 11.2D, 11.3, 11.4 and 11.6 BUILT, the rest SPECIFIED, Phase 03)
 
-> **Only 11.1 (descriptive figures), 11.2B (the policy that will hold the parameters), 11.2C (which evidence counts) and 11.6 (time to finish a question) are built. 11.1 and 11.6 describe; neither is a score, 11.2B holds rules, not results, and 11.2C says which answers may count but counts none. Nothing else in this section produces a figure yet, and no score, index or rank exists.** The numbers marked [ ] are policy parameters: they live in a versioned, approved, immutable scoring policy (11.2B), never in code. No policy is seeded, and no figure reads one yet (slices J to L). The owner accepted these defaults on 2026-12-04 (`PHASE_03_SCOPE.md` 5.1, 5.2, 5A). Where a number is still a proposal it says so.
+> **Only 11.1 (descriptive figures), 11.2B (the policy that holds the parameters), 11.2C (which evidence counts), 11.2D with 11.3 and 11.4 (the counted sample, subject mastery and QMI) and 11.6 (time to finish a question) are built. 11.1 and 11.6 describe; 11.2B holds rules, 11.2C says which answers may count, and 11.2D computes subject mastery and QMI on request for one learner, an administrator preview or a count: **nothing is stored, ranked or shown to a learner yet** (stored results are slice L, ranking keys slice L, screens later phases).** The numbers marked [ ] are policy parameters: they live in a versioned, approved, immutable scoring policy (11.2B), never in code. No policy is seeded, and only the slice J readers (11.2D) read one. The owner accepted these defaults on 2026-12-04 (`PHASE_03_SCOPE.md` 5.1, 5.2, 5A). Where a number is still a proposal it says so.
 
 ### 11.1 Descriptive metrics (plan 8.1 and 8.2) (BUILT, slice G, flag `flags.league_scoring_descriptive`)
 
@@ -257,8 +258,8 @@ Every percentage is returned with its denominator (`marks_available`, `answered_
 
 1. **Candidate evidence:** ledger rows that are eligible (integrity not `FLAGGED` or `EXCLUDED`), from the sources and qualities the policy accepts (OD-07), independent only (OD-16 default), **including `UNANSWERED` rows graded 0** (OD-17). **Built: section 11.2C.**
 2. **One answer per question family**, the first (OD-15 default). **Built: section 11.2C.**
-3. **Topics:** the subject's required topics for the learner's level, `n` of them (`n ≤ 50`; a policy for a subject with more is refused at approval). **Quota per topic** `q = ⌊50 ÷ n⌋`; the remainder `r = 50 − n·⌊50 ÷ n⌋` goes one each to the `r` topics with the most available questions. Example: `n = 8` gives six topics of 6 and two of 7 (6·6 + 2·7 = 50).
-4. **Per topic**, the counted questions are the most recent first answers, up to that topic's quota. The sample is at most **[50]** questions.
+3. **Topics:** the subject's required topics, `n` of them (`n ≤ 50`; a policy for a subject with more is refused at approval). **Quota per topic** `q = ⌊50 ÷ n⌋`; the remainder `r = 50 − n·⌊50 ÷ n⌋` goes one each to the `r` topics with the most available questions. Example: `n = 8` gives six topics of 6 and two of 7 (6·6 + 2·7 = 50). **Built: section 11.2D** (with every topic below the subject, since no list of required topics per level exists).
+4. **Per topic**, the counted questions are the most recent first answers, up to that topic's quota. The sample is at most **[50]** questions. **Built: section 11.2D.**
 
 ### 11.2B The scoring policy: parameters, quotas, approval (BUILT, slice H, flag `flags.league_scoring_policy`)
 
@@ -351,7 +352,46 @@ So the first **answered** row counts; an `UNANSWERED` row counts only when the l
 
 **Limits, stated plainly.** With the defaults **no answer counts today**: every row the adapters wrote so far has independence `UNKNOWN` (section 5.5), and the default has no cut-off date. That is the honest result of OD-16; a policy that sets `unknown_independence_before` counts older evidence, and independence recorded from now on counts without it. The family rule is the question bank's duplicate groups (section 9), nothing semantic. Tested on isolated PostgreSQL with stand-in tables; the real question bank, real enrolments and real evidence were not exercised. How many counted answers a learner has per subject and topic (the quota) is slice J.
 
-### 11.3 Accuracy, coverage and the official subject score
+### 11.2D The counted sample, subject mastery and QMI (BUILT, slice J, flag `flags.league_scoring_mastery`)
+
+Four functions read the evidence through the rule of 11.2C and the policy of 11.2B and work out, **on request and storing nothing**, what a learner's counted sample is and what it gives. `league_mastery_for(learner, period, code, date)` (the learner, an administrator or a guardian with consent; anyone else, or no policy in force, gets null), `league_mastery_preview(version, learner, period)` (administrators; any version, a draft included, with what approval would still refuse), `league_mastery_blueprint(version)` (administrators) and `league_mastery_report(version, period)` (administrators; counts only). The formula is `PHASE_03_SCOPE.md` 5A; the defaults I took are OD-25.
+
+**1. The blueprint (OD-19, the system generates it).** A required subject's topics are the nodes of type topic below it, at any depth (the rule of 11.2B); a topic belongs to the **nearest** required subject above it, and a ledger row belongs to the **nearest topic at or above its curriculum node**. With `n` topics and a sample of `c = sample_cap`:
+
+```
+q = ⌊ c ÷ n ⌋        r = c − n × q        the r topics with the MOST available questions in the bank get  q + 1,  the others  q        (ties: the lower topic id)
+available questions of a topic = distinct families of questions that are active and approved or validated
+```
+
+The quota depends on the bank, **never on the learner**: every learner of a subject faces the same blueprint. `league_mastery_blueprint` shows each topic's quota and bank, how much of the sample the bank could ever fill (`reachable_coverage_pct`) and whether that reaches the threshold: **a subject whose bank cannot fill a topic's quota can never be official**, and the owner should know before ranking anyone on it.
+
+**2. The sample.** Per topic, the **most recent** rows that count (11.2C: first answer of a family, unanswered rows graded 0) up to the topic's quota. A counted row that is older than the quota allows is `OVER_QUOTA`; a row whose node is missing, outside the required subjects or above topic level is `NOT_IN_A_REQUIRED_TOPIC` and never in a sample. Both are counted in the answer (`evidence`), so nothing is dropped silently.
+
+**3. Accuracy and coverage, always together.**
+
+```
+A = Σ marks awarded ÷ Σ marks available over the sample × 100          at score_decimals, half away from zero; empty when nothing is available
+V = counted in the sample ÷ Σ of the topic quotas × 100
+subject mastery = A  when  V ≥ coverage_threshold_pct  (status OFFICIAL);  otherwise status PROVISIONAL and mastery is empty
+```
+
+A provisional subject still shows its accuracy, the questions counted out of the required number and the topics covered out of all, for example "75 over 4 of 8 questions, 3 of 4 topics" (12.6E). It is **never** multiplied by its coverage, and **missing evidence is never a zero**.
+
+**4. QMI.**
+
+```
+QMI = Σ over required subjects of ( weight_s × mastery_s ) ÷ 100          weights are percentages; mastery_s is the figure as shown (already rounded); the result is rounded at score_decimals
+```
+
+QMI is `OFFICIAL` only when **every** required subject is official **and** the weights add to 100 (a draft that does not shows `weights_sum`); otherwise `PROVISIONAL`, its value is empty and `missing_subjects` names the subjects that are not official. Using the rounded subject figures means a reader can reproduce the QMI from the numbers on the page: with weights 5 and 95, subject masteries 0 and 62.5 shown at no decimals as 0 and 63, the QMI is 0.95 × 63 = 59.85, shown as **60** (using 62.5 unrounded it would be 59.375, shown as 59); the test pins this.
+
+**5. Time, for the ranking keys of slice L; never part of a score.** For each row of the sample the stored raw gap (11.6) is clamped **again** to the policy's `time_floor_seconds` and `time_cap_seconds`, so the time is a function of the evidence and the policy and a later approved policy can re-read old rows. Per subject: `timed_answers`, `total_seconds`, `mean_seconds` (total ÷ timed) and `completed_at` (the latest row of the sample); for QMI: the sum of the subjects' total seconds and the latest `completed_at`, the latter only when it is official. Answers with no time (unanswered, challenge answers) are left out of the figures and disclosed through `timed_answers`. Two learners with the same answers and different times have the same score.
+
+**Fixture of the plan (5A.5), reproduced by the test** with `sample_cap` 50 over ten topics (quota 5 each): X and Y each have 41 marks of 50, A = **82.00**, V = 100%, official, with 1900 and 1550 seconds (38 and 31 s a question); Z has 30 counted answers over 6 topics, 28 marks of 30: accuracy **93.33**, V = **60%**, `PROVISIONAL`, "30 of 50 questions, 6 of 10 topics", no mastery. The order of X and Y (Y first, on time) is the ranking key of slice L.
+
+**Who can read it, and the limits.** Same access as 11.2C. Tested on isolated PostgreSQL with stand-in `curriculum_nodes` and `questions`: the real curriculum tree, the real bank and real evidence were not exercised (R-33). The quota reads the bank at the time of evaluation, so a bank change can move a remainder: stored results (slice L) will record the blueprint they used. With the defaults of 11.2C no answer counts today, so **no learner has a mastery or a QMI yet**. Nested required subjects (one inside another) use the nearest, so the number of topics can differ from the count slice H guards at approval (it only ever counts more, which is the safe side).
+
+### 11.3 Accuracy, coverage and the official subject score (BUILT, slice J: section 11.2D)
 
 ```
 A  (accuracy)  =  Σ marks_awarded in the sample  ÷  Σ marks_available in the sample          × 100
@@ -363,15 +403,15 @@ otherwise                    PROVISIONAL: shown as "A over N of 50 questions, k 
 
 A provisional figure is **never** multiplied by coverage to make it look lower: missing evidence is not a demonstrated zero. The highest place needs the full 50-question benchmark and the highest accuracy on it.
 
-### 11.4 Overall index (QMI)
+### 11.4 Overall index (QMI) (BUILT, slice J: section 11.2D)
 
 ```
-QMI = Σ over required subjects of ( weight_s × subject_mastery_s ),      Σ weight_s = 100  (checked at policy approval)
+QMI = Σ over required subjects of ( weight_s × subject_mastery_s ) ÷ 100,      Σ weight_s = 100  (checked at policy approval; weights are percentages)
 ```
 
-QMI is official only when every required subject is official; otherwise PROVISIONAL, with the missing subjects named. *Illustration (invented numbers):* weights 40, 30, 30 and subject scores 82, 75, 90 give 0.4·82 + 0.3·75 + 0.3·90 = 32.8 + 22.5 + 27 = **82.3**. The existing practice mastery score (`mastery_records`) is a different thing and is never called QMI (decision C-08).
+QMI is official only when every required subject is official; otherwise PROVISIONAL, with the missing subjects named. *Illustration (invented numbers):* weights 40, 30, 30 and subject scores 82, 75, 90 give (40·82 + 30·75 + 30·90) ÷ 100 = (3280 + 2250 + 2700) ÷ 100 = **82.3**. The existing practice mastery score (`mastery_records`) is a different thing and is never called QMI (decision C-08).
 
-### 11.5 Ranking key
+### 11.5 Ranking key (SPECIFIED, slice L; its inputs are built in 11.2D)
 
 Equal scores are separated in this order, and only this order: (1) score at **[2]** decimals, higher first; (2) **mean time to finish** over the counted questions, lower first (for QMI, the sum of the subjects' total counted time); (3) the date the counted set was completed, earlier first; (4) still equal: **shared rank**. **Time never changes a score.** Proposed safeguards (5.2 point 3): one tie-break only, a per-question cap, server-measured time, and an accommodation flag that removes time from the tie-break for a learner.
 
@@ -407,7 +447,7 @@ growth (percentage points) = current comparable mastery − baseline comparable 
 
 Refused across incompatible grades, curricula or conditions. QPI (practice), QCI (competition) and QCOI (coverage) are reported separately and never merged into QMI.
 
-### 11.8 Worked fixture for the sample (A, V, ranking)
+### 11.8 Worked fixture for the sample (A, V, ranking) (the scores are reproduced by the slice J test; the ranking is slice L)
 
 | Learner | Counted | Marks | A | Topics covered | V | Mean time | Result |
 |---|---|---|---|---|---|---|---|
@@ -417,7 +457,7 @@ Refused across incompatible grades, curricula or conditions. QPI (practice), QCI
 
 ### 11.9 Governance (11.2B BUILT; stored results slice L and the methodology page slice M SPECIFIED)
 
-Approved policies are immutable and need two administrators (11.2B, built); which evidence a policy lets count is stated in 11.2C (built). A published score will carry its **policy id and fingerprint** and a **fingerprint of its input evidence**; a recomputation writes a **new revision** and never overwrites (slice L); a human-readable methodology page will state every rule above (plan 8.6, slice M). **Who sets what (OD-18, reading confirmed by the owner on 2026-12-05):** the creator of a quiz or competition sets that quiz's own subjects, topics, size and weights, and they feed that quiz's own result and class view; the formula, its limits and the comparability rules are platform policy; a quiz feeds the **official** market ranking only if its parameters fall inside the active platform policy (the required topics, the 50-question sample and equal topic quotas).
+Approved policies are immutable and need two administrators (11.2B, built); which evidence a policy lets count is stated in 11.2C (built); how the counted sample, subject mastery and QMI are worked out is stated in 11.2D (built, nothing stored). A published score will carry its **policy id and fingerprint** and a **fingerprint of its input evidence**; a recomputation writes a **new revision** and never overwrites (slice L); a human-readable methodology page will state every rule above (plan 8.6, slice M). **Who sets what (OD-18, reading confirmed by the owner on 2026-12-05):** the creator of a quiz or competition sets that quiz's own subjects, topics, size and weights, and they feed that quiz's own result and class view; the formula, its limits and the comparability rules are platform policy; a quiz feeds the **official** market ranking only if its parameters fall inside the active platform policy (the required topics, the 50-question sample and equal topic quotas).
 
 ## 12. Worked example with real records (sample data, produced by the SQL)
 
@@ -617,6 +657,51 @@ The same answers under it:
 
 How to read it: Ama's Q1, Q2 and Q4 count; **Q3 is a copy of Q2** (the same duplicate group, section 9) and Q2 was answered, so Q3 is a repeat even though it is a blank. Kofi's Q1 was changed after feedback and is `ASSISTED`, so it never counts; Q2 counts; Q3 is the copy of the answered Q2, a repeat; Q4 counts as an unanswered question with 0 marks. Ama has three counted answers out of four and Kofi two out of four.
 
+#### 12.6E Subject mastery and QMI: a blueprint of 8 questions, three learners (section 11.2D)
+
+A policy with a sample of 8 questions and two required subjects: Mathematics (weight 60, four topics) and English (weight 40, three topics). Every learner's answers are independent assignment answers and the policy accepts them. Esi answered everything and re-answered one Mathematics question (Number), Yaw only Mathematics, Efua half of Mathematics.
+
+league_mastery_blueprint(version): the topics of each required subject and the quota of each, for a sample of 8 (English: 8 over 3 topics is 3, 3 and 2; the remainder goes to the topics with the most questions in the bank):
+
+| subject | weight | topic | bank_families | quota |
+|---|---|---|---|---|
+| Mathematics | 60 | Algebra | 3 | 2 |
+| Mathematics | 60 | Data | 3 | 2 |
+| Mathematics | 60 | Geometry | 3 | 2 |
+| Mathematics | 60 | Number | 3 | 2 |
+| English | 40 | Grammar | 4 | 3 |
+| English | 40 | Reading | 5 | 3 |
+| English | 40 | Writing | 2 | 2 |
+
+league_mastery_preview(version, learner): each learner's subjects (mastery is empty unless the subject is OFFICIAL; the accuracy and the counts are always shown)
+
+| learner | subject | weight | status | mastery | accuracy_pct | counted | coverage_pct | topics | seconds |
+|---|---|---|---|---|---|---|---|---|---|
+| Esi | Mathematics | 60 | OFFICIAL | 87.5 | 87.5 | 8 of 8 | 100 | 4 of 4 | 160 |
+| Esi | English | 40 | OFFICIAL | 75 | 75 | 8 of 8 | 100 | 3 of 3 | 240 |
+| Yaw | Mathematics | 60 | OFFICIAL | 100 | 100 | 8 of 8 | 100 | 4 of 4 | 0 |
+| Yaw | English | 40 | PROVISIONAL | null | null | 0 of 8 | 0 | 0 of 3 | 0 |
+| Efua | Mathematics | 60 | PROVISIONAL | null | 75 | 4 of 8 | 50 | 3 of 4 | 0 |
+| Efua | English | 40 | PROVISIONAL | null | null | 0 of 8 | 0 | 0 of 3 | 0 |
+
+the QuizBox Mastery Index of each learner (official only when every required subject is OFFICIAL and the weights add to 100)
+
+| learner | status | value | weights_sum | missing | total_seconds |
+|---|---|---|---|---|---|
+| Esi | OFFICIAL | 82.5 | 100 | none | 400 |
+| Yaw | PROVISIONAL | null | 100 | English | 0 |
+| Efua | PROVISIONAL | null | 100 | Mathematics, English | 0 |
+
+where each learner's rows went (Esi's first answer in Number was wrong and older, so only the latest two of her three answers there are in the sample)
+
+| learner | rows | eligible | in_sample | over_quota | not_in_a_required_topic | not_eligible |
+|---|---|---|---|---|---|---|
+| Esi | 17 | 17 | 16 | 1 | 0 | 0 |
+| Yaw | 8 | 8 | 8 | 0 | 0 | 0 |
+| Efua | 4 | 4 | 4 | 0 | 0 | 0 |
+
+How to read it: the blueprint is the same for every learner. **Esi** has 8 of 8 in each subject, so both are official: 87.5 in Mathematics (7 of 8 marks) and 75 in English (6 of 8), and QMI = (60 × 87.5 + 40 × 75) ÷ 100 = (5250 + 3000) ÷ 100 = **82.5**. Her 17 rows give 16 in the sample, because her older wrong answer in Number lies beyond that topic's quota of 2 and is `OVER_QUOTA`: it is kept in the ledger and shown here, but it does not count. **Yaw** is official in Mathematics (100) but has no English evidence, so English is provisional with no mastery and **QMI is empty**: his 100 is never averaged with a zero for English. **Efua** answered 4 of the 8 required Mathematics questions in 3 of 4 topics: her accuracy is 75, but with coverage 50% (below the threshold) the subject is provisional and shows no mastery, and QMI is empty with both subjects missing.
+
 ## 13. Open decisions that change a figure
 
 | ID | Question | Assumed until decided | Affects |
@@ -631,8 +716,9 @@ How to read it: Ama's Q1, Q2 and Q4 count; **Q3 is a copy of Q2** (the same dupl
 | OD-18 | Who sets parameters and who approves policies | Creators set their own quiz's subjects, topics, size and weights (they feed that quiz's own result); the formula, limits and comparability are platform policy; a quiz feeds the official ranking only inside the active policy; **two administrators** approve a policy version, one drafts and a different one approves. **Reading and approval rule confirmed by the owner on 2026-12-05** | 11.2B, 11.9 |
 | OD-23 | Defaults taken for the policy tables (slice H): a subject's topics are every descendant of type topic at any depth; one open draft per policy; the drafter may withdraw their own draft; the time floor may be 0; levels and subjects are required only at approval; a policy can be retired from today onward; any market member can read the applying policy | As stated; awaiting confirmation | 11.2B |
 | OD-24 | Defaults taken for the eligibility rules (slice I): an answer nobody reviewed is not blocked (only `FLAGGED`, `EXCLUDED` and `INELIGIBLE` block); only `VERIFIED` enrolments count; an answer that is a repeat is judged inside the market and the period asked for; an answered row beats an earlier unanswered row of the same family; a row with no question in the bank cannot count; the cut-off date is read in UTC and the cut-off day itself is not "before"; with no cut-off date no `UNKNOWN`-independence answer counts, so nothing written so far counts until independence is recorded or a cut-off is set | As stated; awaiting confirmation | 11.2C |
-| OD-20 | The subject formula | Proposal 11.2 to 11.6, numbers accepted 2026-12-04 | All of section 11 |
-| Decided | OD-17 unanswered is graded 0; OD-19 the system generates blueprints from topics and quantity only; C-14 learners under 18 appear as first name plus initial with parent or teacher consent | built (OD-17) / specified | 5.2, 11.2 |
+| OD-20 | The subject formula | Proposal 11.2 to 11.6, numbers accepted 2026-12-04; 5A.4 confirmed 2026-12-05; the sample, accuracy, coverage and QMI (5A.1 to 5A.3, 5A.5) built in slice J (11.2D) and awaiting the owner's check of the defaults in OD-25 | All of section 11 |
+| OD-25 | Defaults taken for subject mastery and QMI (slice J): a subject's topics are every topic below it (nearest required subject wins); a row belongs to its nearest topic; the quota depends on the bank (active, approved or validated, distinct families), never the learner; the remainder goes to the topics with the biggest bank, ties by topic id; the sample is the most recent counted rows per topic; time is re-clamped to the policy bounds; QMI is the weighted mean of the subject figures **as shown** (rounded) and is empty unless every subject is official and the weights add to 100; nothing is stored | As stated; awaiting confirmation | 11.2D |
+| Decided | OD-17 unanswered is graded 0; OD-19 the system generates blueprints from topics and quantity only (built in slice J, 11.2D); C-14 learners under 18 appear as first name plus initial with parent or teacher consent | built (OD-17) / specified | 5.2, 11.2 |
 
 ## 14. Switches and the order to turn them on
 
@@ -649,8 +735,8 @@ All flags are in `platform_settings` (key `flags.<name>`, default `false`), show
 | 7 | `flags.league_scoring_descriptive` | the descriptive metrics of section 11.1 | 4 |
 | 8 | `flags.league_time_to_finish` | deriving and reading the time of each answer (section 11.6); the live derivation also needs flag 6 to have ledger rows to work on | 4 |
 | 9 | `flags.league_scoring_policy` | creating, drafting, approving and reading scoring policies (section 11.2B). Nothing reads a policy yet, so turning it on changes no figure | 1 |
-
 | 10 | `flags.league_scoring_eligibility` | reading which evidence counts (section 11.2C) and the four extra policy parameters. Nothing scores anyone yet, so turning it on changes no figure | 1, 4 and 9 |
+| 11 | `flags.league_scoring_mastery` | computing a counted sample, subject mastery and QMI on request (section 11.2D). Nothing is stored, ranked or shown to a learner, so turning it on changes no figure anyone sees | 1, 4, 9 and 10 |
 
 Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of these has been switched on in Preview or Production at the time of writing.**
 
@@ -663,7 +749,8 @@ Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of th
 - The derived times (section 11.6) come from database stamps on stand-in tables; real traffic, the extra work per submission and the real curriculum tree's node types were not exercised (R-30).
 - The scoring policy (section 11.2B) was tested with stand-in `curriculum_nodes`, `academic_levels` and `profiles`; the real curriculum tree, and the rule for which topics are required at a level, were not exercised. No policy exists and none is read by anything yet.
 - The eligibility rules (section 11.2C) were tested with stand-in tables and the question bank's duplicate groups as stand-ins; the real bank, real enrolments and real evidence were not exercised (R-32). With the defaults no answer counts until independence is recorded or a cut-off date is set.
-- No score, index, ranking, badge or screen exists yet. Section 11 is mostly a specification.
+- Subject mastery and QMI (section 11.2D) were tested with stand-in `curriculum_nodes` and `questions`; the real curriculum tree, the real bank (and so the real quotas) and real evidence were not exercised (R-33). The quota follows the bank at the time of evaluation. With the defaults of 11.2C no answer counts today, so no learner has a mastery or QMI yet. Nothing is stored.
+- No stored score, ranking, badge or screen exists yet. Section 11 is mostly a specification.
 
 ## 16. Keeping this guide true (rule for every contributor)
 
@@ -685,3 +772,4 @@ A new slice that adds a table must list it with its columns, constraints, who wr
 | 2026-12-05 | slice G1 (time to finish) | Section 11.6 now BUILT with its rules, limits and the confirmed formula 5A.4; flag `flags.league_time_to_finish` in section 14; defaults OD-22 in section 13; sample records 12.6B from the test; section 15 updated |
 | 2026-12-05 | slice H (scoring policy tables) | New section 11.2B BUILT (parameters, quota formula, approval by two administrators, immutability, fingerprint, effective dates); 11.9 updated; OD-18 confirmed and OD-23 added in section 13; flag `flags.league_scoring_policy` in section 14; sample records 12.6C from the test; sections 2 and 15 updated |
 | 2026-12-05 | slice I (which evidence counts) | New section 11.2C BUILT (four policy parameters, the eight reasons in order, the repeat rule with its formula, scope, who can read it); 11.2 steps 1 and 2 point to it; OD-07, OD-15 and OD-16 confirmed and OD-24 added in section 13; flag `flags.league_scoring_eligibility` in section 14; sample records 12.6D from the test; sections 2, 9, 11.9 and 15 updated |
+| 2026-12-05 | slice J (sample, subject mastery and QMI) | New section 11.2D BUILT (blueprint and quota, sample, accuracy and coverage, QMI, time re-clamp, the 5A.5 fixture, limits); 11.2 steps 3 and 4, 11.3, 11.4 and 11.5 updated; OD-25 added and OD-19 and OD-20 updated in section 13; flag `flags.league_scoring_mastery` in section 14; sample records 12.6E from the test; sections 2 and 15 updated |

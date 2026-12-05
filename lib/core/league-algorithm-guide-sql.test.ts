@@ -21,7 +21,8 @@ const METRICS = "supabase/migrations/20261204210000_league_descriptive_metrics.s
 const TTF = "supabase/migrations/20261204220000_league_question_ttf.sql";
 const POLICY = "supabase/migrations/20261204230000_league_scoring_policy.sql";
 const ELIGIBILITY = "supabase/migrations/20261205010000_league_scoring_eligibility.sql";
-const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS, TTF, POLICY, ELIGIBILITY];
+const MASTERY = "supabase/migrations/20261205020000_league_subject_mastery.sql";
+const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS, TTF, POLICY, ELIGIBILITY, MASTERY];
 
 const GH = id(1001);
 const ADMIN = id(1), ADMIN2 = id(2), STAFF = id(11), GUARDIAN = id(12);
@@ -69,7 +70,7 @@ const base = `
 
 const sources = `
   create type public.attempt_status as enum ('in_progress','submitted','expired');
-  create table public.questions(id uuid primary key, curriculum_node_id uuid, duplicate_group_id text);
+  create table public.questions(id uuid primary key, curriculum_node_id uuid, duplicate_group_id text, status text default 'active', validation_status text default 'approved');
   create table public.question_versions(id uuid primary key, question_id uuid, version_no integer);
   create table public.assessments(id uuid primary key, reference_type text, competition_snapshot_id uuid);
   create table public.assessment_questions(id uuid primary key default gen_random_uuid(), assessment_id uuid, question_id uuid, marks_snapshot numeric default 1, question_version_snapshot integer);
@@ -186,7 +187,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     await enrolment(AMA, SCHOOL_A, "B7", "2026-01-05");
     await enrolment(KOFI, SCHOOL_A, "B7", "2026-02-01");
     await q("update public.questions set duplicate_group_id = 'fractions-set-1' where id in ($1,$2)", [Q(2), Q(3)]);
-    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive", "flags.league_time_to_finish", "flags.league_scoring_policy", "flags.league_scoring_eligibility"]) await flag(k, true);
+    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive", "flags.league_time_to_finish", "flags.league_scoring_policy", "flags.league_scoring_eligibility", "flags.league_scoring_mastery"]) await flag(k, true);
     await q("select pg_sleep(0.03)");
   }, 60_000);
 
@@ -383,6 +384,60 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     emit("the four eligibility parameters of that version", md(shown, ["key", "value"]));
   });
 
+  it("subject mastery and QMI: a blueprint of 8 questions, three learners, and what each reads", async () => {
+    const today: string = (await q<any>("select ((now() at time zone 'UTC')::date)::text as d"))[0].d;
+    const call = async (user: string, sql: string, params: unknown[] = []) => { await as(user); try { return await rpc<any>(sql, params); } finally { await db.exec("reset role"); } };
+    const MS = id(9900), ES = id(9901), MT = ["", id(9911), id(9912), id(9913), id(9914)], ET = ["", id(9921), id(9922), id(9923)];
+    await q("insert into public.curriculum_nodes values ($1,null,'subject','Mathematics'),($2,null,'subject','English')", [MS, ES]);
+    for (let n = 1; n <= 4; n++) await q("insert into public.curriculum_nodes values ($1,$2,'topic',$3)", [MT[n], MS, ["", "Number", "Algebra", "Geometry", "Data"][n]]);
+    for (let n = 1; n <= 3; n++) await q("insert into public.curriculum_nodes values ($1,$2,'topic',$3)", [ET[n], ES, ["", "Reading", "Grammar", "Writing"][n]]);
+    let bq = 0;
+    const bank = async (node: string, n: number) => { for (let i = 0; i < n; i++) { bq += 1; await q("insert into public.questions(id, curriculum_node_id) values ($1,$2)", [id(30000 + bq), node]); } };
+    for (let n = 1; n <= 4; n++) await bank(MT[n], 3);
+    await bank(ET[1], 5); await bank(ET[2], 4); await bank(ET[3], 2);
+    const ESI = U(11), YAW = U(12), EFUA = U(13);
+    name(ESI, "Esi"); name(YAW, "Yaw"); name(EFUA, "Efua");
+    for (const l of [ESI, YAW, EFUA]) { await q("insert into public.profiles(id, role, status, primary_market_id) values ($1,'user','active',$2)", [l, GH]); await enrolment(l, SCHOOL_A, "B7", "2026-01-05"); }
+    let k = 0;
+    const give = async (learner: string, node: string, pattern: string, secs?: number) => {
+      for (let i = 0; i < pattern.length; i++) {
+        k += 1; const qid = id(31000 + k), ref = `mastery-${k}`;
+        await q("insert into public.questions(id) values ($1)", [qid]);
+        const outcome = ({ C: "CORRECT", W: "INCORRECT", U: "UNANSWERED" } as Record<string, string>)[pattern[i]];
+        await q("select quizbox_league.ledger_append($1::uuid,'ASSIGNMENT',$2,$3::timestamptz,$4,$5::numeric,1,$6::uuid,null,$7::uuid,null,'INDEPENDENT','CONTROLLED')",
+          [learner, ref, new Date(Date.UTC(2026, 1, 10, 10, i)).toISOString(), outcome, outcome === "CORRECT" ? 1 : 0, qid, node]);
+        if (secs !== undefined && outcome !== "UNANSWERED") {
+          const lid = (await q<any>("select id from quizbox_league.evidence_ledger where source_ref = $1", [ref]))[0].id;
+          await q("insert into quizbox_league.question_ttf(ledger_id, attempt_id, measured, seconds, raw_gap_seconds, floor_seconds, cap_seconds) values ($1,$2,'SERVER_GAP',$3,$3,1,300)", [lid, id(1), secs]);
+        }
+      }
+    };
+    await give(ESI, MT[1], "WCC", 20); await give(ESI, MT[2], "CC", 20); await give(ESI, MT[3], "CW", 20); await give(ESI, MT[4], "CC", 20);
+    await give(ESI, ET[1], "CCC", 30); await give(ESI, ET[2], "CCW", 30); await give(ESI, ET[3], "CW", 30);
+    for (let n = 1; n <= 4; n++) await give(YAW, MT[n], "CC");
+    await give(EFUA, MT[1], "CC"); await give(EFUA, MT[2], "C"); await give(EFUA, MT[3], "W");
+    const pol = (await call(ADMIN, "select public.league_policy_create($1,'mastery-sample','Mastery sample')", [GH])).policy_id as string;
+    const v = await call(ADMIN, "select public.league_policy_draft($1,$2::jsonb,$3::date,null)", [pol, JSON.stringify({ sample_cap: 8, level_codes: ["B7"], required_subjects: [{ subject_node_id: MS, weight: 60 }, { subject_node_id: ES, weight: 40 }] }), today]);
+    await call(ADMIN2, "select public.league_policy_approve($1,null)", [v.version_id]);
+    const bp = await call(ADMIN, "select public.league_mastery_blueprint($1)", [v.version_id]);
+    expect(bp.problems).toEqual([]);
+    const rowsB = bp.subjects.flatMap((s: any) => s.topic_detail.map((t: any) => ({ subject: s.title, weight: s.weight, topic: t.title, bank_families: t.bank_families, quota: t.quota })));
+    expect(rowsB.map((r: any) => r.quota)).toEqual([2, 2, 2, 2, 3, 3, 2]);   // Mathematics 2 each; English: Grammar 3, Reading 3, Writing 2
+    emit("league_mastery_blueprint(version): the topics of each required subject and the quota of each, for a sample of 8 (English: 8 over 3 topics is 3, 3 and 2; the remainder goes to the topics with the most questions in the bank)", md(rowsB, ["subject", "weight", "topic", "bank_families", "quota"]));
+    const read = async (learner: string) => call(ADMIN, "select public.league_mastery_preview($1,$2,null)", [v.version_id, learner]);
+    const [esi, yaw, efua] = [await read(ESI), await read(YAW), await read(EFUA)];
+    const sub = (r: any, t: string) => r.subjects.find((s: any) => s.title === t);
+    expect(sub(esi, "Mathematics")).toMatchObject({ status: "OFFICIAL", mastery: 87.5 }); expect(sub(esi, "English")).toMatchObject({ status: "OFFICIAL", mastery: 75 });
+    expect(esi.qmi).toMatchObject({ status: "OFFICIAL", value: 82.5, total_seconds: 400 });
+    expect(yaw.qmi).toMatchObject({ status: "PROVISIONAL", value: null }); expect(sub(efua, "Mathematics")).toMatchObject({ status: "PROVISIONAL", accuracy_pct: 75, counted_questions: 4, topics_covered: 3 });
+    const subjRows = [] as any[];
+    for (const [who, r] of [["Esi", esi], ["Yaw", yaw], ["Efua", efua]] as const) for (const s of r.subjects) subjRows.push({ learner: who, subject: s.title, weight: s.weight, status: s.status, mastery: s.mastery, accuracy_pct: s.accuracy_pct, counted: `${s.counted_questions} of ${s.required_questions}`, coverage_pct: s.coverage_pct, topics: `${s.topics_covered} of ${s.topics}`, seconds: s.time.total_seconds });
+    emit("league_mastery_preview(version, learner): each learner's subjects (mastery is empty unless the subject is OFFICIAL; the accuracy and the counts are always shown)", md(subjRows, ["learner", "subject", "weight", "status", "mastery", "accuracy_pct", "counted", "coverage_pct", "topics", "seconds"]));
+    const missing = (r: any) => r.qmi.missing_subjects.map((id_: string) => r.subjects.find((s: any) => s.subject_node_id === id_).title).join(", ") || "none";
+    emit("the QuizBox Mastery Index of each learner (official only when every required subject is OFFICIAL and the weights add to 100)", md([esi, yaw, efua].map((r, i) => ({ learner: ["Esi", "Yaw", "Efua"][i], status: r.qmi.status, value: r.qmi.value, weights_sum: r.qmi.weights_sum, missing: missing(r), total_seconds: r.qmi.total_seconds })), ["learner", "status", "value", "weights_sum", "missing", "total_seconds"]));
+    emit("where each learner's rows went (Esi's first answer in Number was wrong and older, so only the latest two of her three answers there are in the sample)", md([esi, yaw, efua].map((r, i) => ({ learner: ["Esi", "Yaw", "Efua"][i], ...r.evidence })), ["learner", "rows", "eligible", "in_sample", "over_quota", "not_in_a_required_topic", "not_eligible"]));
+  });
+
   it("the enrolment history these rows copied from: one current row per learner, dates half-open", async () => {
     const en = await q<any>("select learner_user_id, institution_id, level_code, valid_from::text as valid_from, valid_to::text as valid_to, verification, source, end_reason from quizbox_league.learner_enrolments order by learner_user_id");
     expect(en.length).toBeGreaterThanOrEqual(2);
@@ -395,7 +450,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     if (process.env.GUIDE_DUMP) await (await import("node:fs")).promises.writeFile(process.env.GUIDE_DUMP, out.join("\n"), "utf8");
     const guide = read("docs/academic-league/ALGORITHM_GUIDE.md").replace(/\*\*/g, "");
     const rows = out.flatMap((t) => t.split("\n").filter((l) => l.startsWith("| ")).slice(1));                                 // the data rows: after the header (the separator does not start with "| ")
-    expect(rows.length).toBe(61);
+    expect(rows.length).toBe(80);
     for (const r of rows) if (!/\d{2}:\d{2}:\d{2}\.\d{3}Z/.test(r)) expect(guide, r).toContain(r);                              // the one row dated by the run itself (the submit time) is not compared
   });
 });
