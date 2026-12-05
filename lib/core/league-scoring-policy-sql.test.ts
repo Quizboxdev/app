@@ -559,6 +559,14 @@ describe("slice H: the scoring policy", () => {
   });
 
   describe("retiring a policy", () => {
+    it("records who retired a policy, and audits a rejection", async () => {
+      const policy = await mkPolicy(); const v = await draft(ADMIN, policy, P(), D(3));
+      await reject(ADMIN2, v.version_id, "numbers not agreed");
+      expect((await q<any>("select count(*)::int n from public.audit_logs where action = 'league.policy_reject' and entity_id = $1", [policy]))[0].n).toBe(1);
+      await retire(ADMIN3, policy, D(5), "closing it");
+      expect((await q<any>("select retired_by from quizbox_league.scoring_policies where id = $1", [policy]))[0].retired_by).toBe(ADMIN3);
+    });
+
     it("stops it applying from the date, keeps every version, and refuses new drafts and pending approvals", async () => {
       const policy = await mkPolicy(); const code = await codeOf(policy); const v = await approved(policy, 1);
       const pending = await draft(ADMIN, policy, P(), D(20));
