@@ -163,7 +163,11 @@ with c(v, k, o) as (values
   ('20261204190000','f','public.league_revision_report'),
   ('20261204210000','f','quizbox_league.require_descriptive_on'),
   ('20261204210000','f','quizbox_league.descriptive_metrics'),
-  ('20261204210000','f','public.league_metrics_for')), r as (
+  ('20261204210000','f','public.league_metrics_for'),
+  ('20261204220000','t','quizbox_league.question_ttf'),
+  ('20261204220000','f','quizbox_league.require_time_on'),
+  ('20261204220000','f','public.league_time_status'),
+  ('20261204220000','f','public.league_question_time_stats')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null
