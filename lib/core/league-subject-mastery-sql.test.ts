@@ -518,6 +518,7 @@ describe("slice J: counted sample, subject mastery and QMI", () => {
       const u = L(); await fullMath(u, "WW", "WW", "WW", "WW"); await fullEng(u, "CCC", "CCW", "WW");   // Mathematics 0, English 5 of 8 = 62.5, shown as 63
       const r = await go(u, v.version);
       expect(subj(r, ENG).mastery).toBe(63); expect(subj(r, MATH).mastery).toBe(0);
+      expect(subj(r, ENG).accuracy_pct).toBe(63);   // the accuracy is rounded at the policy's decimals too, not at two
       expect(r.qmi.value).toBe(60);   // 0.95 x 63 = 59.85, not 0.95 x 62.5 = 59.375
     });
 
@@ -695,6 +696,100 @@ describe("slice J: counted sample, subject mastery and QMI", () => {
       const w = L(); await fullMath(w); await fullEng(w);
       await ev(U(5), "ASSIGNMENT", "elsewhere-1", { node: M[1] });
       expect(await mp(ADMIN, main.version, U(1), P1)).toEqual(first);
+    });
+  });
+
+  // Cases found by mutation testing: each one pins a rule that a changed copy of the migration used to get away with.
+  describe("rules pinned after mutation testing", () => {
+    let nid = 9950;
+    const nodeId = () => { nid += 1; return id(nid); };
+    // A subject with its own topics, so the shared fixture is never touched. Returns the subject and the topics, lowest id first.
+    const subject = async (types: string[] = ["topic"]) => {
+      const s = nodeId(); await q("insert into public.curriculum_nodes values ($1,null,'subject',$2)", [s, `Subject ${nid}`]);
+      const t: string[] = [];
+      for (const ty of types) { const n = nodeId(); await q("insert into public.curriculum_nodes values ($1,$2,$3,$4)", [n, s, ty, `Topic ${nid}`]); t.push(n); }
+      return { s, t };
+    };
+    const one = (s: string, cap = 8) => rawVersion(P({ sample_cap: cap, required_subjects: [{ subject_node_id: s, weight: 100 }] }));
+    // An answer with marks of its own, for a node
+    const evm = async (learner: string, ref: string, at: string, awarded: number, available: number, node: string) =>
+      q("select quizbox_league.ledger_append($1::uuid,'ASSIGNMENT',$2,$3::timestamptz,$4,$5::numeric,$6::numeric,$7::uuid,null,$8::uuid,null,'INDEPENDENT','CONTROLLED')",
+        [learner, ref, at, awarded > 0 ? "CORRECT" : "INCORRECT", awarded, available, await newQ(), node]);
+
+    it("reads a node type whatever its case: a topic typed TOPIC is a topic", async () => {
+      const { s, t } = await subject(["TOPIC", "Topic"]);
+      const b = subj(await bp(ADMIN, await one(s)), s);
+      expect(b.topics).toBe(2); expect((b.topic_detail as any[]).map((x) => x.topic_node_id).sort()).toEqual([...t].sort());
+    });
+
+    it("counts a question with a blank duplicate group as a family of its own, however blank", async () => {
+      const { s, t } = await subject();
+      await newQ({ node: t[0], group: "" }); await newQ({ node: t[0], group: "" }); await newQ({ node: t[0], group: "   " }); await newQ({ node: t[0], group: "g" }); await newQ({ node: t[0], group: "g" });
+      expect(topic(subj(await bp(ADMIN, await one(s)), s), t[0]).bank_families).toBe(4);   // three blank ones and one pair
+    });
+
+    it("counts only approved or validated questions: a draft, a rejected one and one with no status are not available", async () => {
+      const { s, t } = await subject();
+      await newQ({ node: t[0] }); await newQ({ node: t[0], validation: "draft" }); await newQ({ node: t[0], validation: "rejected" }); await newQ({ node: t[0], validation: null });
+      expect(topic(subj(await bp(ADMIN, await one(s)), s), t[0]).bank_families).toBe(1);
+    });
+
+    it("counts the questions of a topic wherever they sit below it, a learning indicator included", async () => {
+      const { s, t } = await subject();
+      const ind = nodeId(); await q("insert into public.curriculum_nodes values ($1,$2,'learning_indicator','Indicator')", [ind, t[0]]);
+      await newQ({ node: t[0] }); await newQ({ node: ind }); await newQ({ node: ind });
+      expect(topic(subj(await bp(ADMIN, await one(s)), s), t[0]).bank_families).toBe(3);
+    });
+
+    it("gives the remainder by the size of the bank, not by the order of the ids: banks of 2, 4 and 5 over a sample of 8 are 2, 3 and 3", async () => {
+      const { s, t } = await subject(["topic", "topic", "topic"]);
+      await bank(t[0], 2); await bank(t[1], 4); await bank(t[2], 5);
+      const b = subj(await bp(ADMIN, await one(s)), s);
+      expect([t[0], t[1], t[2]].map((n) => topic(b, n).quota)).toEqual([2, 3, 3]);
+    });
+
+    it("keeps the answer with the highest ledger id when answers share the same instant", async () => {
+      const { s, t } = await subject(); await bank(t[0], 3);
+      const u = L(); const at = "2026-03-01T09:00:00Z";
+      await evm(u, "tie-1", at, 1, 4, t[0]); await evm(u, "tie-2", at, 2, 4, t[0]); await evm(u, "tie-3", at, 4, 4, t[0]);
+      const marks = (await q<any>("select marks_awarded::int m, id from quizbox_league.evidence_ledger where source_ref like 'tie-%' order by id desc")).map((r) => r.m as number);
+      const r = await mp(ADMIN, await one(s, 2), u);   // a sample of 2: the two highest ids
+      expect(topic(subj(r, s), t[0]).marks_awarded).toBe(marks[0] + marks[1]);
+      expect(r.evidence).toMatchObject({ in_sample: 2, over_quota: 1 });
+    });
+
+    it("counts an answer whose time was never measured as an answer without a time, not as the shortest one", async () => {
+      const { s, t } = await subject(); await bank(t[0], 2);
+      const u = L(); const refs = await ans(u, t[0], "CC");
+      await q("insert into quizbox_league.question_ttf(ledger_id, attempt_id, measured, seconds, raw_gap_seconds, floor_seconds, cap_seconds) values ($1,$2,'NONE',null,null,1,300)", [await lid(refs[0]), id(1)]);
+      await ttf(refs[1], 40);
+      const m = subj(await mp(ADMIN, await one(s, 2), u), s);
+      expect(m.counted_questions).toBe(2); expect(m.time).toEqual({ timed_answers: 1, total_seconds: 40, mean_seconds: 40 });
+    });
+
+    it("is not official, and does not fail, when the counted answers carry no marks at all", async () => {
+      const { s, t } = await subject(); await bank(t[0], 1);
+      const u = L(); await evm(u, "zero-1", AT1, 0, 0, t[0]);
+      const m = subj(await mp(ADMIN, await one(s, 1), u), s);
+      expect(m).toMatchObject({ status: "PROVISIONAL", mastery: null, accuracy_pct: null, counted_questions: 1, marks_available: 0 });
+    });
+
+    it("leaves a topic with no quota out of everything: its answers add no coverage, no topic, no time and no date", async () => {
+      // ten topics and a sample of 8: eight topics get 1 question and two get none (equal banks: the highest ids lose)
+      const { s, t } = await subject(Array(10).fill("topic"));
+      for (const n of t) await bank(n, 2);
+      const b = subj(await bp(ADMIN, await one(s, 8)), s);
+      const zero = t.filter((n) => topic(b, n).quota === 0); expect(zero).toHaveLength(2);
+      const u = L(); const base = new Date("2026-04-01T09:00:00Z").getTime();
+      let i = 0; const refs: string[] = [];
+      for (const n of t.filter((x) => !zero.includes(x))) { refs.push(...await ans(u, n, "C", { at: new Date(base + i * 3_600_000).toISOString(), secs: 10 })); i += 1; }
+      const last = new Date(base + (i - 1) * 3_600_000).toISOString();
+      await ans(u, zero[0], "W", { at: new Date(base + 99 * 3_600_000).toISOString(), secs: 100 });   // later than everything, in a topic with no quota
+      const r = await mp(ADMIN, await one(s, 8), u); const m = subj(r, s);
+      expect(m).toMatchObject({ status: "OFFICIAL", mastery: 100, counted_questions: 8, topics_covered: 8, marks_awarded: 8, marks_available: 8 });
+      expect(m.time).toEqual({ timed_answers: 8, total_seconds: 80, mean_seconds: 10 });
+      expect(new Date(m.completed_at).toISOString()).toBe(last);
+      expect(r.evidence).toMatchObject({ rows: 9, in_sample: 8, over_quota: 1 });
     });
   });
 });
