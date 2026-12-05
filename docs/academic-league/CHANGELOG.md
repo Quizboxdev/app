@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-05, Phase 04 scope note (documentation only, nothing is built)
+
+Added: `PHASE_04_SCOPE.md` (the nine plan tests placed in slices N to Q; what the hierarchy, the evidence and the remediation flow already give and do not give), two proposed decisions in the decision register (OD-29, the thresholds for sufficient evidence and verified; OD-30, indicators that share a question) and four risks (R-37 to R-40). No migration, no code, no flag. Slice O waits for the owner's answer on OD-29; slice N does not.
+
 ## 2026-12-05, Phase 03 slice M mutation checks (tests only, nothing changes in the database or the app)
 
 Added: five tests to `lib/core/league-scoring-review-sql.test.ts` (now 30) and a stronger assertion in the content-check test. 93 deliberate breakages of the migration and its rollback were tried; 17 first survived. Thirteen were real gaps and are now caught: dropping the content problems, comparing with a result of another version, period or baseline, comparing with the oldest revision instead of the newest, ignoring a changed status or value when the inputs are the same, counting provisional learners as official, showing reason counts for indices that have none, dropping the version number or the baseline from the answer, listing blueprint subjects in the wrong order, and losing the empty search path. Four are equivalent and left alone: the dry run's own market filter on the ledger (a period belongs to one market, so the period filter already does the work), the untimed count for QCOI (the aggregate already hides it), the growth counted-answers key (null for growth either way) and the extra revoke from `anon` (revoking from `public` already covers it). Not applied anywhere.
