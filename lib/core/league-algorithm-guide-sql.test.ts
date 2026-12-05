@@ -1,0 +1,283 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PGlite } from "@electric-sql/pglite";
+import { id, read } from "./interschool-fixture";
+
+
+// Academic League: the worked example behind docs/academic-league/ALGORITHM_GUIDE.md. The whole chain (Phase 01, the ledger, the adapters, the live writers, question families, the independence capture and
+// unanswered questions) is applied unchanged on isolated PostgreSQL, two learners do two attempts, and the records the guide prints are read back and asserted. public.attempts, responses, assessments and the other
+// source tables are STAND-INS with only the columns the migrations read (see league-ledger-unanswered-sql.test.ts); the real functions and tables are NOT exercised. The guide says so.
+
+const FOUNDATION = "supabase/migrations/20261204100000_league_hierarchy_foundation.sql";
+const BACKFILL = "supabase/migrations/20261204110000_league_enrolment_backfill.sql";
+const SYNC = "supabase/migrations/20261204120000_league_enrolment_sync.sql";
+const LEDGER = "supabase/migrations/20261204140000_league_evidence_ledger.sql";
+const ADAPTERS = "supabase/migrations/20261204150000_league_ledger_adapters.sql";
+const LIVE_CHALLENGE = "supabase/migrations/20261204160000_league_ledger_live_challenge.sql";
+const LIVE_ATTEMPTS = "supabase/migrations/20261204170000_league_ledger_live_attempts.sql";
+const REVISIONS = "supabase/migrations/20261204190000_league_response_revisions.sql";
+const MIGRATION = "supabase/migrations/20261204200000_league_ledger_unanswered.sql";
+const QUESTION_FAMILIES = "supabase/migrations/20261204180000_league_question_families.sql";
+const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION];
+
+const GH = id(1001);
+const ADMIN = id(1), STAFF = id(11), GUARDIAN = id(12);
+const SCHOOL_A = id(201), SCHOOL_B = id(202);
+const U = (n: number) => id(500 + n);
+const Q = (n: number) => id(9000 + n), NODE = (n: number) => id(9200 + n), QV1 = id(9101), QV2 = id(9102);
+const AS = (n: number) => id(7500 + n), ASG = (n: number) => id(7600 + n), AT = (n: number) => id(7700 + n), R = (attempt: number, qn: number) => id(8000 + attempt * 10 + qn);
+const SNAP = id(7900);
+
+const base = `
+  create role anon; create role authenticated; create role service_role; create schema auth;
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+  grant usage on schema auth, public to anon, authenticated, service_role; grant execute on function auth.uid() to anon, authenticated, service_role;
+  create table public.profiles(id uuid primary key, role text, status text, primary_market_id uuid, default_market_id uuid);
+  create table public.markets(id uuid primary key, name text);
+  create table public.user_market_memberships(user_id uuid, market_id uuid, active boolean default true);
+  create table public.academic_levels(code text primary key, sequence_no integer, is_active boolean default true);
+  create table public.institutions(id uuid primary key, name text, region text, district text, status text default 'active', verified_at timestamptz);
+  create table public.institution_memberships(institution_id uuid, user_id uuid, role text, status text);
+  create table public.classes(id uuid primary key, institution_id uuid, grade_code text);
+  create table public.school_directory(id uuid primary key, institution_id uuid);
+  create table public.student_profiles(id uuid primary key, user_id uuid unique, institution_id uuid, school_directory_id uuid, grade text, grade_code text, status text default 'active',
+    archived_at timestamptz, erased_at timestamptz, created_at timestamptz default now());
+  create table public.class_memberships(class_id uuid, student_user_id uuid, status text default 'active', joined_at timestamptz default now());
+  create table public.student_level_history(student_id uuid, to_level text, promotion_status text default 'promoted', promoted_at timestamptz default now());
+  create table public.account_relationships(source_user_id uuid, target_user_id uuid, status text, can_view_progress boolean, consent_status text, valid_from timestamptz default now() - interval '1 day', valid_until timestamptz);
+  create table public.audit_logs(id uuid primary key default gen_random_uuid(), actor_user_id uuid, action text, entity_type text, entity_id uuid, status text, details jsonb, created_at timestamptz default now());
+  create table public.platform_settings(key text not null, value jsonb not null, description text, scope_type text not null default 'global', scope_id uuid);
+  create schema quizbox_core;
+  create function quizbox_core.audit(p_action text,p_entity_type text,p_entity uuid,p_details jsonb default '{}') returns void language sql security definer set search_path='' as $$
+    insert into public.audit_logs(actor_user_id,action,entity_type,entity_id,status,details) values(auth.uid(),p_action,p_entity_type,p_entity,'pass',coalesce(p_details,'{}')) $$;
+  create function quizbox_core.setting(p_key text,p_scope_type text default 'global',p_scope uuid default null) returns jsonb language sql stable security definer set search_path='' as $$
+    select coalesce((select value from public.platform_settings where key=p_key and scope_type=p_scope_type and scope_id is not distinct from p_scope), (select value from public.platform_settings where key=p_key and scope_type='global')) $$;
+  create function quizbox_core.flag(p_key text,p_scope_type text default 'global',p_scope uuid default null) returns boolean language sql stable security definer set search_path='' as $$ select coalesce(quizbox_core.setting(p_key,p_scope_type,p_scope)='true'::jsonb,false) $$;
+  create function quizbox_core.relationship_allows(p_source uuid,p_target uuid,p_perm text) returns boolean language sql stable security definer set search_path='' as $$
+    select p_perm = 'can_view_progress' and exists(select 1 from public.account_relationships r where r.source_user_id=p_source and r.target_user_id=p_target and r.status='active'
+      and r.valid_from<=now() and (r.valid_until is null or r.valid_until>now()) and r.consent_status in ('granted','not_required') and r.can_view_progress) $$;
+  create function public.qb_challenge_admin() returns boolean language sql stable security definer set search_path='' as $$ select exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('admin','owner') and p.status='active') $$;
+  insert into public.markets values ('${GH}','Ghana');
+  insert into public.academic_levels values ('B7',7,true),('B8',8,true),('B9',9,true);
+  insert into public.institutions(id,name,region,district,verified_at) values ('${SCHOOL_A}','School A','Greater Accra','Ablekuma',now()),('${SCHOOL_B}','School B','Greater Accra','Ablekuma',now());
+  insert into public.profiles(id, role, status) values ('${ADMIN}','admin','active'),('${STAFF}','user','active'),('${GUARDIAN}','user','active');
+  insert into public.institution_memberships values ('${SCHOOL_A}','${STAFF}','teacher','active');
+`;
+
+const sources = `
+  create type public.attempt_status as enum ('in_progress','submitted','expired');
+  create table public.questions(id uuid primary key, curriculum_node_id uuid, duplicate_group_id text);
+  create table public.question_versions(id uuid primary key, question_id uuid, version_no integer);
+  create table public.assessments(id uuid primary key, reference_type text, competition_snapshot_id uuid);
+  create table public.assessment_questions(id uuid primary key default gen_random_uuid(), assessment_id uuid, question_id uuid, marks_snapshot numeric default 1, question_version_snapshot integer);
+  create table public.assignments(id uuid primary key, assessment_id uuid, mode text default 'ASSESSMENT');
+  create table public.assignment_question_versions(id uuid primary key default gen_random_uuid(), assignment_id uuid, question_id uuid, question_version integer, marks numeric default 1);
+  create table public.attempts(id uuid primary key, assessment_id uuid, assignment_id uuid, allocation_id uuid, scheduled_assignment_id uuid, student_user_id uuid, status public.attempt_status default 'in_progress', submitted_at timestamptz, score numeric);
+  create table public.responses(id uuid primary key, attempt_id uuid, assignment_id uuid, question_id uuid, selected_answer text, selected_value jsonb, is_correct boolean, marks_awarded numeric default 0,
+    response_seconds integer default 0, answered_at timestamptz default now(), unique (attempt_id, question_id));
+  create table public.challenge_questions(id uuid primary key, source_question_id uuid);
+  create table public.challenge_attempts(id uuid primary key, user_id uuid, submitted_at timestamptz, score integer, expired boolean default false);
+  create table public.challenge_responses(attempt_id uuid, question_id uuid, chosen_index smallint, is_correct boolean not null);
+  create function public.qb_submit_attempt(p_attempt uuid) returns jsonb language plpgsql security definer set search_path = '' as $f$
+  declare a public.attempts; r record; v_score numeric := 0; ok boolean;
+  begin
+    select * into a from public.attempts where id = p_attempt and student_user_id = auth.uid() for update;
+    if not found then raise exception 'NOT_FOUND' using errcode = 'P0002'; end if;
+    if a.status::text = 'submitted' then return jsonb_build_object('ok', true, 'already_submitted', true); end if;
+    for r in select rs.id, rs.selected_answer, rs.selected_value, coalesce(aq.marks_snapshot, 1) as m from public.responses rs
+               left join public.assessment_questions aq on aq.assessment_id = a.assessment_id and aq.question_id = rs.question_id where rs.attempt_id = a.id loop
+      continue when nullif(btrim(coalesce(r.selected_answer, '')), '') is null and r.selected_value is null;       -- unanswered: the row is not touched
+      ok := coalesce(r.selected_answer = 'A', false) or coalesce(r.selected_value ->> 'v' = 'right', false);
+      update public.responses set is_correct = ok, marks_awarded = case when ok then r.m else 0 end where id = r.id;
+      if ok then v_score := v_score + r.m; end if;
+    end loop;
+    update public.attempts set submitted_at = now(), score = v_score where id = a.id;                              -- first update: status is still in_progress
+    update public.attempts set status = 'submitted' where id = a.id;                                               -- second update: the status
+    return jsonb_build_object('ok', true, 'score', v_score);
+  end $f$;
+  create function public.qb_complete_attempt(p_attempt uuid) returns jsonb language plpgsql security definer set search_path = '' as $f$
+  begin
+    return public.qb_submit_attempt(p_attempt);
+  exception when others then
+    return jsonb_build_object('ok', false, 'status', 400, 'error', sqlerrm);
+  end $f$;
+  grant execute on function public.qb_complete_attempt(uuid) to authenticated;
+`;
+
+let db: PGlite;
+const as = async (user: string | null) => {
+  await db.exec("reset role");
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)", [user ?? ""]);
+  await db.exec(user ? "set role authenticated" : "set role anon");
+};
+const q = async <T = any>(sql: string, params: unknown[] = []) => { await db.exec("reset role"); return (await db.query<T>(sql, params)).rows; };
+const rpc = async <T = any>(sql: string, params: unknown[] = []) => Object.values((await db.query<Record<string, unknown>>(sql, params)).rows[0] ?? {})[0] as T;
+const err = async (sql: string, params: unknown[], message: RegExp) => { await expect(db.query(sql, params)).rejects.toThrow(message); };
+const flag = async (key: string, on: boolean) => { await q("update public.platform_settings set value=$2::jsonb where key=$1", [key, on ? "true" : "false"]); };
+const enrolment = (learner: string, school: string, level: string, from: string) => q(
+  `insert into quizbox_league.learner_enrolments(learner_user_id, market_id, institution_id, level_code, valid_from, verification, source) values ($1,$2,$3,$4,$5,'VERIFIED','ADMIN')`, [learner, GH, school, level, from]);
+
+// An attempt with its answers: [question number, selected_answer, selected_value, seconds]. Nothing is graded here: the submission does that.
+type Answer = [number, string | null, unknown, number?];
+const setup = async (attempt: number, learner: string, assessment: number, answers: Answer[], opts: { assignment?: string; allocation?: string; status?: string } = {}) => {
+  await q("insert into public.attempts(id, assessment_id, assignment_id, allocation_id, student_user_id, status) values ($1,$2,$3,$4,$5,$6::public.attempt_status)",
+    [AT(attempt), AS(assessment), opts.assignment ?? null, opts.allocation ?? null, learner, opts.status ?? "in_progress"]);
+  for (const [qn, sel, val, secs] of answers)
+    await q("insert into public.responses(id, attempt_id, assignment_id, question_id, selected_answer, selected_value, response_seconds, answered_at) values ($1,$2,$3,$4,$5,$6::jsonb,$7,'2026-03-10T10:00:00Z')",
+      [R(attempt, qn), AT(attempt), opts.assignment ?? null, Q(qn), sel, val === undefined ? null : JSON.stringify(val), secs ?? 0]);
+};
+const submit = async (learner: string, attempt: number) => { await as(learner); const r = await rpc<any>("select public.qb_complete_attempt($1)", [AT(attempt)]); await db.exec("reset role"); return r; };
+
+// Assessments: 1 teacher assignment in mode ASSESSMENT (assignment 1), 2 teacher assignment in mode PRACTICE (assignment 2), 3 self practice, 4 mock exam, 5 sponsor competition (it also says SELF_PRACTICE:
+// the competition snapshot must win), 6 scheduled assignment (an attempt with an allocation and NO assignment), 7 a kind the reader does not know (REMEDIATION).
+// Every assessment has questions 1 to 4, 1 mark each, except assessment 1: question 1 is worth 2 marks and was graded against question version 2, while the assignment's own list says 1 mark and version 1.
+const seed = async () => {
+  for (let n = 1; n <= 4; n++) await q("insert into public.questions(id, curriculum_node_id) values ($1,$2)", [Q(n), n === 4 ? null : NODE(n)]);
+  await q("insert into public.question_versions values ($1,$2,1),($3,$2,2)", [QV1, Q(1), QV2]);
+  const refs: [number, string | null, string | null][] = [[1, "ASSIGNMENT", null], [2, "ASSIGNMENT", null], [3, "SELF_PRACTICE", null], [4, "MOCK_EXAM", null], [5, "SELF_PRACTICE", SNAP], [6, "SCHEDULED_ASSIGNMENT", null], [7, "REMEDIATION", null]];
+  for (const [n, ref, snap] of refs) {
+    await q("insert into public.assessments values ($1,$2,$3)", [AS(n), ref, snap]);
+    for (let qn = 1; qn <= 4; qn++) await q("insert into public.assessment_questions(assessment_id, question_id, marks_snapshot, question_version_snapshot) values ($1,$2,$3,$4)",
+      [AS(n), Q(qn), n === 1 && qn === 1 ? 2 : 1, n === 1 && qn === 1 ? 2 : null]);
+  }
+  await q("insert into public.assignments values ($1,$2,'ASSESSMENT'),($3,$4,'PRACTICE')", [ASG(1), AS(1), ASG(2), AS(2)]);
+  await q("insert into public.assignment_question_versions(assignment_id, question_id, question_version, marks) values ($1,$2,1,1),($1,$3,null,1),($1,$4,null,1),($1,$5,null,1)", [ASG(1), Q(1), Q(2), Q(3), Q(4)]);
+};
+
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec(base); await db.exec(sources);
+  for (const f of CHAIN) await db.exec(read(f));
+  for (let n = 1; n <= 4; n++) await q("insert into public.profiles(id, role, status, primary_market_id) values ($1,'user','active',$2)", [U(n), GH]);
+  await seed();
+  await flag("flags.league_hierarchy", true);
+}, 60_000);
+afterAll(async () => { await db.close(); });
+
+
+// ---------------------------------------------------------------------------------------------------------------------------------- the worked example
+// Two learners, one school, one academic period. Ama (B7, School A) does a teacher assignment worth 5 marks: question 1 right (2 marks), question 2 wrong, question 3 left blank, question 4 never reached.
+// Kofi (B7, School A) does a self practice: question 1 right at first and then CHANGED after the feedback, question 2 right, questions 3 and 4 never reached.
+// Every record the guide shows in section 12 is read from this run; if the SQL changes, this test fails and the guide must change with it.
+const NAMES: Record<string, string> = {};
+const name = (uuid: string, label: string) => { NAMES[uuid] = label; return uuid; };
+const label = (v: unknown): string => {
+  if (v === null || v === undefined) return "null";
+  if (v instanceof Date) return v.toISOString().replace(".000Z", "Z");
+  const s = String(v);
+  return s.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, (m) => NAMES[m] ?? m);
+};
+const md = (rows: any[], cols: string[]) => [`| ${cols.join(" | ")} |`, `|${cols.map(() => "---").join("|")}|`, ...rows.map((r) => `| ${cols.map((c) => label(r[c])).join(" | ")} |`)].join("\n");
+const out: string[] = [];
+const emit = (title: string, text: string) => { out.push(`#### ${title}\n\n${text}\n`); };
+const AMA = U(1), KOFI = U(2);
+
+describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => {
+  beforeAll(async () => {
+    name(AMA, "Ama"); name(KOFI, "Kofi"); name(GH, "Ghana"); name(SCHOOL_A, "School A"); name(ADMIN, "Administrator");
+    for (let n = 1; n <= 4; n++) { name(Q(n), `Q${n}`); name(NODE(n), `topic ${n}`); }
+    name(AS(1), "assessment 1"); name(AS(3), "assessment 3"); name(ASG(1), "assignment 1"); name(AT(1), "attempt A1"); name(AT(2), "attempt K1");
+    for (const [at, who] of [[1, "A1"], [2, "K1"]] as const) for (let n = 1; n <= 4; n++) name(R(at, n), `response ${who}-Q${n}`);
+    await q("insert into quizbox_league.academic_periods(market_id, academic_year, term, starts_on, ends_on) values ($1,'2026',1,'2026-01-05','2026-04-03')", [GH]);
+    await enrolment(AMA, SCHOOL_A, "B7", "2026-01-05");
+    await enrolment(KOFI, SCHOOL_A, "B7", "2026-02-01");
+    await q("update public.questions set duplicate_group_id = 'fractions-set-1' where id in ($1,$2)", [Q(2), Q(3)]);
+    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions"]) await flag(k, true);
+    await q("select pg_sleep(0.03)");
+  }, 60_000);
+
+  it("Ama: an assignment attempt becomes four ledger rows, two right or wrong and two unanswered, with her enrolment and the period copied on the evidence date", async () => {
+    await setup(1, AMA, 1, [[1, "A", undefined, 7], [2, "B", undefined, 12], [3, null, undefined]], { assignment: ASG(1) });
+    expect(await submit(AMA, 1)).toEqual({ ok: true, score: 2 });
+    const rows = await q<any>(`select l.source_ref, l.source, l.occurred_at, l.question_id, l.outcome, l.marks_awarded, l.marks_available, l.response_seconds, l.independence, l.evidence_quality,
+        l.institution_id, l.level_code, l.enrolment_verification, p.academic_year || ' T' || p.term as period
+      from quizbox_league.evidence_ledger l left join quizbox_league.academic_periods p on p.id = l.period_id where l.learner_user_id = $1 order by l.question_id`, [AMA]);
+    expect(rows).toHaveLength(4);
+    expect(rows.map((r) => [r.outcome, Number(r.marks_awarded), Number(r.marks_available)])).toEqual([["CORRECT", 2, 2], ["INCORRECT", 0, 1], ["UNANSWERED", 0, 1], ["UNANSWERED", 0, 1]]);
+    expect(rows.map((r) => r.independence)).toEqual(["UNKNOWN", "UNKNOWN", "UNKNOWN", "UNKNOWN"]);                              // answered before the capture was switched on, or nothing observed
+    expect(rows.every((r) => r.evidence_quality === "CONTROLLED" && r.source === "ASSIGNMENT" && r.level_code === "B7" && r.institution_id === SCHOOL_A)).toBe(true);
+    expect(rows.map((r) => r.response_seconds)).toEqual([7, 12, null, null]);                                                   // the screen's own timer, as sent; none for a question not answered
+    expect(rows.slice(0, 3).every((r) => r.period === "2026 T1")).toBe(true);                                                  // the answers were given on 2026-03-10, inside term 1
+    expect(rows[3].period).toBeNull();                                                                                          // the missing question is dated by the submission (today), outside term 1
+    emit("evidence_ledger, Ama's assignment attempt (columns shown; every row is also unique on source + source_ref)",
+      md(rows, ["source_ref", "source", "occurred_at", "question_id", "outcome", "marks_awarded", "marks_available", "response_seconds", "independence", "evidence_quality", "institution_id", "level_code", "enrolment_verification", "period"]));
+  });
+
+  it("Kofi: a practice answer changed after feedback is kept as a revision and labelled ASSISTED; the untouched answer is INDEPENDENT", async () => {
+    await q("select pg_sleep(0.03)");
+    await setup(2, KOFI, 3, [[1, "A", undefined, 9], [2, "A", undefined, 15]]);
+    await q("update public.responses set answered_at = now() where attempt_id = $1", [AT(2)]);
+    await q("select pg_sleep(0.03)");
+    await q("update public.responses set is_correct = true, marks_awarded = 1 where attempt_id = $1", [AT(2)]);                  // the instant feedback of a practice attempt grades the answer
+    await q("update public.responses set selected_answer = 'B', is_correct = null where id = $1", [R(2, 1)]);                    // the learner answers question 1 again, which resets the grade
+    await q("select pg_sleep(0.03)");
+    const rev = await q<any>("select response_id, attempt_id, question_id, first_is_correct, revisions from quizbox_league.response_revisions");
+    expect(rev).toHaveLength(1);
+    emit("response_revisions (only a changed answer leaves a row)", md(rev, ["response_id", "attempt_id", "question_id", "first_is_correct", "revisions"]));
+    expect(await submit(KOFI, 2)).toEqual({ ok: true, score: 1 });
+    const rows = await q<any>(`select l.source_ref, l.source, l.question_id, l.outcome, l.marks_awarded, l.marks_available, l.independence, l.evidence_quality
+      from quizbox_league.evidence_ledger l where l.learner_user_id = $1 order by l.question_id`, [KOFI]);
+    expect(rows.map((r) => [r.outcome, r.independence])).toEqual([["INCORRECT", "ASSISTED"], ["CORRECT", "INDEPENDENT"], ["UNANSWERED", "UNKNOWN"], ["UNANSWERED", "UNKNOWN"]]);
+    expect(rows.every((r) => r.source === "PRACTICE" && r.evidence_quality === "SELF_PACED")).toBe(true);
+    emit("evidence_ledger, Kofi's practice attempt", md(rows, ["source_ref", "source", "question_id", "outcome", "marks_awarded", "marks_available", "independence", "evidence_quality"]));
+  });
+
+  it("the ledger is append-only: no edit, no delete, no truncate, and a repeat with different facts is refused", async () => {
+    const one = (await q<any>("select id from quizbox_league.evidence_ledger order by created_at, id limit 1"))[0].id;
+    await err("update quizbox_league.evidence_ledger set marks_awarded = 1 where id = $1", [one], /LG_LEDGER_IMMUTABLE/);
+    await err("delete from quizbox_league.evidence_ledger where id = $1", [one], /LG_LEDGER_IMMUTABLE/);
+    await err("truncate quizbox_league.evidence_status_events", [], /LG_LEDGER_IMMUTABLE/);                                    // emptying a table in one statement is refused too
+    const r = (await q<any>("select * from quizbox_league.evidence_ledger where id = $1", [one]))[0];
+    const append = (independence: string): [string, unknown[]] => ["select quizbox_league.ledger_append($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) as res",
+      [r.learner_user_id, r.source, r.source_ref, r.occurred_at, r.outcome, r.marks_awarded, r.marks_available, r.question_id, r.question_version_id, r.curriculum_node_id, r.response_seconds, independence, r.evidence_quality]];
+    await err(...append(r.independence === "ASSISTED" ? "INDEPENDENT" : "ASSISTED"), /LG_LEDGER_CONFLICT/);                             // a retry that differs is refused, never merged
+    const same = await q<any>(...append(r.independence));
+    expect(same[0].res).toMatchObject({ id: one, created: false });                                                            // a retry returns the existing row and writes nothing
+  });
+
+  it("a review is a new status event, never an edit of the evidence", async () => {
+    const target = (await q<any>("select id from quizbox_league.evidence_ledger where learner_user_id = $1 and outcome = 'CORRECT' limit 1", [KOFI]))[0].id;
+    name(target, "ledger row K-Q2");
+    await as(ADMIN);
+    await rpc("select public.league_ledger_set_status($1,'FLAGGED','INELIGIBLE','Answer time under 1 second on a 40-word question, under review')", [target]);
+    await rpc("select public.league_ledger_set_status($1,'CLEAR','ELIGIBLE','Reviewed: the learner had seen the question in class; time is plausible')", [target]);
+    await db.exec("reset role");
+    const events = await q<any>("select seq, ledger_id, integrity_status, eligibility, reason from quizbox_league.evidence_status_events order by seq");
+    expect(events.map((e) => [e.integrity_status, e.eligibility])).toEqual([["FLAGGED", "INELIGIBLE"], ["CLEAR", "ELIGIBLE"]]);
+    expect((await q<any>("select quizbox_league.ledger_status($1) as s", [target]))[0].s).toMatchObject({ integrity_status: "CLEAR", eligibility: "ELIGIBLE" });   // the latest event is the status
+    emit("evidence_status_events (the latest event is the current status; none means UNREVIEWED and PENDING)", md(events, ["seq", "ledger_id", "integrity_status", "eligibility", "reason"]));
+    const rows = await q<any>("select outcome, marks_awarded, marks_available, independence from quizbox_league.evidence_ledger where id = $1", [target]);
+    expect(rows[0]).toMatchObject({ outcome: "CORRECT", independence: "INDEPENDENT" });                                         // the evidence row itself did not change
+  });
+
+  it("question families: two questions the bank groups as copies are one family; the others are their own family", async () => {
+    const fam = await q<any>(`select l.learner_user_id, l.question_id, f.family_key from quizbox_league.evidence_with_family f join quizbox_league.evidence_ledger l on l.id = f.ledger_id
+      where l.learner_user_id = $1 order by l.question_id`, [AMA]);
+    expect(fam[1].family_key).toBe("fractions-set-1");
+    expect(fam[2].family_key).toBe("fractions-set-1");
+    expect(fam[0].family_key).toBe(`q:${Q(1)}`);
+    emit("evidence_with_family (a view: computed when read, never stored)", md(fam, ["learner_user_id", "question_id", "family_key"]));
+  });
+
+  it("the link from a ledger row to its attempt, assessment and assignment", async () => {
+    const link = await q<any>(`select e.source_ref, e.attempt_id, e.assessment_id, e.assignment_id, e.challenge_attempt_id from quizbox_league.evidence_with_attempt e
+      where e.learner_user_id = $1 order by e.question_id`, [AMA]);
+    expect(link.every((r) => r.attempt_id === AT(1) && r.assessment_id === AS(1) && r.assignment_id === ASG(1))).toBe(true);
+    emit("evidence_with_attempt (a view)", md(link, ["source_ref", "attempt_id", "assessment_id", "assignment_id", "challenge_attempt_id"]));
+  });
+
+  it("the enrolment history these rows copied from: one current row per learner, dates half-open", async () => {
+    const en = await q<any>("select learner_user_id, institution_id, level_code, valid_from::text as valid_from, valid_to::text as valid_to, verification, source, end_reason from quizbox_league.learner_enrolments order by learner_user_id");
+    expect(en.length).toBeGreaterThanOrEqual(2);
+    emit("learner_enrolments", md(en.filter((e) => [AMA, KOFI].includes(e.learner_user_id)), ["learner_user_id", "institution_id", "level_code", "valid_from", "valid_to", "verification", "source", "end_reason"]));
+    const per = await q<any>("select market_id, academic_year, term, starts_on::text as starts_on, ends_on::text as ends_on from quizbox_league.academic_periods");
+    emit("academic_periods", md(per, ["market_id", "academic_year", "term", "starts_on", "ends_on"]));
+  });
+
+  it("the guide prints exactly these records: every data row of the tables above is in docs/academic-league/ALGORITHM_GUIDE.md (regenerate with GUIDE_DUMP=<file>)", async () => {
+    if (process.env.GUIDE_DUMP) await (await import("node:fs")).promises.writeFile(process.env.GUIDE_DUMP, out.join("\n"), "utf8");
+    const guide = read("docs/academic-league/ALGORITHM_GUIDE.md").replace(/\*\*/g, "");
+    const rows = out.flatMap((t) => t.split("\n").filter((l) => l.startsWith("| ")).slice(1));                                 // the data rows: after the header (the separator does not start with "| ")
+    expect(rows.length).toBe(22);
+    for (const r of rows) if (!/\d{2}:\d{2}:\d{2}\.\d{3}Z/.test(r)) expect(guide, r).toContain(r);                              // the one row dated by the run itself (the submit time) is not compared
+  });
+});
