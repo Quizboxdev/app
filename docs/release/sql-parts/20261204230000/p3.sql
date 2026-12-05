@@ -1,6 +1,6 @@
 -- Structure only: what a DRAFT must satisfy. Returns a jsonb array of {code, field}; empty means the shape is right. p is the parameters AFTER the defaults were merged in.
 create or replace function quizbox_league.policy_shape_problems(p jsonb) returns jsonb language plpgsql stable security definer set search_path = '' as $fn$
-declare out jsonb := '[]'::jsonb; k text; allowed text[] := array['schema_version', 'sample_cap', 'coverage_threshold_pct', 'time_floor_seconds', 'time_cap_seconds', 'score_decimals', 'tiebreak_order', 'level_codes', 'required_subjects'];
+declare out jsonb := '[]'::jsonb; k text; allowed text[] := array['schema_version', 'sample_cap', 'coverage_threshold_pct', 'time_floor_seconds', 'time_cap_seconds', 'score_decimals', 'tiebreak_order', 'level_codes', 'required_subjects'] || quizbox_league.policy_extension_keys();
         e jsonb; seen uuid[] := '{}'; u uuid; o text[]; bad boolean;
         cap numeric := quizbox_league.policy_num(p, 'sample_cap'); cov numeric := quizbox_league.policy_num(p, 'coverage_threshold_pct');
         fl numeric := quizbox_league.policy_num(p, 'time_floor_seconds'); tc numeric := quizbox_league.policy_num(p, 'time_cap_seconds'); dec numeric := quizbox_league.policy_num(p, 'score_decimals');
@@ -46,5 +46,5 @@ begin
       end loop;
     end if;
   end if;
-  return out;
+  return out || quizbox_league.policy_extension_problems(p);
 end $fn$;

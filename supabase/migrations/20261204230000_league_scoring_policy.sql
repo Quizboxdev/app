@@ -131,9 +131,14 @@ drop trigger if exists scoring_policy_events_guard on quizbox_league.scoring_pol
 create trigger scoring_policy_events_guard before update or delete on quizbox_league.scoring_policy_events for each row execute function quizbox_league.policy_event_guard();
 
 -- ---------------------------------------------------------------------------------------------------------------------------------- the parameters
-create or replace function quizbox_league.policy_defaults() returns jsonb language sql immutable set search_path = '' as $fn$
+-- Extension hooks: a later slice (the eligibility rules, slice I) adds parameters by REPLACING these three small functions, never by copying the checks below. In this slice they add nothing.
+create or replace function quizbox_league.policy_extension_keys() returns text[] language sql immutable set search_path = '' as $fn$ select array[]::text[] $fn$;
+create or replace function quizbox_league.policy_extension_defaults() returns jsonb language sql immutable set search_path = '' as $fn$ select '{}'::jsonb $fn$;
+create or replace function quizbox_league.policy_extension_problems(p jsonb) returns jsonb language sql stable set search_path = '' as $fn$ select '[]'::jsonb $fn$;
+
+create or replace function quizbox_league.policy_defaults() returns jsonb language sql stable set search_path = '' as $fn$
   select jsonb_build_object('schema_version', 1, 'sample_cap', 50, 'coverage_threshold_pct', 100, 'time_floor_seconds', 1, 'time_cap_seconds', 300, 'score_decimals', 2,
-                            'tiebreak_order', jsonb_build_array('SCORE', 'MEAN_TIME', 'COMPLETION_DATE', 'SHARED_RANK'))
+                            'tiebreak_order', jsonb_build_array('SCORE', 'MEAN_TIME', 'COMPLETION_DATE', 'SHARED_RANK')) || quizbox_league.policy_extension_defaults()
 $fn$;
 
 -- A jsonb value as a number, or null when it is missing or not a JSON number (so the range checks below never cast a string).
@@ -143,7 +148,7 @@ $fn$;
 
 -- Structure only: what a DRAFT must satisfy. Returns a jsonb array of {code, field}; empty means the shape is right. p is the parameters AFTER the defaults were merged in.
 create or replace function quizbox_league.policy_shape_problems(p jsonb) returns jsonb language plpgsql stable security definer set search_path = '' as $fn$
-declare out jsonb := '[]'::jsonb; k text; allowed text[] := array['schema_version', 'sample_cap', 'coverage_threshold_pct', 'time_floor_seconds', 'time_cap_seconds', 'score_decimals', 'tiebreak_order', 'level_codes', 'required_subjects'];
+declare out jsonb := '[]'::jsonb; k text; allowed text[] := array['schema_version', 'sample_cap', 'coverage_threshold_pct', 'time_floor_seconds', 'time_cap_seconds', 'score_decimals', 'tiebreak_order', 'level_codes', 'required_subjects'] || quizbox_league.policy_extension_keys();
         e jsonb; seen uuid[] := '{}'; u uuid; o text[]; bad boolean;
         cap numeric := quizbox_league.policy_num(p, 'sample_cap'); cov numeric := quizbox_league.policy_num(p, 'coverage_threshold_pct');
         fl numeric := quizbox_league.policy_num(p, 'time_floor_seconds'); tc numeric := quizbox_league.policy_num(p, 'time_cap_seconds'); dec numeric := quizbox_league.policy_num(p, 'score_decimals');
@@ -189,7 +194,7 @@ begin
       end loop;
     end if;
   end if;
-  return out;
+  return out || quizbox_league.policy_extension_problems(p);
 end $fn$;
 
 -- What approval needs on top of the shape: the policy must be complete and agree with the curriculum. Returns {problems: [{code, field, ...}], subjects: [...], weights_sum}.
@@ -423,7 +428,7 @@ end $fn$;
 
 -- ---------------------------------------------------------------------------------------------------------------------------------- permissions
 revoke all on function quizbox_league.require_policy_on(), quizbox_league.require_policy_admin(), quizbox_league.policy_version_guard(), quizbox_league.policy_guard(), quizbox_league.policy_event_guard(),
-  quizbox_league.policy_defaults(), quizbox_league.policy_num(jsonb, text), quizbox_league.policy_shape_problems(jsonb), quizbox_league.policy_content_check(jsonb), quizbox_league.policy_fingerprint(jsonb, date),
+  quizbox_league.policy_defaults(), quizbox_league.policy_extension_keys(), quizbox_league.policy_extension_defaults(), quizbox_league.policy_extension_problems(jsonb), quizbox_league.policy_num(jsonb, text), quizbox_league.policy_shape_problems(jsonb), quizbox_league.policy_content_check(jsonb), quizbox_league.policy_fingerprint(jsonb, date),
   quizbox_league.policy_active_version(uuid, text, date), quizbox_league.policy_version_json(quizbox_league.scoring_policy_versions, boolean), quizbox_league.policy_event(uuid, uuid, text, text, jsonb) from public, anon, authenticated;
 revoke all on function public.league_policy_create(uuid, text, text), public.league_policy_draft(uuid, jsonb, date, text), public.league_policy_revise(uuid, jsonb, date, text), public.league_policy_dry_run(uuid),
   public.league_policy_approve(uuid, text), public.league_policy_reject(uuid, text), public.league_policy_retire(uuid, date, text), public.league_policy_active(uuid, text, date), public.league_policy_list(uuid),

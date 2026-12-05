@@ -33,9 +33,14 @@ drop trigger if exists scoring_policy_events_guard on quizbox_league.scoring_pol
 create trigger scoring_policy_events_guard before update or delete on quizbox_league.scoring_policy_events for each row execute function quizbox_league.policy_event_guard();
 
 -- ---------------------------------------------------------------------------------------------------------------------------------- the parameters
-create or replace function quizbox_league.policy_defaults() returns jsonb language sql immutable set search_path = '' as $fn$
+-- Extension hooks: a later slice (the eligibility rules, slice I) adds parameters by REPLACING these three small functions, never by copying the checks below. In this slice they add nothing.
+create or replace function quizbox_league.policy_extension_keys() returns text[] language sql immutable set search_path = '' as $fn$ select array[]::text[] $fn$;
+create or replace function quizbox_league.policy_extension_defaults() returns jsonb language sql immutable set search_path = '' as $fn$ select '{}'::jsonb $fn$;
+create or replace function quizbox_league.policy_extension_problems(p jsonb) returns jsonb language sql stable set search_path = '' as $fn$ select '[]'::jsonb $fn$;
+
+create or replace function quizbox_league.policy_defaults() returns jsonb language sql stable set search_path = '' as $fn$
   select jsonb_build_object('schema_version', 1, 'sample_cap', 50, 'coverage_threshold_pct', 100, 'time_floor_seconds', 1, 'time_cap_seconds', 300, 'score_decimals', 2,
-                            'tiebreak_order', jsonb_build_array('SCORE', 'MEAN_TIME', 'COMPLETION_DATE', 'SHARED_RANK'))
+                            'tiebreak_order', jsonb_build_array('SCORE', 'MEAN_TIME', 'COMPLETION_DATE', 'SHARED_RANK')) || quizbox_league.policy_extension_defaults()
 $fn$;
 
 -- A jsonb value as a number, or null when it is missing or not a JSON number (so the range checks below never cast a string).

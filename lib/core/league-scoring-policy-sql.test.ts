@@ -190,7 +190,7 @@ describe("slice H: the scoring policy", () => {
     it("gives the browser roles no table access and no private function", async () => {
       for (const t of ["scoring_policies", "scoring_policy_versions", "scoring_policy_events"])
         for (const priv of ["select", "insert", "update", "delete"]) expect((await q<any>("select has_table_privilege('authenticated', $1, $2) b", [`quizbox_league.${t}`, priv]))[0].b, `${t} ${priv}`).toBe(false);
-      const priv = ["quizbox_league.require_policy_on()", "quizbox_league.require_policy_admin()", "quizbox_league.policy_defaults()", "quizbox_league.policy_num(jsonb, text)", "quizbox_league.policy_shape_problems(jsonb)", "quizbox_league.policy_content_check(jsonb)",
+      const priv = ["quizbox_league.require_policy_on()", "quizbox_league.require_policy_admin()", "quizbox_league.policy_defaults()", "quizbox_league.policy_extension_keys()", "quizbox_league.policy_extension_defaults()", "quizbox_league.policy_extension_problems(jsonb)", "quizbox_league.policy_num(jsonb, text)", "quizbox_league.policy_shape_problems(jsonb)", "quizbox_league.policy_content_check(jsonb)",
         "quizbox_league.policy_fingerprint(jsonb, date)", "quizbox_league.policy_active_version(uuid, text, date)", "quizbox_league.policy_event(uuid, uuid, text, text, jsonb)"];
       for (const f of priv) for (const role of ["authenticated", "anon", "public"]) expect((await q<any>("select has_function_privilege($1, $2, 'execute') b", [role, f]))[0].b, `${role} ${f}`).toBe(false);
       for (const f of ["create(uuid, text, text)", "draft(uuid, jsonb, date, text)", "revise(uuid, jsonb, date, text)", "dry_run(uuid)", "approve(uuid, text)", "reject(uuid, text)", "retire(uuid, date, text)", "active(uuid, text, date)", "list(uuid)", "events(uuid)"]) {
@@ -381,6 +381,14 @@ describe("slice H: the scoring policy", () => {
       expect(await dry(ADMIN3, v2.version_id)).toMatchObject({ would_supersede: { version_id: v1.version_id, version_no: 1, effective_from: D(5) }, problems: [] });
       await revise(ADMIN, v2.version_id, P(), D(5));
       expect(problemCodes(await dry(ADMIN3, v2.version_id))).toEqual(["EFFECTIVE_DATE_NOT_AFTER_APPROVED"]);
+    });
+
+    it("would supersede the latest earlier approved version, never a later one", async () => {
+      const policy = await mkPolicy(); const v1 = await approved(policy, 5); const v2 = await approved(policy, 10);
+      const v3 = await draft(ADMIN, policy, P(), D(20));
+      expect((await dry(ADMIN3, v3.version_id)).would_supersede).toMatchObject({ version_id: v2.version_id, version_no: 2, effective_from: D(10) });
+      expect((await dry(ADMIN3, v2.version_id)).would_supersede).toMatchObject({ version_id: v1.version_id, version_no: 1 });
+      expect((await dry(ADMIN3, v1.version_id)).would_supersede).toBeNull();
     });
 
     it("works on a decided version too, and does not flag a past date on one", async () => {
@@ -597,6 +605,11 @@ describe("slice H: the scoring policy", () => {
     it("are 50 questions, 100% coverage, a 1 to 300 second time, two decimals, and the tie-break order of the plan", async () => {
       expect((await q<any>("select quizbox_league.policy_defaults() d"))[0].d).toEqual({ schema_version: 1, sample_cap: 50, coverage_threshold_pct: 100, time_floor_seconds: 1, time_cap_seconds: 300, score_decimals: 2,
         tiebreak_order: ["SCORE", "MEAN_TIME", "COMPLETION_DATE", "SHARED_RANK"] });
+    });
+
+    it("has hooks for later slices that add nothing here: no extra key, no extra default, no extra problem", async () => {
+      const r = (await q<any>("select quizbox_league.policy_extension_keys() k, quizbox_league.policy_extension_defaults() d, quizbox_league.policy_extension_problems('{}'::jsonb) p"))[0];
+      expect(r).toEqual({ k: [], d: {}, p: [] });
     });
 
     it("computes the quota the plan states for n topics: q = floor(cap / n), remainder = cap - n * q", async () => {
