@@ -66,3 +66,25 @@ export const transfer = (i: TransferInput) =>
   rpc("league_transfer", { p_learner: i.learner, p_institution: i.school, p_class: blank(i.classId), p_level: blank(i.level), p_section: blank(i.section), p_on: blank(i.on) });
 export const endEnrolment = (learner: string, reason: "WITHDRAWN" | "CORRECTION", on?: string | null) =>
   rpc("league_end_enrolment", { p_learner: learner, p_reason: reason, p_on: blank(on) });
+
+// Slice M: the scoring policy as text and the scoring dry run (administrators only; counts only, nothing is written or shown to a learner).
+export type PolicyVersion = { version_id: string; version_no: number; status: string; effective_from: string | null; content_hash: string | null; parameters: Record<string, unknown> };
+export type PolicyEntry = { policy_id: string; code: string; name: string; retired_on: string | null; versions: PolicyVersion[] };
+export type PolicyCheck = { version_id: string; status: string; problems: Array<{ code: string }>; subjects: Array<Record<string, unknown>> | null };
+export type IndexCounts = {
+  learners: number; official: number; provisional: number; refused: number;
+  counted_answers?: number; untimed_answers?: number; learners_with_untimed_answers?: number; eligible_rows?: number; not_eligible_rows?: number;
+  missing_subject_counts?: Record<string, number>; reason_counts?: Record<string, number>;
+};
+export type WouldStore = { available: true; new: number; revised: number; unchanged: number; not_stored: number; needs_reason: boolean } | { available: false; reason: string };
+export type DryRun = {
+  version_id: string; version_no?: number; version_status: string; content_hash?: string; period_id?: string; baseline_period_id?: string | null; writes_nothing: true;
+  problems: Array<{ code: string; field?: string | null }>; content_problems?: Array<{ code: string }>;
+  learners_total?: number; learners_checked?: number; sampled?: boolean;
+  indices?: Record<string, IndexCounts>; would_store?: WouldStore;
+  blueprint?: Array<{ subject_node_id: string; title: string; weight: number; topics: number; required_questions: number; reachable_questions: number; can_reach_threshold: boolean }>;
+};
+export const policyList = (market: string) => rpc<PolicyEntry[]>("league_policy_list", { p_market: market });
+export const policyCheck = (version: string) => rpc<PolicyCheck>("league_policy_dry_run", { p_version: version });
+export const scoringDryRun = (version: string, period: string, baseline?: string | null, limit?: number | null) =>
+  rpc<DryRun>("league_scoring_dry_run", { p_version: version, p_period: period, p_baseline_period: blank(baseline), p_limit: limit && limit > 0 ? Math.floor(limit) : null });
