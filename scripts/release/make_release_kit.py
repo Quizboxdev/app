@@ -55,10 +55,16 @@ def split(sql: str):
     stmts = [re.sub(r"(?im)^[ \t]*(begin|commit);[ \t]*$", "", x) if strip_comments(x).strip().lower() in ("begin;", "commit;") else x for x in statements(sql)]
     parts, buf = [], ""
     for st in stmts:
-        if buf and len(buf) + len(st) > LIMIT:
+        # Never close a part that holds no SQL (only comments or blanks left after begin/commit were removed): it stays in the buffer and goes out with the next statement.
+        if buf and strip_comments(buf).strip() and len(buf) + len(st) > LIMIT:
             parts.append(buf.strip(chr(10)) + chr(10)); buf = ""
         buf += st
-    parts.append(buf.strip(chr(10)) + chr(10))
+    if parts and not strip_comments(buf).strip():
+        # What is left at the end is only a comment or blanks (the removed commit; leaves a blank): a part of its own would paste nothing, so a comment goes on the last part and blanks are dropped.
+        if buf.strip():
+            parts[-1] = parts[-1].rstrip(chr(10)) + chr(10) + buf.strip(chr(10)) + chr(10)
+    else:
+        parts.append(buf.strip(chr(10)) + chr(10))
     return parts
 
 files = sorted(p for p in MIG.glob("*.sql") if p.name[:14] >= START + "000000")

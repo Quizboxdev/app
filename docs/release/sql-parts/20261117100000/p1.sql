@@ -2,6 +2,7 @@
 -- adds or links a child, and what they can do there. Rows only; the feature itself stays behind flags.family_workspace.
 -- Audience is sponsor: parents sign up as sponsors, so the guide sits in the Sponsors tab of the Help centre.
 -- Safe to run again (on conflict do nothing). Rollback: supabase/rollback/parent_family_help.sql
+begin;
 
 insert into public.help_articles(slug, title, summary, body, category, audiences, sort_order, state, published_at)
 values (
@@ -58,3 +59,4 @@ $g$,
 )
 on conflict (slug) do nothing;
 
+commit;

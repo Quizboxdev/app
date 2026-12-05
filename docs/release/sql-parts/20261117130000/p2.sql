@@ -1,4 +1,3 @@
-
 -- A guardian's list of sponsor requests for a child they are linked to. Shows the sponsor's name, the child's name and grade.
 create or replace function public.qb_family_guardian_requests() returns jsonb
 language plpgsql stable security definer set search_path = '' as $fn$
