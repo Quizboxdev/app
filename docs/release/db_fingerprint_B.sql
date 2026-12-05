@@ -178,7 +178,14 @@ with c(v, k, o) as (values
   ('20261205010000','f','public.league_eligibility_report'),
   ('20261205020000','f','quizbox_league.require_mastery_on'),
   ('20261205020000','f','quizbox_league.mastery_json'),
-  ('20261205020000','f','public.league_mastery_report')), r as (
+  ('20261205020000','f','public.league_mastery_report'),
+  ('20261205030000','f','quizbox_league.require_indices_on'),
+  ('20261205030000','f','quizbox_league.index_fingerprint'),
+  ('20261205030000','f','public.league_growth_preview'),
+  ('20261205040000','t','quizbox_league.index_results'),
+  ('20261205040000','f','quizbox_league.results_guard'),
+  ('20261205040000','f','quizbox_league.results_scope'),
+  ('20261205040000','f','public.league_results_verify')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null
