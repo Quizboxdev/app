@@ -387,10 +387,12 @@ describe("slice M: the administrator's scoring dry run, counts only", () => {
     });
 
     it("shows whether the bank can fill the blueprint, and what the content check still finds", async () => {
-      const v = await rawVersion({ required_subjects: [{ subject_node_id: SCI, weight: 100 }] });
+      const v = await rawVersion({ required_subjects: [{ subject_node_id: SCI, weight: 50 }] });   // 50 is a content problem (the weights must add up to 100), not a shape problem
       const r = await dr(ADMIN, v, P1);
       expect(r.blueprint).toHaveLength(1); expect(r.blueprint[0].title).toBe("Science"); expect(r.blueprint[0].reachable_questions).toBe(0); expect(r.blueprint[0].can_reach_threshold).toBe(false);
       expect(r.blueprint[0].required_questions).toBeGreaterThan(0); expect(Array.isArray(r.content_problems)).toBe(true);
+      const found = (await q<any>("select quizbox_league.policy_content_check(quizbox_league.policy_defaults() || (select parameters from quizbox_league.scoring_policy_versions where id = $1::uuid)) -> 'problems' p", [v]))[0].p;
+      expect(r.content_problems.length).toBeGreaterThan(0); expect(r.content_problems).toEqual(found);
     });
   });
 
@@ -478,6 +480,69 @@ describe("slice M: the administrator's scoring dry run, counts only", () => {
         counted += doc.subjects.reduce((s: number, x: any) => s + x.counted_questions, 0);
       }
       expect(some.indices.QMI.official).toBe(official); expect(some.indices.QMI.counted_answers).toBe(counted);
+    });
+  });
+
+  describe("pins found by mutation testing", () => {
+    it("says what the answer is made of: the version number, the baseline, and counts that do not mix the streams or the indices", async () => {
+      const before = await dr(ADMIN, math.version, P1);
+      const f = L(), g = L(), h = L();
+      await fullMath(f); await ans(g, M[1], "C"); await ans(h, M[2], "C");
+      const after = await dr(ADMIN, math.version, P1);
+      expect(after.version_no).toBe(1); expect(after.baseline_period_id).toBeNull();
+      expect(dn(before, after, "QMI", "official")).toBe(1); expect(dn(before, after, "QMI", "provisional")).toBe(2);
+      expect(after.indices.QMI.reason_counts).toBeUndefined(); expect(after.indices.QPI.reason_counts).toBeUndefined();
+      expect((await dr(ADMIN, math.version, P2, { baseline: P1 })).baseline_period_id).toBe(P1);
+    });
+
+    it("lists the subjects of the blueprint by weight, the heaviest first", async () => {
+      const w = await policyWith(P({ required_subjects: [{ subject_node_id: MATH, weight: 40 }, { subject_node_id: ENG, weight: 60 }] }));
+      expect((await dr(ADMIN, w.version, P1)).blueprint.map((b: any) => b.title)).toEqual(["English", "Mathematics"]);
+    });
+
+    it("runs with an empty search path", async () => {
+      const cfg = (await q<any>("select proconfig::text c from pg_proc where proname = 'league_scoring_dry_run'"))[0].c as string;
+      expect(cfg).toMatch(/search_path/);
+    });
+
+    it("compares with the last stored result of the same version, index, learner, period and baseline, and with the newest revision", async () => {
+      const w = await policyWith(P({ required_subjects: [{ subject_node_id: MATH, weight: 100 }] }));
+      const other = await policyWith(P({ required_subjects: [{ subject_node_id: MATH, weight: 100 }] }));
+      const P0 = (await q<any>("insert into quizbox_league.academic_periods(market_id, academic_year, term, starts_on, ends_on) values ($1,'2025/2026',2,'2025-09-01','2025-12-20') returning id", [GH]))[0].id as string;
+      const a = L();
+      await fullMath(a, "CC", "CC", "CC", "CC", { at: "2025-10-01T10:00:00Z" }); await fullMath(a); await fullMath(a, "CC", "CC", "CC", "CC", { at: AT2 });
+      await cmp(ADMIN, w.version, P2); await cmp(ADMIN, w.version, P1); await cmp(ADMIN, w.version, P0); await cmp(ADMIN, w.version, P2, { baseline: P1 });
+      // what another version stored does not count
+      const o = await dr(ADMIN, other.version, P1);
+      expect(o.would_store).toMatchObject({ unchanged: 0, revised: 0 }); expect(o.would_store.new).toBe(o.learners_total * 4);
+      // what another period stored does not count
+      for (const p of [P0, P1, P2]) {
+        const r = await dr(ADMIN, w.version, p);
+        expect(r.would_store, p).toMatchObject({ new: 0, revised: 0, not_stored: 0 }); expect(r.would_store.unchanged, p).toBe(r.learners_total * 4);
+      }
+      // what another baseline stored does not count
+      const g = await dr(ADMIN, w.version, P2, { baseline: P0 });
+      expect(g.would_store).toMatchObject({ new: 1, revised: 0, unchanged: 0 });
+      const g1 = await dr(ADMIN, w.version, P2, { baseline: P1 });
+      expect(g1.would_store.revised).toBe(0); expect(g1.would_store.unchanged).toBeGreaterThanOrEqual(1);
+      // the newest revision is the one compared with, not the first
+      await ans(a, M[1], "CC", { at: "2026-03-01T10:00:00Z" });
+      await cmp(ADMIN, w.version, P1, { reason: "another answer" });
+      const r2 = await dr(ADMIN, w.version, P1);
+      expect(r2.would_store).toMatchObject({ new: 0, revised: 0, not_stored: 0 }); expect(r2.would_store.unchanged).toBe(r2.learners_total * 4);
+    });
+
+    it("calls a stored result revised when its status or its value no longer matches, even when its inputs do", async () => {
+      const w = await policyWith(P({ required_subjects: [{ subject_node_id: MATH, weight: 100 }] }));
+      const u = L(); await fullMath(u);
+      await cmp(ADMIN, w.version, P1);
+      const clean = await dr(ADMIN, w.version, P1); expect(clean.would_store.revised).toBe(0);
+      await q("alter table quizbox_league.index_results disable trigger index_results_guard");
+      await q("update quizbox_league.index_results set status = 'PROVISIONAL' where policy_version_id = $1::uuid and learner_user_id = $2::uuid and index_code = 'QCOI'", [w.version, u]);
+      await q("update quizbox_league.index_results set value = value + 1 where policy_version_id = $1::uuid and learner_user_id = $2::uuid and index_code = 'QMI'", [w.version, u]);
+      await q("alter table quizbox_league.index_results enable trigger index_results_guard");
+      const r = await dr(ADMIN, w.version, P1);
+      expect(r.would_store.revised).toBe(2); expect(r.would_store.needs_reason).toBe(true); expect(r.would_store.unchanged).toBe(clean.would_store.unchanged - 2);
     });
   });
 });
