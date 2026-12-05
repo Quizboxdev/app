@@ -796,5 +796,12 @@
   "chars": 18331,
   "parts": 3,
   "note": ""
+ },
+ {
+  "version": "20261204210000",
+  "name": "league_descriptive_metrics",
+  "chars": 12158,
+  "parts": 2,
+  "note": ""
  }
 ]
