@@ -399,6 +399,7 @@ describe("slice I: which evidence counts", () => {
       expect(await state("rev-flag", "FLAGGED", "PENDING", U(12))).toBe("INTEGRITY_BLOCKED");
       expect(await state("rev-excl", "EXCLUDED", "INELIGIBLE", U(12))).toBe("INTEGRITY_BLOCKED");
       expect(await state("rev-inel", "CLEAR", "INELIGIBLE", U(12))).toBe("INTEGRITY_BLOCKED");
+      expect(await state("rev-excl-only", "EXCLUDED", "ELIGIBLE", U(12))).toBe("INTEGRITY_BLOCKED");                                   // excluded on its own, without ineligible
     });
 
     it("reads the LATEST status: a row cleared after it was flagged counts again, and one flagged later stops counting", async () => {
@@ -487,6 +488,56 @@ describe("slice I: which evidence counts", () => {
     });
   });
 
+  describe("order, ties and the shape of the answer", () => {
+    it("reports the enrolment before the level when a row fails both", async () => {
+      await ev(U(2), "ASSIGNMENT", "both-bad", {});                                                       // a self-declared B7 learner under a policy that covers only B9
+      const b9 = await policyWith(P({ level_codes: ["B9"] }));
+      expect(await verdict(b9.version, U(2), "both-bad")).toBe("ENROLMENT_NOT_ACCEPTED");
+    });
+
+    it("does not count a row whose enrolment verification is missing", async () => {
+      await ev(U(5), "ASSIGNMENT", "null-verif", {});
+      await q(`insert into quizbox_league.evidence_ledger select (jsonb_populate_record(null::quizbox_league.evidence_ledger, to_jsonb(l) || jsonb_build_object('id', gen_random_uuid(), 'source_ref', 'null-verif-2', 'enrolment_verification', null))).*
+               from quizbox_league.evidence_ledger l where l.source_ref = 'null-verif'`);
+      expect(await verdict(main.version, U(5), "null-verif")).toBe("COUNTED");
+      expect(await verdict(main.version, U(5), "null-verif-2")).toBe("ENROLMENT_NOT_ACCEPTED");
+    });
+
+    it("breaks a tie between two answers given at the same moment by the lower ledger id, every time", async () => {
+      for (let i = 0; i < 10; i++) {
+        const same = F();
+        await ev(U(5), "ASSIGNMENT", `tie-a-${i}`, { q: same, at: AT1 }); await ev(U(5), "ASSIGNMENT", `tie-b-${i}`, { q: same, at: AT1 });
+        const [a, b2] = [await lid(`tie-a-${i}`), await lid(`tie-b-${i}`)];
+        const r = await preview(ADMIN, main.version, U(5), P1, 500);
+        const first = a < b2 ? a : b2, second = a < b2 ? b2 : a;
+        expect(r.rows.find((x: any) => x.ledger_id === first), `pair ${i}`).toMatchObject({ counted: true, reason: null });
+        expect(r.rows.find((x: any) => x.ledger_id === second), `pair ${i}`).toMatchObject({ counted: false, reason: "REPEAT_IN_FAMILY" });
+      }
+    });
+
+    it("lists the rows oldest first across periods, takes the oldest when limited, and says plainly counted or not for every row", async () => {
+      const all = (await preview(ADMIN, main.version, U(1), null, 500)).rows as any[];
+      const times = all.map((x) => new Date(x.occurred_at).getTime());
+      expect(new Set(times).size).toBeGreaterThan(1);                                                          // rows really differ in time
+      expect(times).toEqual([...times].sort((x, y) => x - y));
+      for (const x of all) expect(typeof x.counted).toBe("boolean");                                           // never null
+      const two = (await preview(ADMIN, main.version, U(1), null, 2)).rows as any[];
+      expect(two.map((x) => x.ledger_id)).toEqual(all.slice(0, 2).map((x) => x.ledger_id));
+    });
+
+    it("labels the counted rows COUNTED in the summary of one learner, and the numbers add up", async () => {
+      const r = await preview(ADMIN, main.version, U(1), null, 500);
+      expect(r.summary.by_reason.COUNTED).toBe(r.summary.counted);
+      expect(r.summary.counted).toBeGreaterThan(0);
+    });
+
+    it("fills in the defaults itself when its rule is given only part of a policy", async () => {
+      const whole = (await preview(ADMIN, main.version, U(1), null, 500)).summary.by_reason;
+      const rows = await q<any>("select coalesce(reason, 'COUNTED') k, count(*)::int n from quizbox_league.eligibility_rows(jsonb_build_object('level_codes', jsonb_build_array('B7','B8')), $1, null, $2) group by 1", [GH, U(1)]);
+      expect(Object.fromEntries(rows.map((r: any) => [r.k, r.n]))).toEqual(whole);
+    });
+  });
+
   describe("who can ask", () => {
     it("lets the learner, an administrator and a guardian with consent see what counts for the learner under the policy that applies", async () => {
       for (const user of [U(1), ADMIN, GUARDIAN]) {
@@ -531,6 +582,7 @@ describe("slice I: which evidence counts", () => {
       await bad(ADMIN, "select public.league_eligibility_preview($1,$2,$3,10)", [main.version, U(1), id(1)], /LG_PERIOD_NOT_FOUND/);
       await bad(ADMIN, "select public.league_eligibility_preview($1,$2,$3,10)", [main.version, U(1), P_OTHER], /LG_PERIOD_MARKET/);
       await bad(ADMIN, "select public.league_eligibility_report($1,$2)", [main.version, P_OTHER], /LG_PERIOD_MARKET/);
+      await bad(ADMIN, "select public.league_eligibility_report($1,$2)", [main.version, id(1)], /LG_PERIOD_NOT_FOUND/);
       await bad(ADMIN, "select public.league_eligibility_preview($1,null,null,10)", [main.version], /LG_ARGUMENT_REQUIRED/);
       for (const limit of ["0", "501", "null"]) {
         await bad(ADMIN, `select public.league_eligibility_preview($1,$2,null,${limit})`, [main.version, U(1)], /LG_LIMIT_INVALID/);
