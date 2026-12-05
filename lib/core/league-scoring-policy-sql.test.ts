@@ -396,6 +396,23 @@ describe("slice H: the scoring policy", () => {
       const r = await dry(ADMIN3, v.version_id);
       expect(r).toMatchObject({ status: "APPROVED", problems: [], approvable: false, caller_may_approve: false });
     });
+
+    it("does not flag a date in the past on an approved version that really is in the past", async () => {
+      const policy = await mkPolicy(); const v = await approved(policy, 1);
+      const past = (await q<any>(`insert into quizbox_league.scoring_policy_versions(policy_id, version_no, status, parameters, effective_from, drafted_by, contributors, decided_by, decided_at, content_hash)
+        select policy_id, 2, 'APPROVED', parameters, $2::date, drafted_by, contributors, decided_by, now(), 'raw' from quizbox_league.scoring_policy_versions where id = $1 returning id`, [v.version_id, D(-30)]))[0].id as string;
+      expect(await dry(ADMIN3, past)).toMatchObject({ status: "APPROVED", effective_from: D(-30), problems: [], approvable: false });   // only a DRAFT is judged against today
+    });
+
+    it("reports the shape problems of a stored version, and approval refuses it for the same reason", async () => {
+      const policy = await mkPolicy(); const v = await draft(ADMIN, policy, P(), D(10));
+      await q("update quizbox_league.scoring_policy_versions set parameters = parameters || '{\"mystery\": 1}'::jsonb where id = $1", [v.version_id]);   // stored invalid: the draft function would have refused it
+      const r = await dry(ADMIN2, v.version_id);
+      expect(problemCodes(r)).toEqual(["UNKNOWN_KEY"]);
+      expect(r.approvable).toBe(false);
+      await bad(ADMIN2, "select public.league_policy_approve($1,null)", [v.version_id], /LG_POLICY_INVALID.*UNKNOWN_KEY/s);
+      expect((await q<any>("select status from quizbox_league.scoring_policy_versions where id = $1", [v.version_id]))[0].status).toBe("DRAFT");
+    });
   });
 
   describe("approval by a second administrator", () => {
