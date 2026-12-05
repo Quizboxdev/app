@@ -52,6 +52,7 @@ Three rules hold everywhere:
 | A subject score never hides missing evidence | A subject's mastery is empty unless its coverage reaches the policy's threshold; the accuracy is always shown with the questions and topics behind it; QMI is empty unless every required subject is official and the weights add to 100 | `quizbox_league.mastery_subject_rows`, `league_mastery_preview`; section 11.2D |
 | A stored result is evidence and is never edited | Updates, deletes and truncates of `index_results` are refused (`LG_RESULT_IMMUTABLE`; the only delete is the cascade when the learner's account is removed); a correction is a new revision with a reason; every row names the approved policy version and its hash, and a hash of the inputs; `league_results_verify` recomputes and says whether a result still comes out the same | `index_results_guard`, `league_results_compute`, `league_results_verify`; section 11.2F |
 | A dry run changes nothing and shows no learner | `league_scoring_dry_run` is `STABLE`, writes no row and no audit entry, and returns counts only (no learner id, no learner's figure); it uses the same functions as the stored-results call, and tests compare what it predicts with what storing does | `league_scoring_dry_run`; section 11.2G |
+| A drill-down changes nothing and every figure reconciles | `league_curriculum_drilldown` and `league_curriculum_shape` are `STABLE`, write no row and no audit entry; a node equals its own answers plus its children, a shared answer adds nothing, and a node with no evidence shows no answer rather than zero | section 11.2H, `league-curriculum-drilldown-sql.test.ts` |
 | No browser can read the tables | `revoke all` on the schema and every table; row-level security on; tests check the grants | tests on every migration |
 
 ## 3. Layer 1: the hierarchy (BUILT, Phase 01)
@@ -499,6 +500,26 @@ One function for **administrators only**, `league_scoring_dry_run(version, perio
 **3. The methodology page** is a pure text generator (`lib/league/methodology.ts`) that turns the parameters of one policy version into sentences: what the League measures, which answers count, the sample and blueprint with each required subject, how mastery is worked out, the other indices, time and ties, records and corrections, and what is not settled. Its default values are the same object the database uses for a setting a policy leaves out, and a test compares the two, so the words cannot drift from the numbers. It names the policy version and its content hash, so a printed page can be matched to a stored result. It is for administrators; showing it to learners, teachers and parents is Phase 05 (OD-28).
 
 **Who can read it, and the limits.** Administrators only. Tested on isolated PostgreSQL with stand-in tables and with component tests; the page was not looked at in a browser. A dry run is only as good as the evidence and the question bank on the day it is run.
+### 11.2H The curriculum drill-down (BUILT, Phase 04 slice N, flag `flags.league_curriculum_drilldown`)
+
+Two functions for **administrators only**. `league_curriculum_drilldown(version, learner, period, node, limit)` opens the curriculum for one learner and one period **one level at a time**: with no node it lists the required subjects, with a node it lists that node's children (strand, sub-strand, topic, subtopic, content standard, learning indicator, whatever the real tree holds), each with its figures. `league_curriculum_shape(version, period)` says, as counts only, what the curriculum below the required subjects looks like. Neither writes anything. Nothing is shown to a learner, teacher or parent, and no page exists yet.
+
+**1. What a level returns.** For the node asked for: its path from the subject, its **total** (the node and everything below it), its **own** figures (the answers placed on the node itself), its **children** each with a total and whether they have children, `reconciles`, and, when a node is given, the **answers behind it** (up to `limit`, oldest first: outcome, date, marks, whether it counted and why not, its place in the sample, and whether it is shared). The figures of a set of answers are: answers, eligible answers, eligible marks awarded and available, eligible accuracy, answers in the sample and their marks and accuracy.
+
+**2. The rules.**
+
+1. **Every answer sits on one node and counts there once**, the node of its question. A node's total is the answers on the node and on every node below it, so a node always equals its own answers plus its children (`reconciles`; a test walks every node of a tree and checks it). Answers on no required subject, or on a node outside the tree, are reported as the **unplaced** answers of the top level and never hidden.
+2. **A subject's in-sample figures are exactly the subject mastery of slice J** (a test compares them with `league_mastery_preview`). The drill-down adds no new formula and changes no score.
+3. **Two figures sit side by side**: the answers of the **sample** that makes the QMI, and **everything eligible**. An answer beyond a topic's quota is eligible but not in the sample, and the drill-down shows both.
+4. **No evidence is not zero.** A node with no marks available has a **null accuracy** and 0 answers. A wrong answer is evidence: 0 of 1 is an accuracy of 0.
+5. **Shared questions (OD-30).** `quizbox_league.question_indicator_links` lists further indicators a question also evidences. A linked answer is **listed** under each linked indicator marked `shared`, and adds **nothing** to any total, so marks are never counted twice. The table is empty and nothing writes to it yet.
+6. A node inside another required subject belongs to the nearer subject, as in slice J.
+7. A node that is not below a required subject of the version is refused (`LG_NODE_NOT_IN_POLICY`), never shown empty. A version of the wrong shape returns its problems.
+
+**3. The shape report** counts the nodes below the required subjects by type and by subject, how many have bank questions (active, approved or validated) and how many have evidence. It names no learner. It exists to measure the real curriculum on Preview **before** any threshold for "enough evidence" is decided (risk R-38).
+
+**Who can read it, and the limits.** Administrators only. Tested on isolated PostgreSQL with stand-in tables: the real tree, bank and evidence were **not** exercised, and no page was built or looked at in a browser. No state such as insufficient, developing or verified is given yet: that is slice O and needs the owner's answer on OD-29.
+
 ### 11.3 Accuracy, coverage and the official subject score (BUILT, slice J: section 11.2D)
 
 ```
@@ -891,6 +912,46 @@ The same data as 12.6F, after the correction was stored. The dry run is called w
 
 How to read it: six learners have evidence in term 1 (Ama and Kofi from the first example, and Esi, Yaw, Efua and Kwame). **Only Esi has an official QMI** (after the correction stored in 12.6F), and only Esi has an official QPI and Yaw an official QCI, so each shows one official and five provisional. QCOI is official for all six because coverage always has a figure when the blueprint can be filled (zero when nothing counted); it carries no time. The last column of the first table counts the counted answers that have no stored time: 22 of the 36 counted QMI answers, and all 16 of the practice and competition answers, were written without a time in this example, and such an answer would count as zero seconds in the tie-break, which is the limit recorded in R-35. The second table shows that, with Esi, Yaw and Efua already stored and unchanged (twelve results), storing now would add twelve new results for the other three learners and revise nothing. The third table is the growth between the two terms: of the two learners with evidence in term 2, Esi has an official growth, which would be stored, and Kwame's comparison is refused because he changed level, which would not be stored.
 
+#### 12.6H The curriculum drill-down: one learner opened down a subject (section 11.2H)
+
+A new subject, Science, with one strand, one sub-strand, one topic and two learning indicators. Esi answers three questions on the first indicator (right, right, wrong), one on the second (wrong) and one on the topic itself (right). The policy samples four questions. One question she answered on the first indicator was also mapped to the second.
+
+#### league_curriculum_drilldown(version, Esi, term 1): the top level, one row per required subject (the sample is 4 questions in one topic, so all four of her answers on or under it are in the sample)
+
+| subject | answers | eligible | in_sample | eligible_marks | eligible_accuracy_pct | reconciles |
+|---|---|---|---|---|---|---|
+| Science | 5 | 5 | 4 | 3 | 60 | true |
+
+#### league_curriculum_drilldown(version, Esi, term 1, node): the same learner opened level by level, subject, strand, sub-strand, topic, indicator (each line equals the lines below it plus the answers placed on it itself; the topic has one answer of its own, so its five are three, one and one)
+
+| node | type | answers | eligible | in_sample | eligible_accuracy_pct | reconciles |
+|---|---|---|---|---|---|---|
+| Science | subject | 5 | 5 | 4 | 60 | true |
+| > Living things | strand | 5 | 5 | 4 | 60 | true |
+| > > Plants | sub_strand | 5 | 5 | 4 | 60 | true |
+| > > > Photosynthesis | topic | 5 | 5 | 4 | 60 | true |
+| > > > > Explains the process | learning_indicator | 1 | 1 | 1 | 0 | true |
+| > > > > Names the inputs | learning_indicator | 3 | 3 | 2 | 66.67 | true |
+
+#### league_curriculum_drilldown(version, Esi, term 1, Explains the process): the answers behind one indicator: her own wrong answer, and the correct answer to a question the content team also mapped here, shown as shared (it adds nothing to this indicator's total)
+
+| outcome | counted | place | shared |
+|---|---|---|---|
+| CORRECT | true | OVER_QUOTA | true |
+| INCORRECT | true | IN_SAMPLE | false |
+
+#### league_curriculum_shape(version, term 1): what the curriculum below the required subjects looks like (counts only: no learner)
+
+| node_type | nodes | with_bank_questions | with_evidence |
+|---|---|---|---|
+| learning_indicator | 2 | 0 | 2 |
+| strand | 1 | 0 | 0 |
+| sub_strand | 1 | 0 | 0 |
+| subject | 1 | 0 | 0 |
+| topic | 1 | 1 | 1 |
+
+How to read it: the subject, the strand, the sub-strand and the topic all say 5 answers, because every answer sits at or below the topic. The sample holds the latest four of her five, so one correct answer is eligible but over the quota. The two indicators add up to the topic's five only with the one answer placed on the topic itself. The second indicator has one answer of its own, and a correct answer that belongs to the first indicator is listed there as shared and adds nothing to its total.
+
 ## 13. Open decisions that change a figure
 
 | ID | Question | Assumed until decided | Affects |
@@ -910,6 +971,7 @@ How to read it: six learners have evidence in term 1 (Ama and Kofi from the firs
 | OD-26 | Defaults taken for the other indices (slice K): QPI reads `PRACTICE` with `SELF_PACED` and QCI reads `SPONSOR`, `CHALLENGE` and `INTERSCHOOL` competition evidence, both lists being policy parameters; each uses the same blueprint, coverage threshold, rounding and first-answer rule as QMI, the rule applied inside its own stream; QCOI is the weights times the coverage of the QMI evidence, official when the weights add to 100 and every subject has a quota, whatever the answers were; QGI is the difference of the QMIs as shown, under one version, only when both are official and the counted answers of both periods are at the same single level and the baseline starts first, and is refused (not estimated) across a change of level; nothing is stored | As stated; awaiting confirmation | 11.2E |
 | OD-27 | Defaults taken for stored results (slice L): only an approved version stores; one series of revisions per version, index, learner and period (and baseline); a new revision when the input fingerprint, status or value differs, and always with a reason; a refused or provisional growth is not stored; the ranking keys are value (higher first), total counted seconds (lower first), completion date (earlier first), then a shared rank, with QCOI and QGI tying on value alone; only administrators read; nothing is published and no cohort rule applies yet | As stated; awaiting confirmation | 11.2F |
 | OD-28 | **Defaults taken for the scoring dry run and the methodology page** (slice M): the dry run is for administrators only, works on any version and writes nothing, returns counts only (no learner and no learner's figure) and may look at a fixed sample of learners; the methodology page is written from the policy version itself and is shown to administrators only; showing it to learners, teachers and parents, and the wording they see, wait for Phase 05 | As stated; awaiting confirmation | 11.2G |
+| OD-30 | **Indicators that share a question** (slice N, proposed in `PHASE_04_SCOPE.md` 5 and built as proposed): the answer stays on its question's own node for every total; an empty additive link table may list further indicators, where the answer is listed as shared and adds nothing to a total | The plan names a test for double counting | Phase 04 (N) | **Built as proposed, awaiting the owner.** OD-29 (the thresholds for sufficient evidence) is not built: it belongs to slice O |
 | Decided | OD-17 unanswered is graded 0; OD-19 the system generates blueprints from topics and quantity only (built in slice J, 11.2D); C-14 learners under 18 appear as first name plus initial with parent or teacher consent | built (OD-17) / specified | 5.2, 11.2 |
 
 ## 14. Switches and the order to turn them on
@@ -931,8 +993,8 @@ All flags are in `platform_settings` (key `flags.<name>`, default `false`), show
 | 11 | `flags.league_scoring_mastery` | computing a counted sample, subject mastery and QMI on request (section 11.2D). Nothing is stored, ranked or shown to a learner, so turning it on changes no figure anyone sees | 1, 4, 9 and 10 |
 | 12 | `flags.league_scoring_indices` | working out QPI, QCI, QCOI and growth on request and the two extra policy parameters (section 11.2E). Nothing is stored, ranked or shown to a learner, so turning it on changes no figure anyone sees | 1, 4, 9, 10 and 11 |
 | 13 | `flags.league_scoring_results` | storing the indices of a period under an approved version, with revisions, and reading or ordering the stored results, for administrators only (section 11.2F). Nothing is published, so turning it on changes nothing anyone but an administrator sees | 1, 4, 9, 10, 11 and 12 |
-
 | 14 | `flags.league_scoring_review` | the administrator scoring dry run, counts only, and the page that shows it (section 11.2G). Nothing is written or shown to a learner, so turning it on changes no figure anyone sees | 1, 4, 9, 10, 11, 12 and 13 |
+| 15 | `flags.league_curriculum_drilldown` | the administrator curriculum drill-down and shape report (section 11.2H). Nothing is written or shown to a learner, so turning it on changes no figure anyone sees | 1, 4, 9, 10 and 11 (it does not need 12 to 14) |
 
 Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of these has been switched on in Preview or Production at the time of writing.**
 
@@ -949,6 +1011,7 @@ Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of th
 - The other indices (section 11.2E) were tested with stand-in tables. The two evidence lists, the single-level rule for growth and the defaults of OD-26 are policy and judgement, not something the data settles; growth across a change of level is refused because no linking method exists (R-34). With the defaults of 11.2C no assignment answer counts today, so no learner has a QMI or growth yet.
 - Stored results (section 11.2F) were tested with stand-in tables. Computing a whole market is a loop over its learners and its cost on real data is unmeasured; the accommodation flag that removes time from the tie-break is not built; an answer with no stored time counts as zero seconds, so on equal value a learner whose answers carry no times ranks before one whose answers are timed, which must be decided before any ranking is published; the ranking is an administrator ordering, not a published ranking (R-35).
 - The dry run and the methodology page (section 11.2G) were tested with stand-in tables and component tests. The page was not looked at in a browser, a dry run over a whole market is unmeasured (use a limit on Preview first), and the wording of the methodology was written by the builders and has not been read by the owner or a teacher.
+- The curriculum drill-down (section 11.2H) was tested with stand-in `curriculum_nodes`, `questions` and evidence: the real tree (how deep it is, how many indicators exist, how many have bank questions) was **not** looked at, so the real drill-down may show mostly nodes with no evidence. No page exists, and nothing was looked at in a browser. The links table is empty, so shared questions were tested only with rows inserted by the test. The cost for a whole market is unmeasured.
 - No published score, cohort ranking, badge or learner screen exists yet. Cohorts and publication are Phase 05.
 
 ## 16. Keeping this guide true (rule for every contributor)
@@ -974,3 +1037,4 @@ A new slice that adds a table must list it with its columns, constraints, who wr
 | 2026-12-05 | slice J (sample, subject mastery and QMI) | New section 11.2D BUILT (blueprint and quota, sample, accuracy and coverage, QMI, time re-clamp, the 5A.5 fixture, limits); 11.2 steps 3 and 4, 11.3, 11.4 and 11.5 updated; OD-25 added and OD-19 and OD-20 updated in section 13; flag `flags.league_scoring_mastery` in section 14; sample records 12.6E from the test; sections 2 and 15 updated |
 | 2026-12-05 | slices K and L (indices and stored results) | New sections 11.2E (QPI, QCI, QCOI and QGI, two new policy parameters, the refusals of growth) and 11.2F (the `index_results` table, revisions with a reason, the ranking keys, verify) BUILT; 11.5, 11.7, 11.8 and 11.9 updated; OD-26 and OD-27 added in section 13; flags 12 and 13 in section 14; sample records 12.6F from the test; sections 2 and 15 updated |
 | 2026-12-05 | slice M (scoring dry run and methodology page) | New section 11.2G BUILT (the counts-only dry run, its rules, the methodology generator); 11.9 updated; OD-28 added in section 13; flag 14 in section 14; one guarantee in section 2; sample records 12.6G from the test; section 15 updated |
+| 2026-12-05 | Phase 04 slice N (curriculum drill-down) | New section 11.2H BUILT (one level at a time, reconciliation, the sample beside the eligible, no evidence is not zero, shared questions, the shape report); OD-30 added in section 13; flag 15 in section 14; one guarantee in section 2; sample records 12.6H from the test; section 15 updated |

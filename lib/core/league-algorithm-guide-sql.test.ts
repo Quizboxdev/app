@@ -25,7 +25,8 @@ const MASTERY = "supabase/migrations/20261205020000_league_subject_mastery.sql";
 const INDICES = "supabase/migrations/20261205030000_league_scoring_indices.sql";
 const RESULTS = "supabase/migrations/20261205040000_league_scoring_results.sql";
 const REVIEW = "supabase/migrations/20261205050000_league_scoring_review.sql";
-const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS, TTF, POLICY, ELIGIBILITY, MASTERY, INDICES, RESULTS, REVIEW];
+const DRILLDOWN = "supabase/migrations/20261205060000_league_curriculum_drilldown.sql";
+const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS, TTF, POLICY, ELIGIBILITY, MASTERY, INDICES, RESULTS, REVIEW, DRILLDOWN];
 
 const GH = id(1001);
 const ADMIN = id(1), ADMIN2 = id(2), STAFF = id(11), GUARDIAN = id(12);
@@ -190,7 +191,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     await enrolment(AMA, SCHOOL_A, "B7", "2026-01-05");
     await enrolment(KOFI, SCHOOL_A, "B7", "2026-02-01");
     await q("update public.questions set duplicate_group_id = 'fractions-set-1' where id in ($1,$2)", [Q(2), Q(3)]);
-    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive", "flags.league_time_to_finish", "flags.league_scoring_policy", "flags.league_scoring_eligibility", "flags.league_scoring_mastery", "flags.league_scoring_indices", "flags.league_scoring_results", "flags.league_scoring_review"]) await flag(k, true);
+    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive", "flags.league_time_to_finish", "flags.league_scoring_policy", "flags.league_scoring_eligibility", "flags.league_scoring_mastery", "flags.league_scoring_indices", "flags.league_scoring_results", "flags.league_scoring_review", "flags.league_curriculum_drilldown"]) await flag(k, true);
     await q("select pg_sleep(0.03)");
   }, 60_000);
 
@@ -522,6 +523,54 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     expect(dry.writes_nothing).toBe(true); expect(JSON.stringify(dry)).not.toContain(ESI);
   });
 
+  it("curriculum drill-down: one learner down a subject, level by level, to the learning indicator, and the shape of the curriculum", async () => {
+    const today: string = (await q<any>("select ((now() at time zone 'UTC')::date)::text as d"))[0].d;
+    const call = async (user: string, sql: string, params: unknown[] = []) => { await as(user); try { return await rpc<any>(sql, params); } finally { await db.exec("reset role"); } };
+    const SC = id(9950), STR = id(9951), SUB = id(9952), TOP = id(9953), IND1 = id(9954), IND2 = id(9955);
+    await q("insert into public.curriculum_nodes values ($1,null,'subject','Science'),($2,$1,'strand','Living things'),($3,$2,'sub_strand','Plants'),($4,$3,'topic','Photosynthesis'),($5,$4,'learning_indicator','Names the inputs'),($6,$4,'learning_indicator','Explains the process')", [SC, STR, SUB, TOP, IND1, IND2]);
+    for (let i = 0; i < 3; i++) await q("insert into public.questions(id, curriculum_node_id) values ($1,$2)", [id(33000 + i), TOP]);
+    const ESI = U(11);
+    const P1 = (await q<any>("select id from quizbox_league.academic_periods where academic_year = '2026' and term = 1"))[0].id as string;
+    let k = 0;
+    const give = async (node: string, pattern: string) => {
+      for (let i = 0; i < pattern.length; i++) {
+        k += 1; const qid = id(33100 + k);
+        await q("insert into public.questions(id) values ($1)", [qid]);
+        await q("select quizbox_league.ledger_append($1::uuid,'ASSIGNMENT',$2,$3::timestamptz,$4,$5::numeric,1,$6::uuid,null,$7::uuid,null,'INDEPENDENT','CONTROLLED')",
+          [ESI, `drill-${k}`, new Date(Date.UTC(2026, 1, 12, 10, k)).toISOString(), pattern[i] === "C" ? "CORRECT" : "INCORRECT", pattern[i] === "C" ? 1 : 0, qid, node]);
+      }
+    };
+    await give(IND1, "CCW"); await give(IND2, "W"); await give(TOP, "C");
+    const firstQ = (await q<any>("select question_id from quizbox_league.evidence_ledger where source_ref = 'drill-1'"))[0].question_id as string;
+    await q("insert into quizbox_league.question_indicator_links(question_id, node_id) values ($1,$2)", [firstQ, IND2]);
+    const pol = (await call(ADMIN, "select public.league_policy_create($1,'drilldown-sample','Drill-down sample')", [GH])).policy_id as string;
+    const v = await call(ADMIN, "select public.league_policy_draft($1,$2::jsonb,$3::date,null)", [pol, JSON.stringify({ sample_cap: 4, level_codes: ["B7"], required_subjects: [{ subject_node_id: SC, weight: 100 }] }), today]);
+    await call(ADMIN2, "select public.league_policy_approve($1,null)", [v.version_id]);
+    const dd = (node: string | null) => call(ADMIN, "select public.league_curriculum_drilldown($1,$2,$3,$4,100)", [v.version_id, ESI, P1, node]);
+    const root = await dd(null);
+    expect(root.reconciles).toBe(true);
+    emit("league_curriculum_drilldown(version, Esi, term 1): the top level, one row per required subject (the sample is 4 questions in one topic, so all four of her answers on or under it are in the sample)",
+      md(root.children.map((c: any) => ({ subject: c.title, answers: c.total.answers, eligible: c.total.eligible, in_sample: c.total.in_sample, eligible_marks: c.total.eligible_marks_awarded, eligible_accuracy_pct: c.total.eligible_accuracy_pct, reconciles: root.reconciles })), ["subject", "answers", "eligible", "in_sample", "eligible_marks", "eligible_accuracy_pct", "reconciles"]));
+    const walk: any[] = [];
+    const down = async (node: string, depth: number) => {
+      const r = await dd(node); expect(r.reconciles).toBe(true);
+      for (const c of r.children) { walk.push({ node: `${"> ".repeat(depth)}${c.title}`, type: c.node_type, answers: c.total.answers, eligible: c.total.eligible, in_sample: c.total.in_sample, eligible_accuracy_pct: c.total.eligible_accuracy_pct ?? "no evidence", reconciles: true }); await down(c.node_id, depth + 1); }
+    };
+    const sci = root.children[0].total;
+    walk.push({ node: "Science", type: "subject", answers: sci.answers, eligible: sci.eligible, in_sample: sci.in_sample, eligible_accuracy_pct: sci.eligible_accuracy_pct, reconciles: root.reconciles });
+    await down(SC, 1);
+    expect(walk).toHaveLength(6);
+    emit("league_curriculum_drilldown(version, Esi, term 1, node): the same learner opened level by level, subject, strand, sub-strand, topic, indicator (each line equals the lines below it plus the answers placed on it itself; the topic has one answer of its own, so its five are three, one and one)", md(walk, ["node", "type", "answers", "eligible", "in_sample", "eligible_accuracy_pct", "reconciles"]));
+    const ind2 = await dd(IND2);
+    expect(ind2.rows).toHaveLength(2); expect(ind2.total.answers).toBe(1);
+    emit("league_curriculum_drilldown(version, Esi, term 1, Explains the process): the answers behind one indicator: her own wrong answer, and the correct answer to a question the content team also mapped here, shown as shared (it adds nothing to this indicator's total)",
+      md(ind2.rows.map((r: any) => ({ outcome: r.outcome, counted: r.counted, place: r.place, shared: r.shared })), ["outcome", "counted", "place", "shared"]));
+    const shape = await call(ADMIN, "select public.league_curriculum_shape($1,$2)", [v.version_id, P1]);
+    expect(shape.nodes).toBe(6);
+    emit("league_curriculum_shape(version, term 1): what the curriculum below the required subjects looks like (counts only: no learner)", md(shape.by_type.map((t: any) => ({ node_type: t.node_type, nodes: t.nodes, with_bank_questions: t.with_bank_questions, with_evidence: t.with_evidence })), ["node_type", "nodes", "with_bank_questions", "with_evidence"]));
+    expect(JSON.stringify(shape)).not.toContain(ESI);
+  });
+
   it("the enrolment history these rows copied from: one current row per learner, dates half-open", async () => {
     const en = await q<any>("select learner_user_id, institution_id, level_code, valid_from::text as valid_from, valid_to::text as valid_to, verification, source, end_reason from quizbox_league.learner_enrolments order by learner_user_id");
     expect(en.length).toBeGreaterThanOrEqual(2);
@@ -534,7 +583,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     if (process.env.GUIDE_DUMP) await (await import("node:fs")).promises.writeFile(process.env.GUIDE_DUMP, out.join("\n"), "utf8");
     const guide = read("docs/academic-league/ALGORITHM_GUIDE.md").replace(/\*\*/g, "");
     const rows = out.flatMap((t) => t.split("\n").filter((l) => l.startsWith("| ")).slice(1));                                 // the data rows: after the header (the separator does not start with "| ")
-    expect(rows.length).toBe(109);
+    expect(rows.length).toBe(123);
     for (const r of rows) if (!/\d{2}:\d{2}:\d{2}\.\d{3}Z/.test(r)) expect(guide, r).toContain(r);                              // the one row dated by the run itself (the submit time) is not compared
   });
 });

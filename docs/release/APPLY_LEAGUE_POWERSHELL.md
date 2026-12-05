@@ -1,14 +1,14 @@
 # Apply the Academic League migrations: PowerShell, step by step
 
-For the owner. Agents never run this (see `AGENTS.md` section 5 and 7). It applies the 19 League migrations, `20261204100000` to `20261205050000`, **Preview first, then Production**, by pasting prepared SQL into the Supabase SQL Editor. Nothing here switches a League feature on: every migration ships with its flags `false`.
+For the owner. Agents never run this (see `AGENTS.md` section 5 and 7). It applies the 20 League migrations, `20261204100000` to `20261205060000`, **Preview first, then Production**, by pasting prepared SQL into the Supabase SQL Editor. Nothing here switches a League feature on: every migration ships with its flags `false`.
 
 Detail on each migration and what to check afterwards is in `docs/release/APPLY_LEAGUE.md`.
 
-If you already applied the first 16 (up to `20261205020000`), you only need Group 6 of Step 5 (the three newest migrations): Steps 3, 4 and 6 will show the first 16 as `ok`, and you skip them.
+If you already applied the first 16 (up to `20261205020000`), you only need Group 6 and Group 7 of Step 5 (the four newest migrations): Steps 3, 4 and 6 will show the first 16 as `ok`, and you skip them.
 
 ## Before you start
 
-- [ ] The pull requests for slices K and L ("indices and stored results") and for slice M ("scoring dry run") are **merged** on GitHub, so the last migration (`20261205050000`) is on `main`. Slices A to J are already on `main`.
+- [ ] The pull requests for slices K and L ("indices and stored results") for slice M ("scoring dry run") and for Phase 04 slice N ("curriculum drill-down") are **merged** on GitHub, so the last migration (`20261205060000`) is on `main`. Slices A to J are already on `main`.
 - [ ] You are signed in to Supabase and can open both projects: **Preview** `fngdtxayfoiffbcbmcum`, **Production** `fmgccmqxfjppqydkhaiu`.
 - [ ] You have 60 to 90 minutes without interruption for Preview. Do Production on another day, after Preview has been checked.
 - Do **not** use `supabase db push`. The migration history on both projects does not equal the repository. You paste the parts by hand.
@@ -50,7 +50,7 @@ Expected: `8 passed`. If it fails, stop and tell me.
 .\scripts\release\Copy-Sql.ps1 -List
 ```
 
-You should see the 19 League lines, from `20261204100000 league_hierarchy_foundation 5 part(s)` to `20261205050000 league_scoring_review 2 part(s)`. The last three are `20261205030000 league_scoring_indices 4 part(s)`, `20261205040000 league_scoring_results 3 part(s)` and `20261205050000 league_scoring_review`.
+You should see the 20 League lines, from `20261204100000 league_hierarchy_foundation 5 part(s)` to `20261205060000 league_curriculum_drilldown 3 part(s)`. The last four are `20261205030000 league_scoring_indices 4 part(s)`, `20261205040000 league_scoring_results 3 part(s)`, `20261205050000 league_scoring_review 2 part(s)` and `20261205060000 league_curriculum_drilldown 3 part(s)`.
 
 ## Step 4. PREVIEW: read-only check of what is already there
 
@@ -114,6 +114,12 @@ Apply the migrations in small groups so a failure is easy to find. After each gr
 .\scripts\release\Copy-Sql.ps1 -Migration 20261205030000,20261205040000,20261205050000
 ```
 
+**Group 7: the curriculum drill-down (Phase 04 slice N)**
+
+```powershell
+.\scripts\release\Copy-Sql.ps1 -Migration 20261205060000
+```
+
 If any part shows an error, **stop at once**, copy the full error text, and send it to me. Do not run the next part. Do not retry by editing the SQL.
 
 ## Step 6. PREVIEW: confirm after each group
@@ -147,8 +153,9 @@ Only after Steps 6 and 7 pass. Switch the flags on **in Preview only**, in this 
 6. `flags.league_scoring_indices`
 7. `flags.league_scoring_results`
 8. `flags.league_scoring_review`
+9. `flags.league_curriculum_drilldown` (needs 1 to 5 only)
 
-Use Admin, Feature switches in the Preview app, not SQL. Then follow the "Check it on Preview" paragraph of each slice in `docs/release/APPLY_LEAGUE.md` (slices I and J are the important ones: the eligibility report and `league_mastery_blueprint` on the real question bank; for slices K and L, work out the results of one real period for one real learner and read them back; for slice M, run the dry run on a sample of 50 learners first and open `/admin/league/scoring`). When you are done, switch them back off unless you want them on.
+Use Admin, Feature switches in the Preview app, not SQL. Then follow the "Check it on Preview" paragraph of each slice in `docs/release/APPLY_LEAGUE.md` (slices I and J are the important ones: the eligibility report and `league_mastery_blueprint` on the real question bank; for slices K and L, work out the results of one real period for one real learner and read them back; for slice M, run the dry run on a sample of 50 learners first and open `/admin/league/scoring`; for slice N, run `league_curriculum_shape` first and send the answer back). When you are done, switch them back off unless you want them on.
 
 ## Step 9. Decide before Production
 
@@ -167,17 +174,17 @@ Production has no League yet (checked 2026-12-04: no `quizbox_league` schema), a
 .\scripts\release\Copy-Sql.ps1 -Fingerprint
 ```
 
-Then the six groups of Step 5, with the fingerprint after each group. Keep every flag **off** on Production until Preview has been used with real data and you have decided Step 9.
+Then the seven groups of Step 5, with the fingerprint after each group. Keep every flag **off** on Production until Preview has been used with real data and you have decided Step 9.
 
 ## Undo
 
 To undo the **newest** migration, copy its rollback and paste it in the SQL Editor of the project:
 
 ```powershell
-.\scripts\release\Copy-Sql.ps1 -Rollback league_scoring_review
+.\scripts\release\Copy-Sql.ps1 -Rollback league_curriculum_drilldown
 ```
 
-The rollback files are in `supabase\rollback\`, one per migration. Undo in the **reverse** order of applying (newest first: `league_scoring_review`, then `league_scoring_results`, then `league_scoring_indices`, then `league_subject_mastery`). Rolling back `league_scoring_results` drops the stored results table, so export it first if you want to keep what was stored; the evidence and the policies are untouched. Rolling back a ledger migration does not delete the evidence rows already written.
+The rollback files are in `supabase\rollback\`, one per migration. Undo in the **reverse** order of applying (newest first: `league_curriculum_drilldown`, then `league_scoring_review`, then `league_scoring_results`, then `league_scoring_indices`, then `league_subject_mastery`). Rolling back `league_scoring_results` drops the stored results table, so export it first if you want to keep what was stored; the evidence and the policies are untouched. Rolling back a ledger migration does not delete the evidence rows already written.
 
 ## Record what you did
 
