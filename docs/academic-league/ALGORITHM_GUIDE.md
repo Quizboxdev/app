@@ -48,6 +48,7 @@ Three rules hold everywhere:
 | Everything new is off until switched on | Every behaviour sits behind a default-off flag in `platform_settings` (section 14) | Admin, Feature switches |
 | A failure in the League can never block a learner | Live writers run in one exception block; a failure is logged and swallowed, the learner's save or submission goes through | `ledger_live_failures`, `league_ledger_live_status()` |
 | An approved policy never changes, and no one approves their own | A database trigger refuses any update or delete of an approved or rejected policy version (`LG_POLICY_IMMUTABLE`); the administrator who drafted or edited a version cannot approve it (`LG_SELF_APPROVAL`) | `policy_version_guard`, `league_policy_approve`; section 11.2B |
+| Every answer has a stated reason for counting or not | One function, `eligibility_rows`, returns for every ledger row the first reason that stops it, or none; the tests prove each reason and their order, and the result is shown for any learner and any version before approval | `quizbox_league.eligibility_rows`, `league_eligibility_preview`; section 11.2C |
 | No browser can read the tables | `revoke all` on the schema and every table; row-level security on; tests check the grants | tests on every migration |
 
 ## 3. Layer 1: the hierarchy (BUILT, Phase 01)
@@ -212,15 +213,15 @@ family_key = the question's duplicate_group_id (the bank's grouping of copies an
              if the question is missing from the bank:  null   (counted separately, never merged)
 ```
 
-The family is **read when asked, not stored**, so a duplicate found later counts from then on and the append-only ledger is never touched. Limits: the bank groups copies per market and tenant; identical and near-identical wording only (no semantic equivalence). `league_ledger_family_report()` (administrators, counts only) shows how much evidence is the same question again. **How repeats are credited is not decided here** (OD-15, section 13).
+The family is **read when asked, not stored**, so a duplicate found later counts from then on and the append-only ledger is never touched. Limits: the bank groups copies per market and tenant; identical and near-identical wording only (no semantic equivalence). `league_ledger_family_report()` (administrators, counts only) shows how much evidence is the same question again. **How repeats are credited is not decided here: it is the rule of section 11.2C** (OD-15, confirmed on 2026-12-05: the first answer counts).
 
 ## 10. Layer 8: from a ledger row back to its attempt (BUILT, slice G0)
 
 The view `quizbox_league.evidence_with_attempt` gives each ledger row its attempt, assessment and assignment (or challenge attempt), computed from `source_ref`: a 36-character id is a response (`RESPONSE`), `uuid:uuid` is an attempt and question pair (`PAIR`, an unanswered question or a challenge answer); anything else reads as no link. This is how an auditor goes from a figure to the attempt behind it, and how a later rule can keep an attempt's unanswered rows together with its answered rows.
 
-## 11. Layer 9: figures, scores, indices and ranking (11.1, 11.2B and 11.6 BUILT, the rest SPECIFIED, Phase 03)
+## 11. Layer 9: figures, scores, indices and ranking (11.1, 11.2B, 11.2C and 11.6 BUILT, the rest SPECIFIED, Phase 03)
 
-> **Only 11.1 (descriptive figures), 11.2B (the policy that will hold the parameters) and 11.6 (time to finish a question) are built. 11.1 and 11.6 describe; neither is a score, and 11.2B holds rules, not results. Nothing else in this section produces a figure yet, and no score, index or rank exists.** The numbers marked [ ] are policy parameters: they live in a versioned, approved, immutable scoring policy (11.2B), never in code. No policy is seeded, and no figure reads one yet (slices I to L). The owner accepted these defaults on 2026-12-04 (`PHASE_03_SCOPE.md` 5.1, 5.2, 5A). Where a number is still a proposal it says so.
+> **Only 11.1 (descriptive figures), 11.2B (the policy that will hold the parameters), 11.2C (which evidence counts) and 11.6 (time to finish a question) are built. 11.1 and 11.6 describe; neither is a score, 11.2B holds rules, not results, and 11.2C says which answers may count but counts none. Nothing else in this section produces a figure yet, and no score, index or rank exists.** The numbers marked [ ] are policy parameters: they live in a versioned, approved, immutable scoring policy (11.2B), never in code. No policy is seeded, and no figure reads one yet (slices J to L). The owner accepted these defaults on 2026-12-04 (`PHASE_03_SCOPE.md` 5.1, 5.2, 5A). Where a number is still a proposal it says so.
 
 ### 11.1 Descriptive metrics (plan 8.1 and 8.2) (BUILT, slice G, flag `flags.league_scoring_descriptive`)
 
@@ -254,8 +255,8 @@ Every percentage is returned with its denominator (`marks_available`, `answered_
 
 ### 11.2 The counted sample for one learner, one subject, one policy period (slice J)
 
-1. **Candidate evidence:** ledger rows that are eligible (integrity not `FLAGGED` or `EXCLUDED`), from the sources and qualities the policy accepts (OD-07), independent only (OD-16 default), **including `UNANSWERED` rows graded 0** (OD-17).
-2. **One answer per question family**, the first (OD-15 default).
+1. **Candidate evidence:** ledger rows that are eligible (integrity not `FLAGGED` or `EXCLUDED`), from the sources and qualities the policy accepts (OD-07), independent only (OD-16 default), **including `UNANSWERED` rows graded 0** (OD-17). **Built: section 11.2C.**
+2. **One answer per question family**, the first (OD-15 default). **Built: section 11.2C.**
 3. **Topics:** the subject's required topics for the learner's level, `n` of them (`n ≤ 50`; a policy for a subject with more is refused at approval). **Quota per topic** `q = ⌊50 ÷ n⌋`; the remainder `r = 50 − n·⌊50 ÷ n⌋` goes one each to the `r` topics with the most available questions. Example: `n = 8` gives six topics of 6 and two of 7 (6·6 + 2·7 = 50).
 4. **Per topic**, the counted questions are the most recent first answers, up to that topic's quota. The sample is at most **[50]** questions.
 
@@ -307,6 +308,48 @@ Every step writes an event (`scoring_policy_events`, append-only) and an audit e
 | `scoring_policy_events` | `seq`, `policy_id`, `version_id`, `event` (CREATED, DRAFTED, EDITED, APPROVED, REJECTED, RETIRED), `actor_user_id`, `note`, `details`, `at` | append-only |
 
 **Limits, stated plainly.** Tested on isolated PostgreSQL with stand-in `curriculum_nodes`, `academic_levels` and `profiles`; the real curriculum tree (its depth, node types and the topics that are required per level) was not exercised. Nothing reads a policy yet, so no figure changes when one is approved. See OD-23 in section 13 for the defaults taken.
+
+### 11.2C Which evidence counts (BUILT, slice I, flag `flags.league_scoring_eligibility`)
+
+The rule that decides whether a ledger row may count toward a ranking lives in **one** function, `quizbox_league.eligibility_rows(parameters, market, period, learner)`. It returns every ledger row in scope with the **first reason that stops it**, or none when it counts. It reads the evidence and the policy; it **writes nothing** and scores nobody. Slice J (the counted sample) reads it; it does not repeat the rule. The owner decided the defaults on 2026-12-05: **OD-07** only controlled assessments (assignments), and mock exams and sponsor competitions also count; **OD-15** the first answer only; **OD-16** independent only, with a cut-off date for older evidence. The remaining defaults are OD-24 (section 13).
+
+**Four more parameters of a policy version** (added through the extension hooks left by slice H; schema version stays 1; a version stored without them means the defaults):
+
+| Parameter | Meaning | Default | Refused when |
+|---|---|---|---|
+| `counted_evidence` | the list of `{source, quality}` pairs that may count; source is one of PRACTICE, ASSIGNMENT, CHALLENGE, SPONSOR, INTERSCHOOL, MOCK, quality one of CONTROLLED, SELF_PACED, COMPETITION | ASSIGNMENT/CONTROLLED, MOCK/SELF_PACED, SPONSOR/COMPETITION | not a list, empty, an item with other keys or values (quality UNKNOWN can never count), a repeated pair |
+| `unknown_independence_before` | a date (UTC): evidence whose independence is `UNKNOWN` counts only if it happened **strictly before** it | none (UNKNOWN never counts) | not a real calendar date written `YYYY-MM-DD` |
+| `accepted_enrolment_verification` | which enrolment verifications may count: VERIFIED, SELF_DECLARED, RECONSTRUCTED | VERIFIED | not a list, empty, an unknown value, a repeat |
+| `repeat_rule` | how repeated questions are credited | FIRST_ELIGIBLE (the only value) | anything else |
+
+**The reasons, in the order they are checked.** A row gets the first reason that applies; a row with none counts, unless it is a repeat.
+
+| # | Reason | A row is stopped when | Default effect |
+|---|---|---|---|
+| 1 | `INTEGRITY_BLOCKED` | its latest status event (section 8) says `FLAGGED` or `EXCLUDED`, or eligibility `INELIGIBLE` | a row nobody reviewed (`UNREVIEWED`, `PENDING`) is **not** blocked (OD-24); a later `CLEAR` or `ELIGIBLE` event lifts the block |
+| 2 | `SOURCE_NOT_COUNTED` | its (source, quality) pair is not in `counted_evidence` | practice, challenges and inter-school do not count; a mock exam counts only as SELF_PACED, an assignment only as CONTROLLED |
+| 3 | `ASSISTED_EVIDENCE` | independence is `ASSISTED` | never counts, whatever the policy says |
+| 4 | `INDEPENDENCE_UNKNOWN` | independence is `UNKNOWN` and the answer is not dated before `unknown_independence_before` | `INDEPENDENT` always passes |
+| 5 | `ENROLMENT_NOT_ACCEPTED` | the enrolment snapshot copied on the answer (section 4.1) has a verification not in `accepted_enrolment_verification` | only VERIFIED counts |
+| 6 | `LEVEL_NOT_IN_POLICY` | the snapshot's level is not in the policy's `level_codes` | |
+| 7 | `NO_QUESTION_FAMILY` | the answer has no question in the bank (section 9), so it cannot be told apart from a repeat | |
+| 8 | `REPEAT_IN_FAMILY` | it passed 1 to 7 but is not the first of its family (below) | |
+
+**Repeats (OD-15).** Among the rows that passed 1 to 7, one learner's answers to one question family count **once**:
+
+```
+rank = row_number() over ( partition by learner, family_key
+                           order by (outcome = 'UNANSWERED'), occurred_at, ledger_id )
+counted  =  passed reasons 1 to 7  and  rank = 1
+```
+
+So the first **answered** row counts; an `UNANSWERED` row counts only when the learner never answered that family, and it then still carries its 0 marks into the denominator (OD-17). A row that cannot count (flagged, practice, assisted, other level) never uses up the family: the next eligible answer counts. The repeat is judged inside the market and the period asked for: with a period, a family counts once per period; with no period, once overall.
+
+**Scope.** Only rows whose enrolment snapshot is in the policy's market (and the period asked for) are in scope. A row written when the learner had no enrolment has no market and no period, so it is outside every policy (the ledger summary counts such rows).
+
+**Who can read it.** `league_eligibility_for(learner, period, code, date)` shows what counts for a learner under the policy that applies on the date: the learner, an administrator, or a guardian with consent (anyone else, or no policy in force, gets null). `league_eligibility_preview(version, learner, period)` (administrators) does the same for **any** version, a draft included, so a change is seen on a real learner before it is approved. `league_eligibility_report(version, period)` (administrators) gives counts only: rows, counted rows, learners, rows per reason and per source.
+
+**Limits, stated plainly.** With the defaults **no answer counts today**: every row the adapters wrote so far has independence `UNKNOWN` (section 5.5), and the default has no cut-off date. That is the honest result of OD-16; a policy that sets `unknown_independence_before` counts older evidence, and independence recorded from now on counts without it. The family rule is the question bank's duplicate groups (section 9), nothing semantic. Tested on isolated PostgreSQL with stand-in tables; the real question bank, real enrolments and real evidence were not exercised. How many counted answers a learner has per subject and topic (the quota) is slice J.
 
 ### 11.3 Accuracy, coverage and the official subject score
 
@@ -374,7 +417,7 @@ Refused across incompatible grades, curricula or conditions. QPI (practice), QCI
 
 ### 11.9 Governance (11.2B BUILT; stored results slice L and the methodology page slice M SPECIFIED)
 
-Approved policies are immutable and need two administrators (11.2B, built). A published score will carry its **policy id and fingerprint** and a **fingerprint of its input evidence**; a recomputation writes a **new revision** and never overwrites (slice L); a human-readable methodology page will state every rule above (plan 8.6, slice M). **Who sets what (OD-18, reading confirmed by the owner on 2026-12-05):** the creator of a quiz or competition sets that quiz's own subjects, topics, size and weights, and they feed that quiz's own result and class view; the formula, its limits and the comparability rules are platform policy; a quiz feeds the **official** market ranking only if its parameters fall inside the active platform policy (the required topics, the 50-question sample and equal topic quotas).
+Approved policies are immutable and need two administrators (11.2B, built); which evidence a policy lets count is stated in 11.2C (built). A published score will carry its **policy id and fingerprint** and a **fingerprint of its input evidence**; a recomputation writes a **new revision** and never overwrites (slice L); a human-readable methodology page will state every rule above (plan 8.6, slice M). **Who sets what (OD-18, reading confirmed by the owner on 2026-12-05):** the creator of a quiz or competition sets that quiz's own subjects, topics, size and weights, and they feed that quiz's own result and class view; the formula, its limits and the comparability rules are platform policy; a quiz feeds the **official** market ranking only if its parameters fall inside the active platform policy (the required topics, the 50-question sample and equal topic quotas).
 
 ## 12. Worked example with real records (sample data, produced by the SQL)
 
@@ -535,19 +578,59 @@ A second version (the same parameters with one decimal, effective in 30 days) is
 
 How to read it: before day 7 no version applies, so nothing may be ranked under this policy; from day 7 version 1 applies; from day 30 version 2 applies, and a result computed on day 20 is never re-read under version 2.
 
+#### 12.6D Which evidence counts: the same eight answers under two versions (section 11.2C)
+
+Ama's four assignment answers (12.2) and Kofi's four practice answers (12.3). Under the **default** rules, a version with no extra parameters, nothing counts: Ama's answers have independence `UNKNOWN` and there is no cut-off date, and Kofi's are practice, which is not a counted source:
+
+| learner | source | question | outcome | independence | verdict |
+|---|---|---|---|---|---|
+| Ama | ASSIGNMENT | Q1 | CORRECT | UNKNOWN | INDEPENDENCE_UNKNOWN |
+| Ama | ASSIGNMENT | Q2 | INCORRECT | UNKNOWN | INDEPENDENCE_UNKNOWN |
+| Ama | ASSIGNMENT | Q3 | UNANSWERED | UNKNOWN | INDEPENDENCE_UNKNOWN |
+| Ama | ASSIGNMENT | Q4 | UNANSWERED | UNKNOWN | INDEPENDENCE_UNKNOWN |
+| Kofi | PRACTICE | Q1 | INCORRECT | ASSISTED | SOURCE_NOT_COUNTED |
+| Kofi | PRACTICE | Q2 | CORRECT | INDEPENDENT | SOURCE_NOT_COUNTED |
+| Kofi | PRACTICE | Q3 | UNANSWERED | UNKNOWN | SOURCE_NOT_COUNTED |
+| Kofi | PRACTICE | Q4 | UNANSWERED | UNKNOWN | SOURCE_NOT_COUNTED |
+
+A second version counts practice too (`PRACTICE/SELF_PACED`) and accepts unknown independence before 2099-12-31:
+
+| key | value |
+|---|---|
+| counted_evidence | ASSIGNMENT/CONTROLLED, MOCK/SELF_PACED, SPONSOR/COMPETITION, PRACTICE/SELF_PACED |
+| unknown_independence_before | 2099-12-31 |
+| accepted_enrolment_verification | VERIFIED |
+| repeat_rule | FIRST_ELIGIBLE |
+
+The same answers under it:
+
+| learner | source | question | outcome | independence | verdict |
+|---|---|---|---|---|---|
+| Ama | ASSIGNMENT | Q1 | CORRECT | UNKNOWN | COUNTED |
+| Ama | ASSIGNMENT | Q2 | INCORRECT | UNKNOWN | COUNTED |
+| Ama | ASSIGNMENT | Q3 | UNANSWERED | UNKNOWN | REPEAT_IN_FAMILY |
+| Ama | ASSIGNMENT | Q4 | UNANSWERED | UNKNOWN | COUNTED |
+| Kofi | PRACTICE | Q1 | INCORRECT | ASSISTED | ASSISTED_EVIDENCE |
+| Kofi | PRACTICE | Q2 | CORRECT | INDEPENDENT | COUNTED |
+| Kofi | PRACTICE | Q3 | UNANSWERED | UNKNOWN | REPEAT_IN_FAMILY |
+| Kofi | PRACTICE | Q4 | UNANSWERED | UNKNOWN | COUNTED |
+
+How to read it: Ama's Q1, Q2 and Q4 count; **Q3 is a copy of Q2** (the same duplicate group, section 9) and Q2 was answered, so Q3 is a repeat even though it is a blank. Kofi's Q1 was changed after feedback and is `ASSISTED`, so it never counts; Q2 counts; Q3 is the copy of the answered Q2, a repeat; Q4 counts as an unanswered question with 0 marks. Ama has three counted answers out of four and Kofi two out of four.
+
 ## 13. Open decisions that change a figure
 
 | ID | Question | Assumed until decided | Affects |
 |---|---|---|---|
 | OD-01 | Mastery band cut-offs and names (plan: 80, 68, 54, 40) | Plan bands, League screens only | Labels, not scores |
-| OD-07 | Which evidence counts for ranking | Controlled assessments only for the official index; practice reported separately | 11.2 step 1 |
+| OD-07 | Which evidence counts for ranking | Controlled assessments (assignments) only, **and** mock exams and sponsor competitions count; practice, challenges and inter-school do not. **Confirmed by the owner on 2026-12-05**, built in slice I as the default of `counted_evidence` | 11.2C |
 | OD-14 | Smallest cohort for showing any ranking | At least 10 learners with enough evidence (recommendation) | Ranking display |
-| OD-15 | How repeated questions are credited | First answer per family | 11.2 step 2 |
-| OD-16 | How `ASSISTED` and `UNKNOWN` evidence counts | Independent only | 11.2 step 1 |
+| OD-15 | How repeated questions are credited | First answer per family. **Confirmed by the owner on 2026-12-05**, built in slice I (`repeat_rule` FIRST_ELIGIBLE) | 11.2C |
+| OD-16 | How `ASSISTED` and `UNKNOWN` evidence counts | Independent only, with a cut-off date for older evidence: `UNKNOWN` counts only before `unknown_independence_before`, `ASSISTED` never. **Confirmed by the owner on 2026-12-05**, built in slice I | 11.2C |
 | OD-21 | Defaults taken for the descriptive metrics (slice G): only `EXCLUDED` rows are left out, `FLAGGED` rows are kept and disclosed; days are UTC; sessions are submitted attempts only | As stated; **confirmed by the owner on 2026-12-05** | 11.1 |
 | OD-22 | Defaults taken for time to finish (slice G1): no `CLIENT` measure is stored; answers ordered by their database stamp; gaps rounded to whole seconds; excluded rows left out; subject and topic are the nearest curriculum ancestors of the question's node; per-question statistics need at least 2 (default 5) learners; the bounds 1 s and 300 s are constants until slice H | As stated; formula 5A.4 itself **confirmed by the owner on 2026-12-05** | 11.6 |
 | OD-18 | Who sets parameters and who approves policies | Creators set their own quiz's subjects, topics, size and weights (they feed that quiz's own result); the formula, limits and comparability are platform policy; a quiz feeds the official ranking only inside the active policy; **two administrators** approve a policy version, one drafts and a different one approves. **Reading and approval rule confirmed by the owner on 2026-12-05** | 11.2B, 11.9 |
 | OD-23 | Defaults taken for the policy tables (slice H): a subject's topics are every descendant of type topic at any depth; one open draft per policy; the drafter may withdraw their own draft; the time floor may be 0; levels and subjects are required only at approval; a policy can be retired from today onward; any market member can read the applying policy | As stated; awaiting confirmation | 11.2B |
+| OD-24 | Defaults taken for the eligibility rules (slice I): an answer nobody reviewed is not blocked (only `FLAGGED`, `EXCLUDED` and `INELIGIBLE` block); only `VERIFIED` enrolments count; an answer that is a repeat is judged inside the market and the period asked for; an answered row beats an earlier unanswered row of the same family; a row with no question in the bank cannot count; the cut-off date is read in UTC and the cut-off day itself is not "before"; with no cut-off date no `UNKNOWN`-independence answer counts, so nothing written so far counts until independence is recorded or a cut-off is set | As stated; awaiting confirmation | 11.2C |
 | OD-20 | The subject formula | Proposal 11.2 to 11.6, numbers accepted 2026-12-04 | All of section 11 |
 | Decided | OD-17 unanswered is graded 0; OD-19 the system generates blueprints from topics and quantity only; C-14 learners under 18 appear as first name plus initial with parent or teacher consent | built (OD-17) / specified | 5.2, 11.2 |
 
@@ -567,6 +650,8 @@ All flags are in `platform_settings` (key `flags.<name>`, default `false`), show
 | 8 | `flags.league_time_to_finish` | deriving and reading the time of each answer (section 11.6); the live derivation also needs flag 6 to have ledger rows to work on | 4 |
 | 9 | `flags.league_scoring_policy` | creating, drafting, approving and reading scoring policies (section 11.2B). Nothing reads a policy yet, so turning it on changes no figure | 1 |
 
+| 10 | `flags.league_scoring_eligibility` | reading which evidence counts (section 11.2C) and the four extra policy parameters. Nothing scores anyone yet, so turning it on changes no figure | 1, 4 and 9 |
+
 Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of these has been switched on in Preview or Production at the time of writing.**
 
 ## 15. Not proven, stated plainly
@@ -577,6 +662,7 @@ Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of th
 - Whether the learner screen lets a learner re-answer after "Check answer" was read, not run.
 - The derived times (section 11.6) come from database stamps on stand-in tables; real traffic, the extra work per submission and the real curriculum tree's node types were not exercised (R-30).
 - The scoring policy (section 11.2B) was tested with stand-in `curriculum_nodes`, `academic_levels` and `profiles`; the real curriculum tree, and the rule for which topics are required at a level, were not exercised. No policy exists and none is read by anything yet.
+- The eligibility rules (section 11.2C) were tested with stand-in tables and the question bank's duplicate groups as stand-ins; the real bank, real enrolments and real evidence were not exercised (R-32). With the defaults no answer counts until independence is recorded or a cut-off date is set.
 - No score, index, ranking, badge or screen exists yet. Section 11 is mostly a specification.
 
 ## 16. Keeping this guide true (rule for every contributor)
@@ -598,3 +684,4 @@ A new slice that adds a table must list it with its columns, constraints, who wr
 | 2026-12-04 | slice G (descriptive metrics) | Section 11.1 now BUILT with its definitions and limits; flag `flags.league_scoring_descriptive` in section 14; defaults OD-21 in section 13; sample records 12.6A from the test |
 | 2026-12-05 | slice G1 (time to finish) | Section 11.6 now BUILT with its rules, limits and the confirmed formula 5A.4; flag `flags.league_time_to_finish` in section 14; defaults OD-22 in section 13; sample records 12.6B from the test; section 15 updated |
 | 2026-12-05 | slice H (scoring policy tables) | New section 11.2B BUILT (parameters, quota formula, approval by two administrators, immutability, fingerprint, effective dates); 11.9 updated; OD-18 confirmed and OD-23 added in section 13; flag `flags.league_scoring_policy` in section 14; sample records 12.6C from the test; sections 2 and 15 updated |
+| 2026-12-05 | slice I (which evidence counts) | New section 11.2C BUILT (four policy parameters, the eight reasons in order, the repeat rule with its formula, scope, who can read it); 11.2 steps 1 and 2 point to it; OD-07, OD-15 and OD-16 confirmed and OD-24 added in section 13; flag `flags.league_scoring_eligibility` in section 14; sample records 12.6D from the test; sections 2, 9, 11.9 and 15 updated |

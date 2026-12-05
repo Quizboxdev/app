@@ -817,5 +817,12 @@
   "chars": 42417,
   "parts": 7,
   "note": ""
+ },
+ {
+  "version": "20261205010000",
+  "name": "league_scoring_eligibility",
+  "chars": 22186,
+  "parts": 3,
+  "note": ""
  }
 ]

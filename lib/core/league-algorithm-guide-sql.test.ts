@@ -20,7 +20,8 @@ const QUESTION_FAMILIES = "supabase/migrations/20261204180000_league_question_fa
 const METRICS = "supabase/migrations/20261204210000_league_descriptive_metrics.sql";
 const TTF = "supabase/migrations/20261204220000_league_question_ttf.sql";
 const POLICY = "supabase/migrations/20261204230000_league_scoring_policy.sql";
-const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS, TTF, POLICY];
+const ELIGIBILITY = "supabase/migrations/20261205010000_league_scoring_eligibility.sql";
+const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS, TTF, POLICY, ELIGIBILITY];
 
 const GH = id(1001);
 const ADMIN = id(1), ADMIN2 = id(2), STAFF = id(11), GUARDIAN = id(12);
@@ -185,7 +186,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     await enrolment(AMA, SCHOOL_A, "B7", "2026-01-05");
     await enrolment(KOFI, SCHOOL_A, "B7", "2026-02-01");
     await q("update public.questions set duplicate_group_id = 'fractions-set-1' where id in ($1,$2)", [Q(2), Q(3)]);
-    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive", "flags.league_time_to_finish", "flags.league_scoring_policy"]) await flag(k, true);
+    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive", "flags.league_time_to_finish", "flags.league_scoring_policy", "flags.league_scoring_eligibility"]) await flag(k, true);
     await q("select pg_sleep(0.03)");
   }, 60_000);
 
@@ -342,6 +343,46 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     emit("league_policy_active(market, code, date): the version that applies on a day (version 1 takes effect on day 7, version 2 on day 30)", md(applies, ["on", "version", "score_decimals"]));
   });
 
+  it("eligibility: the same eight answers under the default rules and under a version that also counts practice and accepts unknown independence before a date", async () => {
+    const today: string = (await q<any>("select ((now() at time zone 'UTC')::date)::text as d"))[0].d;
+    const MATHS = id(9800), ENGLISH = id(9801);
+    const call = async (user: string, sql: string, params: unknown[] = []) => { await as(user); try { return await rpc<any>(sql, params); } finally { await db.exec("reset role"); } };
+    const mk = async (code: string, extra: Record<string, unknown>) => {
+      const pol = (await call(ADMIN, "select public.league_policy_create($1,$2,$2)", [GH, code])).policy_id as string;
+      const v = await call(ADMIN, "select public.league_policy_draft($1,$2::jsonb,$3::date,null)", [pol, JSON.stringify({ level_codes: ["B7"], required_subjects: [{ subject_node_id: MATHS, weight: 50 }, { subject_node_id: ENGLISH, weight: 50 }], ...extra }), today]);
+      await call(ADMIN2, "select public.league_policy_approve($1,null)", [v.version_id]);
+      return v.version_id as string;
+    };
+    const wide = { counted_evidence: [{ source: "ASSIGNMENT", quality: "CONTROLLED" }, { source: "MOCK", quality: "SELF_PACED" }, { source: "SPONSOR", quality: "COMPETITION" }, { source: "PRACTICE", quality: "SELF_PACED" }], unknown_independence_before: "2099-12-31" };
+    const v1 = await mk("elig-default", {}); const v2 = await mk("elig-wide", wide);
+    const show = async (version: string) => {
+      const rows: any[] = [];
+      for (const [who, learner] of [["Ama", AMA], ["Kofi", KOFI]] as const) {
+        const r = await call(ADMIN, "select public.league_eligibility_preview($1,$2,null,200)", [version, learner]);
+        expect(r.problems).toEqual([]);
+        for (const x of r.rows) rows.push({ learner: who, source: x.source, question: x.question_id, outcome: x.outcome, independence: x.independence, verdict: x.reason ?? "COUNTED" });
+      }
+      return rows.sort((a, c) => a.learner.localeCompare(c.learner) || (NAMES[a.question] ?? "").localeCompare(NAMES[c.question] ?? ""));
+    };
+    const cols = ["learner", "source", "question", "outcome", "independence", "verdict"];
+    const a = await show(v1);
+    expect(a).toHaveLength(8);
+    expect(a.filter((r) => r.learner === "Ama").map((r) => r.verdict)).toEqual(["INDEPENDENCE_UNKNOWN", "INDEPENDENCE_UNKNOWN", "INDEPENDENCE_UNKNOWN", "INDEPENDENCE_UNKNOWN"]);   // nothing was recorded as independent yet
+    expect(a.filter((r) => r.learner === "Kofi").map((r) => r.verdict)).toEqual(["SOURCE_NOT_COUNTED", "SOURCE_NOT_COUNTED", "SOURCE_NOT_COUNTED", "SOURCE_NOT_COUNTED"]);   // practice does not count by default
+    emit("league_eligibility_preview(version, learner): the eight answers under the DEFAULT rules (assignments, mock exams and sponsor competitions; independent only; verified enrolments)", md(a, cols));
+    const c = await show(v2);
+    expect(c.filter((r) => r.learner === "Ama").map((r) => r.verdict)).toEqual(["COUNTED", "COUNTED", "REPEAT_IN_FAMILY", "COUNTED"]);   // Q3 is a copy of Q2 and Q2 was answered
+    expect(c.filter((r) => r.learner === "Kofi").map((r) => r.verdict)).toEqual(["ASSISTED_EVIDENCE", "COUNTED", "REPEAT_IN_FAMILY", "COUNTED"]);
+    emit("league_eligibility_preview(version, learner): the same answers under a version that also counts practice and accepts unknown independence before 2099-12-31", md(c, cols));
+    const params = (await q<any>("select parameters from quizbox_league.scoring_policy_versions where id = $1", [v2]))[0].parameters;
+    const shown = [
+      { key: "counted_evidence", value: params.counted_evidence.map((e: any) => `${e.source}/${e.quality}`).join(", ") },
+      { key: "unknown_independence_before", value: params.unknown_independence_before },
+      { key: "accepted_enrolment_verification", value: params.accepted_enrolment_verification.join(", ") },
+      { key: "repeat_rule", value: params.repeat_rule }];
+    emit("the four eligibility parameters of that version", md(shown, ["key", "value"]));
+  });
+
   it("the enrolment history these rows copied from: one current row per learner, dates half-open", async () => {
     const en = await q<any>("select learner_user_id, institution_id, level_code, valid_from::text as valid_from, valid_to::text as valid_to, verification, source, end_reason from quizbox_league.learner_enrolments order by learner_user_id");
     expect(en.length).toBeGreaterThanOrEqual(2);
@@ -354,7 +395,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     if (process.env.GUIDE_DUMP) await (await import("node:fs")).promises.writeFile(process.env.GUIDE_DUMP, out.join("\n"), "utf8");
     const guide = read("docs/academic-league/ALGORITHM_GUIDE.md").replace(/\*\*/g, "");
     const rows = out.flatMap((t) => t.split("\n").filter((l) => l.startsWith("| ")).slice(1));                                 // the data rows: after the header (the separator does not start with "| ")
-    expect(rows.length).toBe(41);
+    expect(rows.length).toBe(61);
     for (const r of rows) if (!/\d{2}:\d{2}:\d{2}\.\d{3}Z/.test(r)) expect(guide, r).toContain(r);                              // the one row dated by the run itself (the submit time) is not compared
   });
 });

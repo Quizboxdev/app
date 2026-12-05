@@ -85,6 +85,10 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "Administrators can create and approve the League's scoring policy (the parameters of the ranking: the sample size, coverage, time limits, subject weights). Approval needs a second administrator and an approved version never changes. Market members can read the policy that applies. No score or ranking uses it yet.",
     off: "The policy screens and functions are closed. Nothing else changes." },
 
+  { key: "flags.league_scoring_eligibility", name: "Academic League: which evidence counts", area: "Teachers and classes", kind: "feature", requires: ["flags.league_hierarchy", "flags.league_evidence_ledger", "flags.league_scoring_policy"],
+    on: "Administrators can see which answers would count toward a ranking under a scoring policy, and why each other answer does not (assisted, not a counted source, not independent, not a verified enrolment, a repeat of the same question). A learner can see the same for their own answers. The scoring policy also accepts four more settings. No score or ranking uses it yet.",
+    off: "The eligibility functions are closed. Nothing else changes." },
+
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",
     on: "People can start a Coin purchase.", off: "Buying Coins is closed. Balances are kept and can still be spent." },
