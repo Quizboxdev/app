@@ -176,7 +176,8 @@ with c(v, k, o) as (values
   ('20261205090000','f','quizbox_league.curriculum_remediation_scope'),
   ('20261205090000','f','public.league_curriculum_remediation_counts'),
   ('20261206010000','f','public.league_results_ranking_contract'),
-  ('20261206020000','f','public.league_results_eligible_preview')), r as (
+  ('20261206020000','f','public.league_results_eligible_preview'),
+  ('20261206130000','f','public.qb_save_responses_batch')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null

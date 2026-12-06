@@ -10,7 +10,7 @@ vi.mock("@/lib/supabase/client", () => ({ getSupabaseBrowserClient: () => mock }
 import { countActiveLearnersByClass, createClass, publishAssignment, listGradebook, listTeacherClasses, listIndicatorLearners } from "./teacher";
 import { joinClass } from "./student";
 import { listCurriculumNodes, getQuestionAvailability } from "./curriculum";
-import { startAttempt, getAttempt, saveResponse, submitAttempt, getResult, getAttemptReview, getMyResults, savePracticeResponse } from "./assessment";
+import { startAttempt, getAttempt, saveResponse, saveResponsesBatch, submitAttempt, getResult, getAttemptReview, getMyResults, savePracticeResponse } from "./assessment";
 
 beforeEach(() => { vi.clearAllMocks(); });
 describe("accepted learning-loop API contracts", () => {
@@ -25,6 +25,7 @@ describe("accepted learning-loop API contracts", () => {
   it("includes explicit nullable standalone attempt context", async () => { await startAttempt({ assessmentId: "a" }); expect(mock.rpc).toHaveBeenCalledWith("qb_start_attempt", expect.objectContaining({ p_assignment_id: null, p_class_id: null })); });
   it("resumes using the existing attempt RPC", async () => { await getAttempt("a"); expect(mock.rpc).toHaveBeenCalledWith("qb_get_attempt", { p_attempt_id: "a" }); });
   it("saves learner input without client correctness", async () => { await saveResponse({ attemptId: "a", questionId: "q", selectedAnswer: "B" }); expect(mock.rpc).toHaveBeenCalledWith("qb_save_response", { p_attempt_id: "a", p_question_id: "q", p_selected_answer: "B", p_selected_value: null, p_response_seconds: 0 }); });
+  it("batches competition answers through one RPC", async () => { await saveResponsesBatch({ attemptId: "a", answers: [{ questionId: "q1", selectedAnswer: "A", responseSeconds: 4 }, { questionId: "q2", selectedValue: { value: 2 } }] }); expect(mock.rpc).toHaveBeenCalledWith("qb_save_responses_batch", { p_attempt_id: "a", p_answers: [{ question_id: "q1", selected_answer: "A", selected_value: null, response_seconds: 4 }, { question_id: "q2", selected_answer: null, selected_value: { value: 2 }, response_seconds: 0 }] }); });
   it("uses server-authoritative completion", async () => { await submitAttempt("a"); expect(mock.rpc).toHaveBeenCalledWith("qb_complete_attempt", { p_attempt_id: "a", p_submission_reason: "student_submit" }); });
   it("uses separate result and post-submission review APIs", async () => { await getResult("a"); await getAttemptReview("a"); expect(mock.rpc).toHaveBeenCalledWith("qb_get_result", { p_attempt_id: "a" }); expect(mock.rpc).toHaveBeenCalledWith("qb_get_attempt_review", { p_attempt_id: "a" }); });
   it("bounds result history", async () => { await getMyResults(10); expect(mock.rpc).toHaveBeenCalledWith("qb_my_results", { p_limit: 10 }); });

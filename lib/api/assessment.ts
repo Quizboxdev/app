@@ -102,6 +102,29 @@ export async function saveResponse(args: {
   return unwrapRpc<unknown>(data, error);
 }
 
+export type BatchedResponse = {
+  questionId: string;
+  selectedAnswer?: string | null;
+  selectedValue?: unknown;
+  responseSeconds?: number;
+};
+
+// Competition/assessment answer saves are batched to reduce request fan-out.
+// Practice continues to use savePracticeResponse because it must return feedback
+// for the answer being checked.
+export async function saveResponsesBatch(args: { attemptId: string; answers: BatchedResponse[] }) {
+  const { data, error } = await getSupabaseBrowserClient().rpc("qb_save_responses_batch", {
+    p_attempt_id: args.attemptId,
+    p_answers: args.answers.map((answer) => ({
+      question_id: answer.questionId,
+      selected_answer: answer.selectedAnswer ?? null,
+      selected_value: answer.selectedValue ?? null,
+      response_seconds: answer.responseSeconds ?? 0,
+    })),
+  });
+  return unwrapRpc<{ status: string; attempt_id: string; saved_count: number; saved_at: string }>(data, error);
+}
+
 export async function submitAttempt(
   attemptId: string,
   reason: string = "student_submit"

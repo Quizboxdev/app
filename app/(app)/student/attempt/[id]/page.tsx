@@ -10,6 +10,7 @@ import {
   listAvailableAssessments,
   savePracticeResponse,
   saveResponse,
+  saveResponsesBatch,
   submitAttempt,
 } from "@/lib/api/assessment";
 import type { AttemptPayload } from "@/lib/types";
@@ -64,6 +65,17 @@ export default function AttemptPage() {
     const queue = createSaveQueue<{ value: AnswerState; seconds: number }>({
       save: async (questionId, { value, seconds }) => {
         await saveResponse({ attemptId: params.id, questionId, selectedAnswer: value.selectedAnswer ?? null, selectedValue: value.selectedValue ?? null, responseSeconds: seconds });
+      },
+      saveBatch: async (entries) => {
+        await saveResponsesBatch({
+          attemptId: params.id,
+          answers: entries.map(([questionId, { value, seconds }]) => ({
+            questionId,
+            selectedAnswer: value.selectedAnswer ?? null,
+            selectedValue: value.selectedValue ?? null,
+            responseSeconds: seconds,
+          })),
+        });
       },
       onChange: setQueueState,
       // Answers waiting for the network are also kept in the browser, so a reload or a closed tab on a weak phone does not lose them.
@@ -183,7 +195,10 @@ export default function AttemptPage() {
     setFeedback((prev) => { const next = { ...prev }; delete next[question.question_id]; return next; });
     const started = startTimes.current[question.question_id] ?? Date.now();
     const seconds = Math.max(0, Math.round((Date.now() - started) / 1000));
-    queueRef.current?.enqueue(question.question_id, { value, seconds });
+    // Practice feedback is returned by its own authoritative RPC when the
+    // learner presses Check answer. Competition/assessment answers are safely
+    // buffered and sent in bounded batches.
+    if (mode !== "PRACTICE") queueRef.current?.enqueue(question.question_id, { value, seconds });
   }
 
   async function submit() {
@@ -209,7 +224,6 @@ export default function AttemptPage() {
     setConfirming(true);
     const questionId = question.question_id;
     try {
-      if (!(await (queueRef.current?.flush() ?? Promise.resolve(true)))) { setError("Your answer is not saved yet, so it cannot be checked. Check your connection; we keep trying."); return; }
       const value = answers[questionId] ?? {};
       const response = await savePracticeResponse({ attemptId: params.id, questionId, selectedAnswer: value.selectedAnswer, selectedValue: value.selectedValue });
       setFeedback((prev) => ({ ...prev, [questionId]: response }));
