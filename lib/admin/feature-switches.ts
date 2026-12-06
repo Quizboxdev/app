@@ -121,6 +121,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "Platform administrators can open the read-only curriculum evidence console for synthetic or approved review data. Learners, teachers and parents see nothing, and no remediation or score is changed.", off: "The curriculum evidence console is closed. Recorded evidence and remediation history are kept." },
   { key: "flags.league_ranking_contract", name: "Academic League: ranking contract preview", area: "Teachers and classes", kind: "feature", requires: ["flags.league_scoring_results"],
     on: "Platform administrators can inspect the machine-readable ranking order and tie semantics. Nothing is published, recomputed or shown to learners.", off: "The ranking contract preview is closed. Stored results remain unchanged." },
+  { key: "flags.league_eligible_ranking_preview", name: "Academic League: eligible ranking preview", area: "Teachers and classes", kind: "feature", requires: ["flags.league_ranking_contract", "flags.league_scoring_results"],
+    on: "Platform administrators can inspect bounded official results for one market period and academic level. Learner identities stay as IDs and nothing is published.", off: "The eligible ranking preview is closed. Stored results remain unchanged." },
 
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",

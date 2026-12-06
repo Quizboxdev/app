@@ -150,3 +150,6 @@ Added `PHASE_05_SCOPE.md`, defining the ranking contract, institutional aggregat
 ## 2026-12-06, Phase 05 slice R (ranking contract, OFF)
 
 Added the administrator-only `league_results_ranking_contract` reader. It records two-decimal value precision, value/time/completion ordering, shared-rank semantics, the unresolved accommodation guard and the non-public boundary. It writes and recomputes nothing and is closed by default.
+## 2026-12-06, Phase 05 slice S (eligible individual ranking preview, OFF)
+
+Added a bounded administrator reader for official stored results by period, policy version, index and verified academic level. It returns counts first, uses the existing deterministic order, exposes learner IDs only, and never publishes or recomputes a result. Subject-level ranking remains explicitly out of scope until stored subject results exist.

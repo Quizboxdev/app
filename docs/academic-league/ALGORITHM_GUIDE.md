@@ -583,6 +583,10 @@ The route `/admin/league/curriculum` is a read-only presentation of the existing
 
 `league_results_ranking_contract(version, period, index, baseline)` is an administrator-only, stable reader behind `flags.league_ranking_contract` and the stored-results flag. It returns the machine-readable contract without returning learners or recomputing results: values use two decimal places; order is value descending, total counted seconds ascending, then completion date ascending; exact ties receive a shared rank and the next rank skips the tied row count. Time remains an administrator preview tie-break only. Public publication is explicitly `NOT_PUBLISHED`, and the accommodation guard remains refused until OD-13 is resolved.
 
+### 11.2N Eligible individual ranking preview (BUILT, Phase 05 slice S)
+
+`league_results_eligible_preview(version, period, index, level, limit)` is an administrator-only, counts-first reader behind `flags.league_eligible_ranking_preview`, the ranking-contract flag and stored-results flag. It selects the latest OFFICIAL stored revision, joins a VERIFIED enrolment overlapping the reporting period, filters the period's market and requested academic level, applies the R tie order and caps the returned rows at 100. It returns learner IDs only with `display_identity=ADMIN_ONLY_ID` and `publication=NOT_PUBLISHED`; it never exposes names, schools, recomputes results or writes. The current result table stores aggregate indices, so subject-level ranking is refused until a subject result contract exists.
+
 Only the new history is written. The publisher, scoring rules and evidence remain unchanged. The case's follow-up evidence is limited to its reporting period. No scheduler runs the refresh.
 
 ### 11.3 Accuracy, coverage and the official subject score (BUILT, slice J: section 11.2D)
