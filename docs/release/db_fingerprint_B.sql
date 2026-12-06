@@ -182,7 +182,11 @@ with c(v, k, o) as (values
   ('20261205070000','t','quizbox_league.curriculum_thresholds'),
   ('20261205070000','f','quizbox_league.curriculum_thresholds_guard'),
   ('20261205070000','f','quizbox_league.curriculum_evidence'),
-  ('20261205070000','f','public.league_curriculum_sufficiency')), r as (
+  ('20261205070000','f','public.league_curriculum_sufficiency'),
+  ('20261205080000','f','quizbox_league.require_deficiency_admin'),
+  ('20261205080000','f','quizbox_league.curriculum_findings'),
+  ('20261205080000','f','public.league_curriculum_deficiencies'),
+  ('20261205080000','f','public.league_curriculum_deficiency_counts')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null

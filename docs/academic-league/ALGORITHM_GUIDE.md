@@ -54,6 +54,7 @@ Three rules hold everywhere:
 | A dry run changes nothing and shows no learner | `league_scoring_dry_run` is `STABLE`, writes no row and no audit entry, and returns counts only (no learner id, no learner's figure); it uses the same functions as the stored-results call, and tests compare what it predicts with what storing does | `league_scoring_dry_run`; section 11.2G |
 | A drill-down changes nothing and every figure reconciles | `league_curriculum_drilldown` and `league_curriculum_shape` are `STABLE`, write no row and no audit entry; a node equals its own answers plus its children, a shared answer adds nothing, and a node with no evidence shows no answer rather than zero | section 11.2H, `league-curriculum-drilldown-sql.test.ts` |
 | Sufficiency reads change nothing; thresholds are append-only and one correct answer never verifies | `league_curriculum_sufficiency` and `league_curriculum_thresholds_get` are `STABLE` and write nothing; `league_curriculum_thresholds_set` writes one row and one audit entry; the table refuses update, delete and truncate; no minimum below 2 questions is accepted; no existing function, table or fingerprint changes | section 11.2I, `league-curriculum-sufficiency-sql.test.ts` |
+| Deficiency reads change nothing, name no learner in the counts, and never call thin evidence a deficiency | `league_curriculum_deficiencies` and `league_curriculum_deficiency_counts` are `STABLE` and write nothing, not even an audit row; a node with too little evidence is a gap, never a deficiency; a node with no bank question is not recommended; the recommendation is a fixed object; no existing function, table or fingerprint changes | section 11.2J, `league-curriculum-deficiency-sql.test.ts` |
 | No browser can read the tables | `revoke all` on the schema and every table; row-level security on; tests check the grants | tests on every migration |
 
 ## 3. Layer 1: the hierarchy (BUILT, Phase 01)
@@ -545,6 +546,22 @@ So **one correct answer never verifies** (the minimum number of questions cannot
 
 **Who can read it, and the limits.** Administrators only. Tested on isolated PostgreSQL with stand-in tables: the real curriculum, bank and evidence were **not** exercised, the numbers are proposals, and no page was built or looked at in a browser.
 
+### 11.2J Deficiency detection and recommendations (BUILT, Phase 04 slice P, flag `flags.league_curriculum_deficiency`)
+
+Two functions for **administrators only**, both read-only. `league_curriculum_deficiencies(version, learner, period, node_type, on, limit)` lists, for one learner, which nodes of one level are **deficiencies**, which are **gaps in evidence**, and what practice each deficiency points to. `league_curriculum_deficiency_counts(version, period, node_type, on, limit)` is the **counts-only** view over the learners of a period: for each node, how many learners show a deficiency or a gap, and whether the question bank can serve it. The counts view names no learner and returns no learner's figure. Neither call writes anything, not even an audit entry. Nothing is assigned, sent or shown to a learner, teacher or parent, and no page exists yet.
+
+**1. The state is slice O's.** The same evidence, the same thresholds, the same dated version (section 11.2I). Nothing here changes a state or a threshold.
+
+**2. A deficiency needs enough evidence.** A node is a **DEFICIENCY** only when its state is `DEVELOPING` (the minimum questions and days are met) and its accuracy is **below** `deficiency_accuracy_pct` (proposed 50; a node exactly at it is not one). A node whose state is `INSUFFICIENT_EVIDENCE` is a **GAP** (a gap in evidence) and is never called a deficiency, however poor its few answers; a node nobody has answered is a gap. Every other node is `OK` (verified, or developing at or above the line). The word "deficiency" describes the evidence on a node, not the learner.
+
+**3. The level.** The caller chooses a node type (`topic` by default; `learning_indicator` and the others are accepted). Each node is judged on its own evidence including everything below it, so a deficiency on an indicator also counts on its topic.
+
+**4. A recommendation is a fixed object, never free text.** For a deficiency: the action `PRACTISE_NODE`, the node, how many **active, approved or validated** bank questions sit at or below it (`bank_questions`) and how many of them this learner has no answer for (`unseen_questions`). A node with no such question is **not recommended** (`recommendable` false, reason `NO_QUESTIONS_IN_BANK`) and is counted in `deficiencies_without_bank`. Nothing is generated and no wording about the child is produced (risk R-39).
+
+**5. The counts view and its sample.** `limit` takes a fixed sample of learners, ordered by a hash of the learner id, so the same learners are looked at every time; with no limit every learner with evidence in the period is looked at. The answer says how many learners exist and how many were looked at. The per-learner call caps its two lists at `limit` (at most 500) and says when a list was cut short.
+
+**Who can read it, and the limits.** Administrators only. Tested on isolated PostgreSQL with stand-in tables: the real curriculum, bank and evidence were **not** exercised, the numbers are proposals (OD-29), the cost over a whole market is **not measured** (use `limit` on Preview first), and no page was built or looked at in a browser.
+
 ### 11.3 Accuracy, coverage and the official subject score (BUILT, slice J: section 11.2D)
 
 ```
@@ -1016,6 +1033,30 @@ Same Science topic, same policy, the thresholds in force being the proposed defa
 
 How to read it: Kofi's topic is verified at exactly 80 per cent (four right of five, over two days), but only one of its two indicators is: the second has two questions, below the three the thresholds ask for. The coverage columns say so. Esi's topic has five answers but all on one day, so nothing is verified, however many she got right.
 
+#### 12.6J Deficiency and recommendation: two learners on the same topic (section 11.2J)
+
+Same Science topic, same policy, the proposed defaults (below 50 per cent is a deficiency). Esi, who answered everything on one day in 12.6I, now answers the second indicator wrong on two more days. Kofi is as in 12.6I.
+
+#### league_curriculum_deficiencies(version, Esi, term 1): the topics below the line. Esi has now answered the topic on three days and is mostly wrong, so it is a deficiency, and the bank can serve it; nothing is assigned or sent
+
+| node | kind | state | questions | days | accuracy_pct | action | bank_questions |
+|---|---|---|---|---|---|---|---|
+| Photosynthesis | DEFICIENCY | DEVELOPING | 7 | 3 | 42.86 | PRACTISE_NODE | 3 |
+
+#### league_curriculum_deficiencies(version, Kofi, term 1): Kofi has no deficiency and no gap, so nothing is listed (a topic with too little evidence would be a gap in evidence, never a deficiency)
+
+| node | kind | state | questions | days | accuracy_pct | action | bank_questions |
+|---|---|---|---|---|---|---|---|
+| (none) | - | - | 0 | 0 | - | none | 0 |
+
+#### league_curriculum_deficiency_counts(version, term 1): counts only, no learner named: how many learners were looked at, how many show a deficiency, how many have a gap in evidence, and whether the bank can serve it
+
+| learners_total | looked_at | with_a_deficiency | deficiencies | without_bank | gaps_in_evidence | nodes_with_a_deficiency |
+|---|---|---|---|---|---|---|
+| 7 | 7 | 1 | 1 | 0 | 5 | 1 |
+
+How to read it: Esi's topic now has enough evidence (seven questions over three days), so it is a deficiency at 42.86 per cent, and the bank holds three questions for it, so it is recommended for practice (nothing is assigned). Kofi's topic is verified, so nothing is listed. The counts show one learner with one deficiency, no deficiency without bank questions, and the five other topic-and-learner pairs without enough evidence as gaps in evidence, not as deficiencies. No learner is named in them.
+
 ## 13. Open decisions that change a figure
 
 | ID | Question | Assumed until decided | Affects |
@@ -1061,6 +1102,7 @@ All flags are in `platform_settings` (key `flags.<name>`, default `false`), show
 | 14 | `flags.league_scoring_review` | the administrator scoring dry run, counts only, and the page that shows it (section 11.2G). Nothing is written or shown to a learner, so turning it on changes no figure anyone sees | 1, 4, 9, 10, 11, 12 and 13 |
 | 15 | `flags.league_curriculum_drilldown` | the administrator curriculum drill-down and shape report (section 11.2H). Nothing is written or shown to a learner, so turning it on changes no figure anyone sees | 1, 4, 9, 10 and 11 (it does not need 12 to 14) |
 | 16 | `flags.league_curriculum_sufficiency` | the administrator evidence sufficiency, coverage and thresholds (section 11.2I). Nothing is shown to a learner and no scoring figure moves, so turning it on changes no figure anyone sees | 1, 4, 9, 10, 11 and 15 (it does not need 12 to 14) |
+| 17 | `flags.league_curriculum_deficiency` | the administrator deficiency detection and recommendations, counts first (section 11.2J). Nothing is assigned, sent or shown to a learner and no scoring figure moves, so turning it on changes no figure anyone sees | 1, 4, 9, 10, 11, 15 and 16 (it does not need 12 to 14) |
 
 Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of these has been switched on in Preview or Production at the time of writing.**
 
@@ -1079,6 +1121,7 @@ Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of th
 - The dry run and the methodology page (section 11.2G) were tested with stand-in tables and component tests. The page was not looked at in a browser, a dry run over a whole market is unmeasured (use a limit on Preview first), and the wording of the methodology was written by the builders and has not been read by the owner or a teacher.
 - The curriculum drill-down (section 11.2H) was tested with stand-in `curriculum_nodes`, `questions` and evidence: the real tree (how deep it is, how many indicators exist, how many have bank questions) was **not** looked at, so the real drill-down may show mostly nodes with no evidence. No page exists, and nothing was looked at in a browser. The links table is empty, so shared questions were tested only with rows inserted by the test. The cost for a whole market is unmeasured.
 - Evidence sufficiency (section 11.2I) was tested with the same stand-in curriculum and evidence. The default numbers (3 questions, 2 days, 80 per cent) are **proposals**: nobody has measured how many answers a real indicator has, so on the real bank most indicators may be `INSUFFICIENT_EVIDENCE` and a state may say little. Days are UTC days, so an evening answer in Ghana and a morning answer may fall on the same or different days from what a teacher expects (Ghana is UTC all year). No page exists, and nothing was looked at in a browser.
+- Deficiency detection (section 11.2J) was tested with the same stand-in curriculum, bank and evidence. Whether 50 per cent is the right line, and whether a real bank can serve most nodes, is unknown; the cost of the counts call over a whole market is unmeasured. A deficiency is a statement about evidence and practice, not about a child, and no page or wording for a learner, teacher or parent exists. Nothing was looked at in a browser.
 - No published score, cohort ranking, badge or learner screen exists yet. Cohorts and publication are Phase 05.
 
 ## 16. Keeping this guide true (rule for every contributor)
@@ -1106,3 +1149,4 @@ A new slice that adds a table must list it with its columns, constraints, who wr
 | 2026-12-05 | slice M (scoring dry run and methodology page) | New section 11.2G BUILT (the counts-only dry run, its rules, the methodology generator); 11.9 updated; OD-28 added in section 13; flag 14 in section 14; one guarantee in section 2; sample records 12.6G from the test; section 15 updated |
 | 2026-12-05 | Phase 04 slice N (curriculum drill-down) | New section 11.2H BUILT (one level at a time, reconciliation, the sample beside the eligible, no evidence is not zero, shared questions, the shape report); OD-30 added in section 13; flag 15 in section 14; one guarantee in section 2; sample records 12.6H from the test; section 15 updated |
 | 2026-12-05 | Phase 04 slice O (evidence sufficiency) | New section 11.2I BUILT (the three states, the thresholds as an append-only versioned setting, coverage per node); OD-29 added in section 13 as built as proposed; flag 16 in section 14; one guarantee in section 2; sample records 12.6I from the test; section 15 updated |
+| 2026-12-06 | Phase 04 slice P (deficiency detection and recommendations) | New section 11.2J BUILT (deficiency versus gap in evidence, the recommendation as a fixed object, the counts-only view); flag 17 in section 14; one guarantee in section 2; sample records 12.6J from the test; section 15 updated |
