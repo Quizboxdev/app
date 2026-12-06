@@ -145,3 +145,37 @@ C-02 is now: layout contract and tokens first (documents, JSON, reviewed), then 
 - The 33 images in the reference were not looked at; no template geometry has been taken from them yet.
 - No browser, print or QR-scan check has been done on anything; no template exists yet.
 - Font licences were not checked against the actual font files.
+
+## 10. Owner instructions on signatories, sponsor name and logo (revision 3)
+
+### 10.1 D7 answers (apply in C-02)
+
+1. **QuizBox issuing block.** The signatory/issuing block reads **"Quiz Box Solutions"** (spelled exactly so). A blank space is left **above** it carrying the small typed note **"For QuizBox"**. This is typed text, not a signature image.
+2. **Sponsored mode.** The sponsor block shows the **name of the sponsor account**, meaning the sponsor organisation's name as held on its account, read dynamically at issue time and snapshotted on the certificate. It is not a free-text field on the certificate. In this repo the account names are `quizbox_competition.sponsor_organizations` (sponsor competitions) and, for inter-school competitions, `competitions.sponsor_name`; the adapters in C-05 map each to the same snapshot field.
+3. **No signatures of any kind.** No signature images, no embossed or handwritten signatures, and no script-font imitations. Signatory names and titles are typed text only. This supersedes the reference's "authorized signature image" field and the `competition_certificate_settings` signature fields in the original brief: the settings hold typed names and titles only, and no storage for signature images is built. A second signatory, if configured, is typed text in the same way.
+
+Still open under D7: whether any named individual signatory (name and title) appears besides "Quiz Box Solutions", and the production verification URL.
+
+### 10.2 D6: logo supplied, with conflicts for the owner to resolve
+
+The owner supplied a logo image (`3.webp`: a neon-style Q mark in a diamond, a red QUIZbox wordmark and a tagline ending "Play Learn & Win", on a black background). Findings, from the instruction that accompanied it (the image itself was not opened for this revision):
+
+- It is a **raster of about 1254 x 1254**, not an SVG. The reference requires vector or high-resolution logo handling and no low-quality raster scaling; at A4 landscape 1254 px gives roughly 100 dpi if drawn at 30 mm wide or more than about 80 mm tall, so it will look soft when large, and it cannot be embossed cleanly.
+- Its colours (magenta, purple, yellow, green, orange, on black) **differ from the red / yellow / green / blue accents in R01**. The reference says its palette is a placeholder, so the two are in conflict about what the four accent colours are.
+- It sits on a **black background**. On an ivory or white certificate it needs either a transparent-background version or a designed dark panel; neither is to be improvised by cropping or recolouring.
+- The tagline reads "Play Learn & Win" while the reference and original brief say "Play. Learn. Win."
+
+Rules until the owner resolves this: the logo is **not recoloured, redrawn, cropped or vectorised by tracing**; the image is not committed to the repository by this audit; C-02 keeps a clearly marked placeholder mark behind a single swap point. Decisions needed from the owner:
+
+| # | Decision |
+|---|---|
+| D6a | Which palette governs the certificates: the logo's neon palette or R01's red / yellow / green / blue? Supply verified values. |
+| D6b | Supply the logo as an SVG, or at least a transparent PNG of 3000 px or more, and a version suited to a light background. |
+| D6c | Which tagline wording is official: "Play Learn & Win" or "Play. Learn. Win."? |
+| D6d | Confirm the file may be committed under `public/` (it becomes public once served). |
+
+### 10.3 What is still open after this revision
+
+D1, D2 (sponsor-competition lock marker), D3 (dependency approval), D4 (confirm fonts), D5, D6a to D6d, the remainder of D7 (named signatories, verification URL), D8 and D13 (participation presets), D9 (ties), D10 (learner privacy), D11 (email), D12 (overlap with the sponsor-imagery branch), D14 (stars and finishes).
+
+Not verified in this revision: the logo file itself, its dimensions or its colours, which are taken from the instruction that came with it.
