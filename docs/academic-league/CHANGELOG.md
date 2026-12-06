@@ -144,3 +144,6 @@ Flags: none added.
 ## 2026-12-06, Phase 04 administrator curriculum console (OFF)
 
 Added the read-only administrator route `/admin/league/curriculum` behind `flags.league_curriculum_console`. It exposes market, approved policy version, reporting period, curriculum level, threshold date and bounded sample controls, then delegates counts and one-learner evidence to the existing guarded database readers. The browser performs no scoring, remediation or threshold writes. The flag depends on the deficiency and remediation switches and remains off by default; hosted enablement and real-data browser verification are pending owner approval.
+## 2026-12-06, Phase 05 scope contract (documentation only)
+
+Added `PHASE_05_SCOPE.md`, defining the ranking contract, institutional aggregation fixtures, privacy and cohort gates, proposed slices R-U, acceptance tests and explicit exclusions. No migration, code, flag or hosted setting was changed.
