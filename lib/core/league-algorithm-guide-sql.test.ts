@@ -26,7 +26,8 @@ const INDICES = "supabase/migrations/20261205030000_league_scoring_indices.sql";
 const RESULTS = "supabase/migrations/20261205040000_league_scoring_results.sql";
 const REVIEW = "supabase/migrations/20261205050000_league_scoring_review.sql";
 const DRILLDOWN = "supabase/migrations/20261205060000_league_curriculum_drilldown.sql";
-const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS, TTF, POLICY, ELIGIBILITY, MASTERY, INDICES, RESULTS, REVIEW, DRILLDOWN];
+const SUFFICIENCY = "supabase/migrations/20261205070000_league_curriculum_sufficiency.sql";
+const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS, TTF, POLICY, ELIGIBILITY, MASTERY, INDICES, RESULTS, REVIEW, DRILLDOWN, SUFFICIENCY];
 
 const GH = id(1001);
 const ADMIN = id(1), ADMIN2 = id(2), STAFF = id(11), GUARDIAN = id(12);
@@ -191,7 +192,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     await enrolment(AMA, SCHOOL_A, "B7", "2026-01-05");
     await enrolment(KOFI, SCHOOL_A, "B7", "2026-02-01");
     await q("update public.questions set duplicate_group_id = 'fractions-set-1' where id in ($1,$2)", [Q(2), Q(3)]);
-    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive", "flags.league_time_to_finish", "flags.league_scoring_policy", "flags.league_scoring_eligibility", "flags.league_scoring_mastery", "flags.league_scoring_indices", "flags.league_scoring_results", "flags.league_scoring_review", "flags.league_curriculum_drilldown"]) await flag(k, true);
+    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive", "flags.league_time_to_finish", "flags.league_scoring_policy", "flags.league_scoring_eligibility", "flags.league_scoring_mastery", "flags.league_scoring_indices", "flags.league_scoring_results", "flags.league_scoring_review", "flags.league_curriculum_drilldown", "flags.league_curriculum_sufficiency"]) await flag(k, true);
     await q("select pg_sleep(0.03)");
   }, 60_000);
 
@@ -569,6 +570,33 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     expect(shape.nodes).toBe(6);
     emit("league_curriculum_shape(version, term 1): what the curriculum below the required subjects looks like (counts only: no learner)", md(shape.by_type.map((t: any) => ({ node_type: t.node_type, nodes: t.nodes, with_bank_questions: t.with_bank_questions, with_evidence: t.with_evidence })), ["node_type", "nodes", "with_bank_questions", "with_evidence"]));
     expect(JSON.stringify(shape)).not.toContain(ESI);
+    // Evidence sufficiency (slice O): Kofi answers on two days, Esi on one.
+    let nk = 0;
+    const giveTo = async (who: string, node: string, pattern: string, days: number[]) => {
+      for (let i = 0; i < pattern.length; i++) {
+        nk += 1; const qid = id(34000 + nk);
+        await q("insert into public.questions(id) values ($1)", [qid]);
+        await q("select quizbox_league.ledger_append($1::uuid,'ASSIGNMENT',$2,$3::timestamptz,$4,$5::numeric,1,$6::uuid,null,$7::uuid,null,'INDEPENDENT','CONTROLLED')",
+          [who, `suff-${nk}`, new Date(Date.UTC(2026, 1, days[i], 10, nk)).toISOString(), pattern[i] === "C" ? "CORRECT" : "INCORRECT", pattern[i] === "C" ? 1 : 0, qid, node]);
+      }
+    };
+    await giveTo(KOFI, IND1, "CCC", [12, 12, 13]); await giveTo(KOFI, IND2, "CW", [12, 13]);
+    const th = await call(ADMIN, "select public.league_curriculum_thresholds_get($1)", [GH]);
+    expect(th.source).toBe("DEFAULTS");
+    emit("league_curriculum_thresholds_get(Ghana): the thresholds in force when nothing has been set (the proposed defaults, OD-29)",
+      md(["schema_version", "min_distinct_questions", "min_distinct_days", "verified_accuracy_pct", "deficiency_accuracy_pct", "independent_share_pct"].map((k2) => ({ parameter: k2, value: th.parameters[k2] })), ["parameter", "value"]));
+    const sf = (who: string, node: string | null) => call(ADMIN, "select public.league_curriculum_sufficiency($1,$2,$3,$4)", [v.version_id, who, P1, node]);
+    const row = (t: string, c: any) => ({ node: t, state: c.evidence.state, questions: c.evidence.distinct_questions, days: c.evidence.distinct_days, accuracy_pct: c.evidence.accuracy_pct ?? "no evidence", indicators: c.coverage.indicators, verified: c.coverage.verified, developing: c.coverage.developing, without_enough: c.coverage.insufficient_evidence });
+    const kofiTop = await sf(KOFI, null); const kofiTopic = await sf(KOFI, TOP);
+    expect(kofiTopic.node.evidence.state).toBe("VERIFIED"); expect(kofiTopic.node.coverage).toEqual({ indicators: 2, verified: 1, developing: 0, insufficient_evidence: 1 });
+    emit("league_curriculum_sufficiency(version, Kofi, term 1, Photosynthesis): the topic and its two indicators. Kofi answered the first indicator right three times over two days and the second right once and wrong once",
+      md([row("Photosynthesis (the topic)", kofiTopic.node), ...kofiTopic.children.map((c: any) => row(`> ${c.title}`, c))], ["node", "state", "questions", "days", "accuracy_pct", "indicators", "verified", "developing", "without_enough"]));
+    emit("league_curriculum_sufficiency(version, Kofi, term 1): the subject, with the coverage of the indicators below it",
+      md(kofiTop.children.map((c: any) => row(c.title, c)), ["node", "state", "questions", "days", "accuracy_pct", "indicators", "verified", "developing", "without_enough"]));
+    const esiTopic = await sf(ESI, TOP);
+    expect(esiTopic.node.evidence.state).toBe("INSUFFICIENT_EVIDENCE");
+    emit("league_curriculum_sufficiency(version, Esi, term 1, Photosynthesis): Esi answered everything on one day, so nothing is verified yet, however many she got right",
+      md([row("Photosynthesis (the topic)", esiTopic.node), ...esiTopic.children.map((c: any) => row(`> ${c.title}`, c))], ["node", "state", "questions", "days", "accuracy_pct", "indicators", "verified", "developing", "without_enough"]));
   });
 
   it("the enrolment history these rows copied from: one current row per learner, dates half-open", async () => {
@@ -583,7 +611,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     if (process.env.GUIDE_DUMP) await (await import("node:fs")).promises.writeFile(process.env.GUIDE_DUMP, out.join("\n"), "utf8");
     const guide = read("docs/academic-league/ALGORITHM_GUIDE.md").replace(/\*\*/g, "");
     const rows = out.flatMap((t) => t.split("\n").filter((l) => l.startsWith("| ")).slice(1));                                 // the data rows: after the header (the separator does not start with "| ")
-    expect(rows.length).toBe(123);
+    expect(rows.length).toBe(136);
     for (const r of rows) if (!/\d{2}:\d{2}:\d{2}\.\d{3}Z/.test(r)) expect(guide, r).toContain(r);                              // the one row dated by the run itself (the submit time) is not compared
   });
 });

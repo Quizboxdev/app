@@ -178,7 +178,11 @@ with c(v, k, o) as (values
   ('20261205060000','t','quizbox_league.question_indicator_links'),
   ('20261205060000','f','quizbox_league.require_drilldown_admin'),
   ('20261205060000','f','quizbox_league.curriculum_drill_json'),
-  ('20261205060000','f','public.league_curriculum_shape')), r as (
+  ('20261205060000','f','public.league_curriculum_shape'),
+  ('20261205070000','t','quizbox_league.curriculum_thresholds'),
+  ('20261205070000','f','quizbox_league.curriculum_thresholds_guard'),
+  ('20261205070000','f','quizbox_league.curriculum_evidence'),
+  ('20261205070000','f','public.league_curriculum_sufficiency')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null
