@@ -26,6 +26,7 @@ export const FEATURE_FLAGS = [
   "league_hierarchy",
   // Administrator-only curriculum evidence console. Closed until the owner enables the reviewed slice.
   "league_curriculum_console",
+  "league_ranking_contract",
 ] as const;
 export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
 export type FlagMap = Record<FeatureFlag, boolean>;
@@ -35,7 +36,7 @@ export const DEFAULT_FLAGS: FlagMap = {
   student_self_pay: false, paid_challenges: false, offline_learning: false, guardian_consent_required: false, sponsor_consent_required: true, buy_coins_enabled: false,
   q_insignia_subject_cards_v02: false, q_insignia_concept_photos: false,
   design_v02_help: false, repeat_assignments: false, teacher_profile_edit: false, family_workspace: false, mock_exams: false,
-  interschool: false, interschool_public: false, interschool_sponsorship: false, interschool_certificates: false, league_hierarchy: false, league_curriculum_console: false,
+  interschool: false, interschool_public: false, interschool_sponsorship: false, interschool_certificates: false, league_hierarchy: false, league_curriculum_console: false, league_ranking_contract: false,
 };
 
 export function flagsFromSettings(rows: Array<{ key: string; value: unknown }>): FlagMap {
