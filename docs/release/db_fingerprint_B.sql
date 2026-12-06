@@ -2,19 +2,6 @@
 -- Run the same part on BOTH projects (Preview fngdtxayfoiffbcbmcum and Production fmgccmqxfjppqydkhaiu) and compare the 'status' column row by row.
 -- ok = every sampled object of that migration exists; PARTIAL = some do; MISSING = none do (the migration was not applied); data-only = it only inserts rows, so look at the notes.
 with c(v, k, o) as (values
-  ('20261075100000','f','public.qb_school_admin_stats'),
-  ('20261076100000','t','public.social_channels'),
-  ('20261076100000','f','public.qb_social_link'),
-  ('20261076100000','f','public.qb_social_admin_save'),
-  ('20261076100000','f','public.qb_social_admin_reorder'),
-  ('20261077100000','f','public.qb_admin_dashboard'),
-  ('20261078100000','f','public.qb_student_set_subjects'),
-  ('20261079100000','t','public.family_workspaces'),
-  ('20261079100000','f','quizbox_core.family_default_permissions'),
-  ('20261079100000','f','public.qb_family_children'),
-  ('20261079100000','f','public.qb_family_attach_child'),
-  ('20261079100000','c','public.account_relationships.family_workspace_id'),
-  ('20261079100000','c','public.account_relationships.permissions'),
   ('20261080100000','t','public.family_invitations'),
   ('20261080100000','f','quizbox_core.family_token_hash'),
   ('20261080100000','f','public.qb_family_invite_peek'),

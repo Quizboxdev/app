@@ -17,6 +17,21 @@ describe("release kit: paste-ready parts", () => {
       for (const p of parts) expect(readFileSync(`${dir}/${p}`, "utf8").replace(/\r\n/g, "\n").length, `${dir}/${p}`).toBeLessThanOrEqual(9000);
     }
   });
+  it("index.json names exactly the part files that exist, so Copy-Sql.ps1 pastes every part and no stale one", () => {
+    // Copy-Sql.ps1 pastes p1..pN as listed in index.json. A directory holding more files than the index says would be applied only in part.
+    const index = JSON.parse(readFileSync(`${PARTS}/index.json`, "utf8")) as { version: string; parts: number }[];
+    expect(index.map((i) => i.version)).toEqual(versions.map((f) => f.slice(0, 14)));
+    for (const { version, parts } of index) {
+      const files = readdirSync(`${PARTS}/${version}`).filter((x) => /^p\d+\.sql$/.test(x)).sort((a, b) => Number(a.slice(1, -4)) - Number(b.slice(1, -4)));
+      expect(files, `${version}: index.json says ${parts} part(s): run python scripts/release/make_release_kit.py`).toEqual(Array.from({ length: parts }, (_, i) => `p${i + 1}.sql`));
+    }
+  });
+  it("COPY_LIST_ALL.ps1 has exactly one clipboard line for every part file, oldest first", () => {
+    const index = JSON.parse(readFileSync(`${PARTS}/index.json`, "utf8")) as { version: string; parts: number }[];
+    const lines = readFileSync("docs/release/COPY_LIST_ALL.ps1", "utf8").split(/\r?\n/).filter((l) => l.startsWith("Get-Content "));
+    const want = index.flatMap(({ version, parts }) => Array.from({ length: parts }, (_, i) => `docs\\release\\sql-parts\\${version}\\p${i + 1}.sql`));
+    expect(lines.map((l) => /Get-Content -Raw -Encoding UTF8 (\S+) \| Set-Clipboard/.exec(l)?.[1]), "stale copy list: run python scripts/release/make_release_kit.py").toEqual(want);
+  });
   it("the parts, put back together in order, are the migration (apart from begin and commit)", () => {
     for (const f of versions) {
       const dir = `${PARTS}/${f.slice(0, 14)}`;
