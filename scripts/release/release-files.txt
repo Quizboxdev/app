@@ -4,11 +4,11 @@ docs/academic-league/MIGRATION_REGISTER.md
 docs/release/COPY_LIST_ALL.ps1
 docs/release/db_fingerprint_A.sql
 docs/release/db_fingerprint_B.sql
-docs/release/sql-parts/20261206010000/p1.sql
+docs/release/sql-parts/20261206020000/p1.sql
 docs/release/sql-parts/index.json
 lib/admin/feature-switches.ts
 lib/core/config.ts
 lib/core/league-scoring-results-sql.test.ts
 scripts/release/release-files.txt
-supabase/migrations/20261206010000_league_ranking_contract.sql
-supabase/rollback/league_ranking_contract.sql
+supabase/migrations/20261206020000_league_eligible_ranking_preview.sql
+supabase/rollback/league_eligible_ranking_preview.sql

@@ -22,6 +22,7 @@ const MASTERY = "supabase/migrations/20261205020000_league_subject_mastery.sql";
 const INDICES = "supabase/migrations/20261205030000_league_scoring_indices.sql";
 const MIGRATION = "supabase/migrations/20261205040000_league_scoring_results.sql";
 const CONTRACT = "supabase/migrations/20261206010000_league_ranking_contract.sql";
+const PREVIEW = "supabase/migrations/20261206020000_league_eligible_ranking_preview.sql";
 const ROLLBACK = "supabase/rollback/league_scoring_results.sql";
 const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, FAMILIES, REVISIONS, UNANSWERED, TTF, POLICY, ELIGIBILITY, MASTERY, INDICES];
 
@@ -191,6 +192,7 @@ beforeAll(async () => {
   db = await newDb(CHAIN);
   await db.exec(read(MIGRATION));
   await db.exec(read(CONTRACT));
+  await db.exec(read(PREVIEW));
   await q("insert into public.account_relationships values ($1,$2,'active',true,'granted',now() - interval '1 day',null)", [GUARDIAN, U(90)]);
   const per = async (market: string, year: string, from: string, to: string) =>
     (await q<any>("insert into quizbox_league.academic_periods(market_id, academic_year, term, starts_on, ends_on) values ($1,$2,1,$3,$4) returning id", [market, year, from, to]))[0].id as string;
@@ -798,6 +800,25 @@ describe("Phase 05 slice R: ranking contract and tie semantics", () => {
     expect(contract.order).toEqual(["VALUE_DESC", "TOTAL_COUNTED_SECONDS_ASC", "COMPLETED_AT_ASC"]);
     expect(contract.ties).toEqual({ rank: "SHARED", next_rank: "ROW_COUNT_AFTER_TIE" });
     expect(await rows(RANK_VERSION)).toBe(before);
+    await flag("flags.league_ranking_contract", false);
+  });
+});
+
+describe("Phase 05 slice S: eligible individual ranking preview", () => {
+  it("fails closed while the preview flag is off", async () => {
+    await bad(ADMIN, "select public.league_results_eligible_preview($1,$2,'QMI','B7',50)", [RANK_VERSION, P1], /QB_FEATURE_DISABLED/);
+  });
+
+  it("returns only official stored results for verified enrolments, bounded and non-public", async () => {
+    await cmp(ADMIN, RANK_VERSION, P1, { reason: "Phase 05 preview fixture" });
+    await flag("flags.league_ranking_contract", true);
+    await flag("flags.league_eligible_ranking_preview", true);
+    const report = await call<any>(ADMIN, "select public.league_results_eligible_preview($1,$2,'QMI','B7',2)", [RANK_VERSION, P1]);
+    expect(report).toMatchObject({ policy_version_id: RANK_VERSION, period_id: P1, index: "QMI", level_code: "B7", display_identity: "ADMIN_ONLY_ID", publication: "NOT_PUBLISHED" });
+    expect(report.eligible_count).toBeGreaterThanOrEqual(report.rows.length);
+    expect(report.rows.length).toBeLessThanOrEqual(2);
+    expect(report.rows.every((row: any) => row.rank >= 1 && row.value !== null)).toBe(true);
+    await flag("flags.league_eligible_ranking_preview", false);
     await flag("flags.league_ranking_contract", false);
   });
 });
