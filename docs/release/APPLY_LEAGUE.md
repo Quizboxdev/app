@@ -346,3 +346,11 @@ Primary levels (see "What to expect"); the authoritative record of a learner's s
 - **What it means:** a deficiency is a topic with enough evidence (the minimums of slice O) and an accuracy below the deficiency line (proposed 50 per cent). A topic with too little evidence is a gap in evidence, never a deficiency. The recommendation is a fixed object (practise this node, how many bank questions, how many unseen); a node with no bank question is not recommended. Nothing is assigned or sent.
 - **Undo:** `supabase/rollback/league_curriculum_deficiency.sql`. It drops the two functions, the helpers and the flag. Nothing else was added, so no data is lost. Slices A to O are untouched.
 - **Not proven:** isolated PostgreSQL with stand-ins only; the real curriculum tree, bank and evidence were not exercised, the cost over a whole market is unmeasured, and no page exists.
+
+## Phase 04 slice Q — assignment-aware remediation
+
+Migration 20261205090000 adds a private status history, an administrator refresh and a counts-only read. Apply Group 10 on Preview after Group 9 and confirm the fingerprint. The feature ships off.
+
+- Use .\scripts\release\Copy-Sql.ps1 -Migration 20261205090000 and paste both parts in order.
+- With separate approval for pilot flags and cases, check that an assignment for another learner does not count, a repeat refresh adds no event, and resolution needs fresh eligible evidence. Report counts and timing without learner identifiers.
+- Switch off the flag to close both functions. If schema rollback is needed, preserve any event history the owner requires before running supabase/rollback/league_curriculum_remediation.sql. It drops the status history.

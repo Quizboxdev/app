@@ -186,7 +186,13 @@ with c(v, k, o) as (values
   ('20261205080000','f','quizbox_league.require_deficiency_admin'),
   ('20261205080000','f','quizbox_league.curriculum_findings'),
   ('20261205080000','f','public.league_curriculum_deficiencies'),
-  ('20261205080000','f','public.league_curriculum_deficiency_counts')), r as (
+  ('20261205080000','f','public.league_curriculum_deficiency_counts'),
+  ('20261205090000','t','quizbox_league.curriculum_remediation_events'),
+  ('20261205090000','f','quizbox_league.guard_curriculum_remediation_events'),
+  ('20261205090000','f','quizbox_league.require_remediation_admin'),
+  ('20261205090000','f','quizbox_league.curriculum_remediation_scope'),
+  ('20261205090000','f','public.league_curriculum_remediation_refresh'),
+  ('20261205090000','f','public.league_curriculum_remediation_counts')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null

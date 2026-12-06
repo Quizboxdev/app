@@ -113,6 +113,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
   { key: "flags.league_curriculum_deficiency", name: "Academic League: curriculum deficiencies", area: "Teachers and classes", kind: "feature", requires: ["flags.league_hierarchy", "flags.league_evidence_ledger", "flags.league_scoring_policy", "flags.league_scoring_eligibility", "flags.league_scoring_mastery", "flags.league_curriculum_drilldown", "flags.league_curriculum_sufficiency"],
     on: "Administrators can see, for one learner and one term, which parts of the curriculum show a deficiency (enough evidence and a low accuracy) and which only lack evidence, what practice each one points to, and counts across learners that name nobody. Nothing is assigned or sent. Learners, teachers and parents see nothing, and no score changes.",
     off: "The deficiency views are closed. Nothing else changes." },
+  { key: "flags.league_curriculum_remediation", name: "Academic League: remediation status", area: "Teachers and classes", kind: "feature", requires: ["flags.league_curriculum_deficiency"],
+    on: "Administrators can refresh remediation status and review current counts.", off: "Remediation refresh and counts are closed. Recorded history is kept." },
 
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",

@@ -54,6 +54,7 @@ Three rules hold everywhere:
 | A dry run changes nothing and shows no learner | `league_scoring_dry_run` is `STABLE`, writes no row and no audit entry, and returns counts only (no learner id, no learner's figure); it uses the same functions as the stored-results call, and tests compare what it predicts with what storing does | `league_scoring_dry_run`; section 11.2G |
 | A drill-down changes nothing and every figure reconciles | `league_curriculum_drilldown` and `league_curriculum_shape` are `STABLE`, write no row and no audit entry; a node equals its own answers plus its children, a shared answer adds nothing, and a node with no evidence shows no answer rather than zero | section 11.2H, `league-curriculum-drilldown-sql.test.ts` |
 | Sufficiency reads change nothing; thresholds are append-only and one correct answer never verifies | `league_curriculum_sufficiency` and `league_curriculum_thresholds_get` are `STABLE` and write nothing; `league_curriculum_thresholds_set` writes one row and one audit entry; the table refuses update, delete and truncate; no minimum below 2 questions is accepted; no existing function, table or fingerprint changes | section 11.2I, `league-curriculum-sufficiency-sql.test.ts` |
+| Remediation history records only derived transitions | Assignments and eligible evidence prove each transition, while the count read omits identities | Section 11.2K, slice Q SQL tests |
 | Deficiency reads change nothing, name no learner in the counts, and never call thin evidence a deficiency | `league_curriculum_deficiencies` and `league_curriculum_deficiency_counts` are `STABLE` and write nothing, not even an audit row; a node with too little evidence is a gap, never a deficiency; a node with no bank question is not recommended; the recommendation is a fixed object; no existing function, table or fingerprint changes | section 11.2J, `league-curriculum-deficiency-sql.test.ts` |
 | No browser can read the tables | `revoke all` on the schema and every table; row-level security on; tests check the grants | tests on every migration |
 
@@ -562,6 +563,20 @@ Two functions for **administrators only**, both read-only. `league_curriculum_de
 
 **Who can read it, and the limits.** Administrators only. Tested on isolated PostgreSQL with stand-in tables: the real curriculum, bank and evidence were **not** exercised, the numbers are proposals (OD-29), the cost over a whole market is **not measured** (use `limit` on Preview first), and no page was built or looked at in a browser.
 
+### 11.2K Assignment-aware remediation (BUILT, Phase 04 slice Q)
+
+A case is scoped to a learner, node, period and scoring policy version. An administrator calls league_curriculum_remediation_refresh(version, period, learner, node, on). The database derives the next status. The caller never supplies a status or score.
+
+1. **OPEN** requires a sufficient finding below the deficiency threshold on eligible evidence under the node. The case records the threshold version and the latest included evidence time.
+2. **ASSIGNED** requires a published assignment on the exact remediation node and an active target for this learner. Publication must be after the finding's evidence boundary and within the period. A refresh can append one transition and handles an existing qualifying assignment first.
+3. **IMPROVING** requires sufficient new eligible evidence under the case's policy and opening thresholds. Accuracy must exceed the opening finding while the node is still DEVELOPING.
+4. **RESOLVED** requires fresh eligible evidence that meets the VERIFIED rule. The resolution records the latest included evidence time.
+5. **REOPENED** requires a renewed deficiency supported by eligible evidence strictly after resolution. The latest finding supplies the next cycle's evidence boundary and baseline accuracy.
+
+The private curriculum_remediation_events history stores the event ID, policy version, academic period, learner and node, status, threshold snapshot, evidence-through timestamp, accuracy when evidence determines the status, assignment ID when assigned, and recording time. Triggers prevent edits, direct deletes and truncation. Removing the learner profile cascades to their history. The refresh serializes requests for a case and skips repeated states. The counts-only reader returns one current status per case with zeros for empty statuses and omits identities.
+
+Only the new history is written. The publisher, scoring rules and evidence remain unchanged. The case's follow-up evidence is limited to its reporting period. No scheduler runs the refresh.
+
 ### 11.3 Accuracy, coverage and the official subject score (BUILT, slice J: section 11.2D)
 
 ```
@@ -1057,6 +1072,24 @@ Same Science topic, same policy, the proposed defaults (below 50 per cent is a d
 
 How to read it: Esi's topic now has enough evidence (seven questions over three days), so it is a deficiency at 42.86 per cent, and the bank holds three questions for it, so it is recommended for practice (nothing is assigned). Kofi's topic is verified, so nothing is listed. The counts show one learner with one deficiency, no deficiency without bank questions, and the five other topic-and-learner pairs without enough evidence as gaps in evidence, not as deficiencies. No learner is named in them.
 
+#### 12.6K Remediation and current counts (section 11.2K)
+
+#### Remediation status changes for the sample topic
+
+| trigger | status |
+|---|---|
+| Sufficient evidence below the deficiency line | OPEN |
+| Existing assignment targets the learner and node | ASSIGNED |
+| New sufficient evidence improves accuracy | IMPROVING |
+| New evidence reaches verified | RESOLVED |
+| New evidence after resolution supports a renewed finding | REOPENED |
+
+#### Remediation counts report only the latest status of each case
+
+| total | OPEN | ASSIGNED | IMPROVING | RESOLVED | REOPENED |
+|---|---|---|---|---|---|
+| 1 | 0 | 0 | 0 | 0 | 1 |
+
 ## 13. Open decisions that change a figure
 
 | ID | Question | Assumed until decided | Affects |
@@ -1103,6 +1136,7 @@ All flags are in `platform_settings` (key `flags.<name>`, default `false`), show
 | 15 | `flags.league_curriculum_drilldown` | the administrator curriculum drill-down and shape report (section 11.2H). Nothing is written or shown to a learner, so turning it on changes no figure anyone sees | 1, 4, 9, 10 and 11 (it does not need 12 to 14) |
 | 16 | `flags.league_curriculum_sufficiency` | the administrator evidence sufficiency, coverage and thresholds (section 11.2I). Nothing is shown to a learner and no scoring figure moves, so turning it on changes no figure anyone sees | 1, 4, 9, 10, 11 and 15 (it does not need 12 to 14) |
 | 17 | `flags.league_curriculum_deficiency` | the administrator deficiency detection and recommendations, counts first (section 11.2J). Nothing is assigned, sent or shown to a learner and no scoring figure moves, so turning it on changes no figure anyone sees | 1, 4, 9, 10, 11, 15 and 16 (it does not need 12 to 14) |
+| 18 | `flags.league_curriculum_remediation` | Administrator refresh and current counts for remediation cases | 1, 4, 9, 10, 11, 15, 16 and 17 |
 
 Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of these has been switched on in Preview or Production at the time of writing.**
 
@@ -1122,6 +1156,7 @@ Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of th
 - The curriculum drill-down (section 11.2H) was tested with stand-in `curriculum_nodes`, `questions` and evidence: the real tree (how deep it is, how many indicators exist, how many have bank questions) was **not** looked at, so the real drill-down may show mostly nodes with no evidence. No page exists, and nothing was looked at in a browser. The links table is empty, so shared questions were tested only with rows inserted by the test. The cost for a whole market is unmeasured.
 - Evidence sufficiency (section 11.2I) was tested with the same stand-in curriculum and evidence. The default numbers (3 questions, 2 days, 80 per cent) are **proposals**: nobody has measured how many answers a real indicator has, so on the real bank most indicators may be `INSUFFICIENT_EVIDENCE` and a state may say little. Days are UTC days, so an evening answer in Ghana and a morning answer may fall on the same or different days from what a teacher expects (Ghana is UTC all year). No page exists, and nothing was looked at in a browser.
 - Deficiency detection (section 11.2J) was tested with the same stand-in curriculum, bank and evidence. Whether 50 per cent is the right line, and whether a real bank can serve most nodes, is unknown; the cost of the counts call over a whole market is unmeasured. A deficiency is a statement about evidence and practice, not about a child, and no page or wording for a learner, teacher or parent exists. Nothing was looked at in a browser.
+- Remediation was exercised with stand-in targets and ledger evidence. Real assignment coverage, cohort performance, hosted access and browser presentation remain unverified.
 - No published score, cohort ranking, badge or learner screen exists yet. Cohorts and publication are Phase 05.
 
 ## 16. Keeping this guide true (rule for every contributor)
@@ -1150,3 +1185,4 @@ A new slice that adds a table must list it with its columns, constraints, who wr
 | 2026-12-05 | Phase 04 slice N (curriculum drill-down) | New section 11.2H BUILT (one level at a time, reconciliation, the sample beside the eligible, no evidence is not zero, shared questions, the shape report); OD-30 added in section 13; flag 15 in section 14; one guarantee in section 2; sample records 12.6H from the test; section 15 updated |
 | 2026-12-05 | Phase 04 slice O (evidence sufficiency) | New section 11.2I BUILT (the three states, the thresholds as an append-only versioned setting, coverage per node); OD-29 added in section 13 as built as proposed; flag 16 in section 14; one guarantee in section 2; sample records 12.6I from the test; section 15 updated |
 | 2026-12-06 | Phase 04 slice P (deficiency detection and recommendations) | New section 11.2J BUILT (deficiency versus gap in evidence, the recommendation as a fixed object, the counts-only view); flag 17 in section 14; one guarantee in section 2; sample records 12.6J from the test; section 15 updated |
+| 2026-12-06 | Phase 04 slice Q | Added assignment-aware transitions, append-only guarantee, flag 18, generated records 12.6K and hosted limits |
