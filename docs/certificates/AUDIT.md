@@ -272,3 +272,75 @@ Will not be verified by C-02 unless actually done: real print, grayscale print, 
 ### 12.6 What is still missing from the owner
 
 Official logo SVG and exact colour values, tagline wording, verification domain, signatory names and titles (if any), the answer to the palette question in 12.2, and the D6d permission to commit the logo file. Everything else in D1 to D14 is answered.
+
+## 13. D6 / D7 handover received: proposed baseline, conflicts and approvals (revision 6)
+
+Source: `QuizBox_D6_D7_Complete_Handover.zip` (owner-supplied, "Revision 1 | Proposed implementation baseline"). It was extracted into a separate folder outside the repository and treated as untrusted data. Nothing from it has been copied into the repository by this docs PR (see 13.5).
+
+### 13.1 What was inspected
+
+- **SVGs** (`Certificate_Logo`, `Icon`, `Monochrome`, `Gold_Seal`, `Wordmark_Dark`, `Wordmark_Light`): by text search, none contains a script, an event handler, an external link, an embedded image, a style import or a `foreignObject`; the only references are in-file gradient references; the six files hold 4 to 28 plain paths each and no `<text>`. Not rendered or viewed, so their look is unchecked. Their README says they are **flat reconstructions**, with the wordmark lettering outlined from DejaVu Sans as an approximation, **not** the original glossy master. They are therefore somebody's redraw, not the official logo, and are kept **placeholder-until-approved**.
+- **Tokens and configuration JSON**: `status: proposed`, `productionIssuanceEnabled: false`. The colour values are described as "representative tokens, not exact pixel samples".
+- PNGs: `Icon_1024` 1024 x 1024; wordmarks 1520 x 1840 (light one transparent). The two webp originals (neon Q and master emblem) are raster artwork "supplied unchanged"; they are not needed by the certificate engine.
+
+### 13.2 Proposed baseline (recorded as proposed, not approved)
+
+| Item | Proposed value |
+|---|---|
+| Issuer / product / platform | Quiz Box Solutions (owner's spelling in D7; the handover writes "QuizBox Solutions") / QuizBox / QuizBox.io |
+| Corporate colours | red `#FF0000`, white `#FFFFFF`, carbon black `#050505`, charcoal `#202020`, print red `#E00000` |
+| Four neon accents | magenta `#FF00D4`, violet `#8000FF`, yellow `#FFE600`, green `#39FF14`; supporting orange `#FF7900`, pink `#FF0054` |
+| Premium | gold `#D4AF37`, luminous gold `#FFB52E`, platinum `#E5E4E2`, ivory `#FFFCF2` |
+| Tagline | "Play, Learn & Win" (editorial); the artwork keeps its own wording |
+| Primary signatory | Ransford Eddy Mensah, Founder & Chief Executive Officer; **typed text only; pending approval**. Optional second signatory: title "Director, Learning & Assessment", name unassigned. Variants: Head of Institution (schools), Competition Director (competitions) |
+| Place, language, zone | Accra, Ghana; English (en-GH); Africa/Accra |
+| Verification endpoint | `https://quizbox.io/verify`; **not provisioned or tested** |
+| Mailboxes | support@, verify@, partnerships@quizbox.io; **not provisioned** |
+| Typography | Inter (body), Cinzel Bold (titles), Playfair Display SemiBold (recipient), IBM Plex Mono (serials), Montserrat Bold (marketing) |
+| Page and design | A4 landscape; white or ivory background; near-black text; restrained accents; gold for premium awards; no heavy glow, no black background; QR at least 25 x 25 mm; titles 26 to 32 pt, recipient 28 to 36 pt, body 11 to 14 pt |
+
+These **replace** the colour placeholders sampled from the logo images in sections 11 and 12.2 (those were estimates; these are the owner's proposed tokens). They remain placeholders until approved. The palette question in 12.2 is answered by the handover ("no conflict"): accents are the four neon colours; R01's red/yellow/green/blue is not used.
+
+Live issuance stays **blocked** until the handover's own gates pass. This is enforced in two places in the plan: `flags.certificates` (default off) and a separate `flags.certificates_live_issuance` (default off, to be switched on only by the owner after approval); the issuer refuses unless both are on, and unapproved placeholder assets can only render with a visible SAMPLE or DESIGN CONCEPT mark.
+
+### 13.3 Conflicts and gaps for the owner (not decided silently)
+
+| # | Conflict or gap | Detail and proposal |
+|---|---|---|
+| H1 | **Fonts**: D4 says Cormorant Garamond is the brand and formal font; the handover says Cinzel Bold titles and Playfair Display SemiBold recipient | Proposal: keep D4 (Cormorant Garamond for titles and recipient; Inter for body, as D4 already chose and the handover also names; IBM Plex Mono for serials, which D4 did not cover). Cinzel and Playfair are not bundled. Owner to confirm. Licences of all fonts are unconfirmed here; each licence file is checked and committed when a font is bundled. |
+| H2 | **Black background vs white/ivory**: the logo art is designed on black; the handover forbids a black or heavy-glow certificate | Consistent with R01. Certificates are white or ivory; the transparent light wordmark is used; the dark wordmark and the black-background art are not used on certificates. **Contrast risk**: yellow `#FFE600` and green `#39FF14` are very light on ivory (roughly 1.2 to 1.4 to 1 by the usual contrast measure, estimated, not measured with a tool), so they are used only as fills, rules and seal segments, never as text, and grayscale legibility is tested. |
+| H3 | **Signatory vs the no-signature rule**: D7 says QuizBox block "Quiz Box Solutions" with "For QuizBox" above, and no signature of any kind. The handover proposes a named individual and says "use authorised uploaded signature assets only". | Proposal: the block stays as D7 says; a named signatory (Ransford Eddy Mensah, Founder & Chief Executive Officer) may appear as **typed** name and title only if approved; **no signature upload feature is built**. Owner to confirm both the name on certificates and the dropping of signature assets. Spelling "Quiz Box Solutions" (D7) versus "QuizBox Solutions" (handover) to be confirmed. |
+| H4 | **Percentage award families** (Participation, Completion, Achievement 70 to under 80, Excellence 80 to under 90, Distinction 90 to 100, Championship): beyond the competition-placement scope agreed so far | See 13.4. |
+| H5 | **Podium metals vs "gold for premium awards"** | Gold, silver and bronze are podium-only (R01 section 6, D14). Distinction or Excellence must not borrow them. Owner to say how the non-podium families look (proposal: distinct accent treatments, no metals). The handover gives gold and platinum but **no bronze token**; platinum `#E5E4E2` is too light to show as silver on ivory, so darker silver and a bronze value are needed. |
+| H6 | **Identifiers**: public ID of at least 128 bits plus serial `QB-GH-YYYY-NNNNNN`; today's code is `QBC-` plus 12 hex characters (48 bits) | Proposal for the new engine: a random 128-bit public id (URL-safe) carried by the QR and `/verify/[publicId]`; a human-readable serial allocated atomically (counter row per market and year, `GH` from the market's country) printed beside it. Lookups rate-limited. Existing `/verify/[code]` keeps working for old codes. Whether the repo already has a rate-limiting helper for public routes was not audited. |
+| H7 | **Statuses**: handover says Draft / Issued / Revoked / Expired; the original brief says pending / rendering / completed / failed / superseded / revoked | Proposal: two fields. `lifecycle`: DRAFT, ISSUED, SUPERSEDED, REVOKED, EXPIRED (default no expiry). `render_status`: PENDING, RENDERING, COMPLETED, FAILED. The verify page reports valid, superseded, revoked or expired. |
+| H8 | **Extra tables**: `certificate_signatories`, `certificate_award_rules` | Accepted. Signatories hold typed name, title, variant and version only, with no signature-asset column. Award rules hold placement and (later) threshold rules, versioned; each issued certificate snapshots the template, rule and signatory versions. Organisation-specific numbering and branding beyond sponsor name and logo is deferred. |
+| H9 | **Verification endpoint and mailboxes** are unprovisioned | `certificates.verify_base_url` is a setting, not hard-coded. No mailbox address is printed on certificates or on the verify page until the owner confirms it is provisioned. Also needs `GET /api/v1/certificates/verify/[publicId]`; whether the app has other `/api/v1` routes was not audited. |
+| H10 | **Tagline wording** now has three forms ("Play. Learn. Win.", "Play Learn & Win", "Play, Learn & Win") | Handover answers D6c as "Play, Learn & Win". Owner to confirm it is the one printed. |
+| H11 | **Signatory authority** is unconfirmed, and the handover's own checklist lists ten unticked approvals | See 13.6. |
+
+### 13.4 How the percentage families fit the single engine (D1)
+
+One engine, one `certificates` table, one verify page. Each certificate has an `award_family` and an `activity_type`:
+
+- **Placement awards** (First, Second, Third, Participation in a competition) are what C-02 to C-08 build. The handover's "Championship" is treated as the same thing as the competition podium (First to Third), not a fourth tier.
+- **Score-band awards** (Completion, Achievement, Excellence, Distinction) are **not** competition results: they come from an assessment score or completion, are evaluated on **unrounded** scores (>=70 and <80, >=80 and <90, >=90), and need a different source adapter and rule table rows. They are deferred to a later slice after C-08 (proposed **C-09**), designed now only so that the schema does not block them: `award_family` is a registered value, rules live in `certificate_award_rules`, and the adapter interface returns "recipient, family, evidence". Scope and visuals of C-09 need the owner's approval (H5).
+- Every non-competition certificate must print and verify as an **internal QuizBox award, not an official NaCCA, GES or WAEC grade or accredited qualification**. The existing 32-configuration matrix does not grow in C-02.
+
+### 13.5 Assets: when and where they enter the repository
+
+Not in this docs PR. In C-02, only under `lib/certificates/assets/` (SVG and token JSON used by the renderer) and, if a served image is needed, `public/brand/`, each file prefixed `PLACEHOLDER-` and listed in a manifest with its source, checksum and approval status "proposed". Candidates for C-02: `Certificate_Logo.svg` (or `Wordmark_Light.svg`; the two files are the same size and were not diffed), `Icon.svg`, `Monochrome.svg`, `Gold_Seal.svg`, and the tokens merged into `lib/certificates/tokens.json` with `status: proposed`. Not copied: the webp originals, the dark wordmark, the PNGs. D6d (permission to commit the logo) is treated as granted for placeholders only, because the owner supplied them for development; the owner is asked to confirm. Per D12, no sponsor logo is involved yet.
+
+### 13.6 What the owner must approve (consolidated)
+
+1. The institutional SVG logo set (flat reconstructions, DejaVu-approximated lettering) as official, or supply the original vector master.
+2. The palette tokens in 13.2, plus a darker silver and a bronze value for the podium metals (H5).
+3. Typography: confirm D4 (Cormorant Garamond) over the handover's Cinzel and Playfair (H1); font licences.
+4. The typed signatory (name, title) and the issuer spelling; confirm no signature images or uploads (H3).
+5. `https://quizbox.io/verify` as the production endpoint, after it is deployed and tested; and which mailboxes exist (H9).
+6. The tagline wording (H10).
+7. The identifier and status design (H6, H7) and the extra tables (H8).
+8. Whether score-band awards are in scope, when (proposed C-09), and how they look without podium metals (H4, H5).
+9. The competition participation presets and award rules (D13 default "winners only"), and finally the live-issuance switch.
+
+Still not verified: the SVGs were not rendered or viewed; the contrast figures are estimates; no font licence file was checked; no verification URL was tested; nothing was printed.
