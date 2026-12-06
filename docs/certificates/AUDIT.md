@@ -1,5 +1,7 @@
 # Competition Certificate System: Phase C-01 audit and slice plan
 
+> Revision 2: the owner's design reference (`QuizBox_Certificate_Design_System_Visual_Reference_R01.docx`) is adopted as the visual and branding source of truth. See section 9. It renames the templates and answers part of D3, D4, D6 and D7.
+
 Status: proposal for the owner. Nothing here is built. Audited against `origin/main` at `4e2187a7` (5 December 2026).
 Scope read: migrations, `lib/`, `app/`, `components/`, `package.json`, `vercel.json`, open pull requests. Not read: the live Preview or Production databases, so every statement about data is about the schema in the repository.
 
@@ -62,7 +64,7 @@ There is no module named "Q-Badge" in the code. The nearest things are `public.b
 | Slice | Content | Migration | Notes |
 |---|---|---|---|
 | C-01 | This audit | none | docs only |
-| C-02 | Four templates plus design system spec: React/SVG components, tokens, approved wording catalogue, fixture gallery page (admin only) and snapshot tests of the rendered SVG. No database. | none | Can start as soon as D3, D6, D7 are answered |
+| C-02 | Design contract and four templates, built against the adopted design reference (section 9): per-element layout contract (mm), `DESIGN_TOKENS.json`, template registry, approved wording catalogue, four React/SVG templates (`QBX-CERT-01` to `-04`), an admin-only fixture gallery and snapshot tests of the rendered SVG over the 32-configuration matrix. No database. | none | Can start with placeholder logo, colours and signatories (section 9); official assets are owner inputs |
 | C-03 | Data model, flags, settings and settings functions, rollback, isolated-Postgres test | yes | Owner applies |
 | C-04 | Rendering service (HTML, SVG, PNG, PDF, QR), private storage bucket, template previews | maybe (bucket) | Depends on D3 |
 | C-05 | Issuance: source adapters, rule engine (top 3 placement, participation per settings), job table plus cron drain, regenerate / supersede, duplicate prevention | yes | Depends on D1, D2 |
@@ -101,3 +103,45 @@ There is no module named "Q-Badge" in the code. The nearest things are `public.b
 - `lib/api` and UI for sponsor workspaces were skimmed, not traced end to end.
 - Nothing was run in a browser; no screens were looked at.
 - Open-PR overlap: only one other pull request was open when checked ([#185](https://github.com/Quizboxdev/app/pull/185), release-kit files); it does not touch these files.
+
+## 9. Design reference adopted (revision 2)
+
+Source: `QuizBox_Certificate_Design_System_Visual_Reference_R01.docx` (owner-supplied, R01, "conceptual specification; not a released credential"). Its text, including Appendices A to C, was read in full. Its 33 artwork images were extracted but not individually inspected for this revision; the layout contract in C-02 will be written from the text and then compared against the artwork.
+
+### 9.1 What is adopted
+
+- **Templates and codes** replace the earlier names: `QBX-CERT-01` Prestige Classic, `QBX-CERT-02` Modern Scholar, `QBX-CERT-03` Champions Collection, `QBX-CERT-04` Partnership Honours (earlier: Prestige Classic, Modern Academic, Royal Distinction, Sponsor Flex Co-Branded). All four support every award and both branding modes. The earlier brief's behaviours are kept.
+- **Awards**: First = gold, championship seal, three stars; Second = silver or platinum, two stars; Third = bronze or copper, one star. All three are titled CERTIFICATE OF EXCELLENCE with the position labels FIRST PLACE / CHAMPION, SECOND PLACE / FIRST RUNNER-UP, THIRD PLACE / SECOND RUNNER-UP. Participation = CERTIFICATE OF PARTICIPATION, four-colour neutral seal, no stars, no podium numbering. The 3/2/1 stars and exact finishes remain "subject to final product approval" in the reference.
+- **Q-Badge separation (section 6 of the reference)**: certificate metals mean podium placement only. They are never rendered as, or described as, leaderboard or Q-Badge scope (gold is not "national mastery", Diamond is not First Place). A verified Q-Badge, if ever shown, is a separate element with its own meaning. The engine will not read `badge_definitions` / `user_badges` in the first slices.
+- **Branding**: Mode A (QuizBox Origin) has no sponsor box or wording at all and content reflows; Mode B (Sponsored) shows both logos at original proportions, never cropped, stretched or recoloured, and never implies accreditation or endorsement. Final sponsored issuance is blocked when mandatory sponsor assets are missing.
+- **Zones and typography**: five data zones (branding; title and recipient; competition and award; issuance and signatures; verification). The recipient name is the focal point. Names of 15, 35, 60 and 80 characters are test cases; legal names are never truncated, only wrapped and proportionally sized.
+- **Production**: A4 landscape 297 x 210 mm, 3 mm bleed where applicable, 12 mm safe area, vector-first (the whole certificate is never rasterised), embedded fonts, sRGB, QR about 25 to 30 mm with quiet zone, grayscale-safe, PNG preview about 3508 x 2480 px.
+- **Per-element contract and tokens**: every element gets id, x/y, width, height, alignment, font, size, weight, line height, colour, maximum lines, overflow handling, visibility rule and layer order, plus one machine-readable token file that templates inherit from and override sparingly.
+- **32-configuration matrix**: 4 templates x 4 awards x 2 branding modes, each independently previewable, with results recorded and unexecuted tests never reported as passed.
+- **Names**: QuizBox Certificate Studio (configuration and preview), QuizBox Credentials (issued certificates), QuizBox Verify (authenticity), QuizBox Academic Passport (permanent collection; out of scope here).
+- **Verification wording**: "Verify the authenticity of this certificate through QuizBox Verify." Certificates do not claim to be security printing; the digital emboss and metallic effects are simulations, and the verification registry is what establishes authenticity.
+- **Samples** use fictional people and a fictional sponsor ("Demonstration Education Foundation"), clearly marked SAMPLE or DESIGN CONCEPT. Design fixtures and gallery pages must carry the same marking and must never use a real organisation's logo.
+
+### 9.2 Effect on the open decisions
+
+| # | Status | Detail |
+|---|---|---|
+| D3 PDF approach | Narrowed, still open | The reference requires a server-authoritative, vector-first PDF with embedded fonts, not a screenshot of the preview. Browser print alone (option c) is ruled out. Option (a) pure-JS library with drawing code remains the recommendation; the contract's mm coordinates are exactly what drawing code needs, and SVG, HTML and PDF will be generated from the same contract to avoid drifting copies. Option (b) headless Chromium also satisfies the reference but is heavier on Vercel. Adding a dependency still needs owner approval. |
+| D4 Fonts | Answered as a proposal, needs owner confirmation | Formal serif: Cormorant Garamond, Libre Baskerville or Source Serif 4. Support text: Manrope or Inter. The "verified QuizBox brand font" (the repo bundles Sora and DM Sans) is still to be confirmed. The final choice must be licensed for embedding (all candidates above are open-licence families, to be confirmed at integration), and the fonts used are recorded in the design spec. |
+| D6 Logo | **Open, owner input** | The reference says the wordmark, Q seal and four accent colours in its samples are placeholders, and the logo must not be redrawn. The official SVG logo and verified colour values are still needed. Until then C-02 will use clearly marked placeholder tokens and an obviously temporary mark that is easy to replace, and nothing will be released. |
+| D7 Signatories, issuing body, domain | **Open, owner input** | The reference leaves signatures unsigned, the QR zone a labelled placeholder, and gives no verification endpoint. Signatory names and titles, signature images, and the production verification URL are still needed. Signatures are never fabricated. |
+| D8 Participation default | Partly answered | The reference says participation is configurable, and asks the owner to confirm a preset "all eligible, including podium" (podium winners may get both placement and participation certificates when explicitly configured) alongside the organiser-selectable alternatives, and to record the chosen policy before issuance. |
+| D13 (new) Participation policy presets | Open | Confirm the preset list: winners only; winners + participation for non-placers; all eligible including podium; participation only above a completion threshold; suppress participation. The chosen preset is stored on the competition settings and logged as an event. |
+| D14 (new) Award stars and finishes | Open | Confirm 3/2/1 stars and gold / silver-platinum / bronze-copper finishes. |
+
+D1, D2, D5, D9 to D12 are unchanged by the reference.
+
+### 9.3 Effect on the slice plan
+
+C-02 is now: layout contract and tokens first (documents, JSON, reviewed), then the four React/SVG templates and an admin-only gallery that renders the 32 configurations with sample data, with snapshot tests. It cannot be signed off on brand until D6 is answered; it can be built and reviewed against placeholders. A branded asset manifest and template registry (as listed in section 20 of the reference) will live under `docs/certificates/` and `lib/certificates/`; the reference's separate `quizbox-certificate-design-system/` folder structure is mapped into those paths rather than created as a second top-level tree. Template and award artwork versions are stored on each issued certificate record (C-03).
+
+### 9.4 What this revision did not verify
+
+- The 33 images in the reference were not looked at; no template geometry has been taken from them yet.
+- No browser, print or QR-scan check has been done on anything; no template exists yet.
+- Font licences were not checked against the actual font files.
