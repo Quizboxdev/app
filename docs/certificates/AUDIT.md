@@ -344,3 +344,35 @@ Not in this docs PR. In C-02, only under `lib/certificates/assets/` (SVG and tok
 9. The competition participation presets and award rules (D13 default "winners only"), and finally the live-issuance switch.
 
 Still not verified: the SVGs were not rendered or viewed; the contrast figures are estimates; no font licence file was checked; no verification URL was tested; nothing was printed.
+
+## 14. Owner decision: handover fonts for certificates (revision 7)
+
+**Decision (H1 answered)**: certificates use the handover typography: **Inter** (body), **Cinzel Bold** (certificate titles), **Playfair Display SemiBold** (recipient names), **IBM Plex Mono** (serials). **Montserrat Bold is for marketing only** and is not used on certificates. This **replaces the D4 answer** (Cormorant Garamond); sections 12.1 (D4 row) and 13.3 (H1) are superseded. Cormorant Garamond is not bundled.
+
+### 14.1 Licence check
+
+Each font's licence file was read from the `google/fonts` repository (`ofl/<family>/OFL.txt`) on this date. This is the distribution the app would bundle from; the upstream project repositories were not separately checked.
+
+| Font | Licence | Reserved Font Name | Copyright line |
+|---|---|---|---|
+| Inter | SIL Open Font License 1.1 | none declared | 2020 The Inter Project Authors |
+| Cinzel | SIL Open Font License 1.1 | none declared | 2020 The Cinzel Project Authors |
+| Playfair Display | SIL Open Font License 1.1 | **"Playfair Display"** | 2017 The Playfair Display Project Authors |
+| IBM Plex Mono | SIL Open Font License 1.1 | **"Plex"** | 2017 IBM Corp. |
+| Montserrat (marketing only) | SIL Open Font License 1.1 | none declared | 2024 The Montserrat.Git Project Authors |
+
+What OFL 1.1 allows that matters here: the fonts may be used, bundled and **embedded in documents** (including PDF) and redistributed with an application, provided the copyright notice and licence text travel with the font files and the fonts are not sold on their own. Embedding a subset in a PDF is ordinary use. This is a reading of the licence text, not legal advice; the owner may want counsel to confirm.
+
+### 14.2 Consequences for the build
+
+1. **Licence files are committed beside the font files** (`OFL.txt` per family) with a manifest listing source, version and checksum.
+2. **Reserved Font Names**: Playfair Display and IBM Plex Mono declare one. Modified versions may not use the reserved name. Therefore fonts are taken as **unmodified static files from the upstream releases**, and we do not generate our own instances from variable fonts and ship them under the same name.
+3. **Variable fonts**: the `google/fonts` copies of Inter, Cinzel and Playfair Display are variable (weight axis). `pdf-lib` with `fontkit` embeds one font file as one face, so the PDF renderer needs **static Bold / SemiBold / Regular files** for those weights from upstream. IBM Plex Mono ships static files already. If a static upstream file for a needed weight cannot be found, the fallback is raised with the owner rather than faked with synthetic bold.
+4. **Glyph test** (C-02 tests, repeated in C-04): the names and diacritics the reference requires, including Ghanaian letters (epsilon, open o, eng), accents, apostrophes and hyphens, must render in the recipient face; where Playfair Display or Cinzel lacks a glyph the case is reported, not hidden. Cinzel is an all-capitals-style display face, so titles are fixed approved strings, never learner text.
+5. **Font load in the app**: C-02's browser gallery uses the app's existing self-hosting approach (`next/font`) so no font file is committed in C-02. Font files are bundled in C-04 together with the PDF engine, since that is the first slice that embeds them.
+
+### 14.3 Plan change
+
+C-02 uses Inter, Cinzel Bold, Playfair Display SemiBold and IBM Plex Mono in the layout contract and tokens (`typography.title`, `typography.recipient`, `typography.body`, `typography.serial`). Name-fitting for 15, 35, 60 and 80 characters is tuned for Playfair Display SemiBold, which is a wider face than the one assumed earlier, so long names wrap onto two or three lines at a reduced size rather than shrinking below a legible minimum (proposed 20 pt for the recipient; the handover range is 28 to 36 pt).
+
+Open: font licences confirmed only as far as stated in 14.1; static upstream files for each weight are not yet located; no glyph test has been run; nothing rendered.
