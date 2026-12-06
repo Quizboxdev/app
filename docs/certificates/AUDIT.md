@@ -179,3 +179,40 @@ Rules until the owner resolves this: the logo is **not recoloured, redrawn, crop
 D1, D2 (sponsor-competition lock marker), D3 (dependency approval), D4 (confirm fonts), D5, D6a to D6d, the remainder of D7 (named signatories, verification URL), D8 and D13 (participation presets), D9 (ties), D10 (learner privacy), D11 (email), D12 (overlap with the sponsor-imagery branch), D14 (stars and finishes).
 
 Not verified in this revision: the logo file itself, its dimensions or its colours, which are taken from the instruction that came with it.
+
+## 11. Owner decision D6a: the logo's neon palette is official (revision 4)
+
+**Decision**: the official palette is the colours of the supplied logo (magenta, purple, yellow, green and orange on black, with the red QUIZbox wordmark), **not** the red / yellow / green / blue accents of the R01 reference. This supersedes R01's palette wherever the two differ (R01 sections 3, 4 and 7); R01 layouts, award system and print contract are unchanged.
+
+### 11.1 Placeholder token values
+
+Sampled from the supplied image (`3.webp`, 1254 x 1254) by reducing it to 250 x 250 and averaging the pixels of each hue bucket among saturated, bright pixels. These are **estimates from a rasterised, glowing image** (neon glow blends neighbouring hues), not brand values.
+
+**All values below are placeholders: to be confirmed against the official SVG and the owner's verified colour values.**
+
+| Token | Placeholder | Where seen |
+|---|---|---|
+| `brand.red` | `#E31F1F` | QUIZbox wordmark |
+| `brand.yellow` | `#ECDF1B` | Q mark |
+| `brand.magenta` | `#F71D73` (pink) and `#E5159F` | Q mark |
+| `brand.violet` | `#D528D3` and `#9F2CD2` | Q mark |
+| `brand.orange` | `#DEA236` and `#C9702E` | Q mark |
+| `brand.green` | `#A3DB2F` (yellow-green, the strongest green bucket), `#49C441` | Q mark |
+| `brand.black` | about `#030303` | background |
+
+How these are used (design rules for C-02, to be reviewed by the owner):
+- The five-hue neon set replaces R01's four accents for strips, corners, the four-colour **participation** seal, the verification seal and decorative geometry. Participation stays "four-colour neutral, no stars": it uses a **four-hue subset** of the logo hues, and which four is a choice for the owner (D6e).
+- Neon colours are saturated and glow on black; on ivory or white stock they print differently and lose contrast (yellow on ivory in particular). Accent text never uses yellow or orange on light backgrounds; accents are used as fills and rules only. Dark architectural borders (R01's midnight or charcoal for Champions Collection) suit the palette; Prestige Classic on ivory will use the neon set sparingly. Grayscale legibility is tested per the reference.
+- **Placement metals stay gold, silver / platinum and bronze / copper, and mean podium placement only.** The neon yellow and orange are brand accents and must not be used as, or mistaken for, the gold and bronze award finishes; the award tokens are separate (`award.gold`, `award.silver`, `award.bronze`) and each template is checked at thumbnail size for that confusion. This is in addition to the Q-Badge separation in section 9.
+
+### 11.2 Updated open items
+
+Open, owner input needed:
+- **Official logo as SVG** (or transparent PNG of 3000 px or more) and a light-background version; **exact verified colour values** replacing the placeholders above (D6b).
+- **Tagline** wording (D6c) and permission to commit the logo to `public/` (D6d).
+- **D6e (new)**: which four of the five hues form the participation seal; whether the black background is ever used as a certificate canvas (the logo is designed for black, the reference for ivory or white).
+- **Verification domain** (production URL for the QR) and **signatory names and titles**, if anyone is named beside "Quiz Box Solutions" (rest of D7).
+- **D1** one engine, **D2** sponsor-competition lock marker, **D3** PDF dependency approval, **D4** confirm fonts, **D5** league certificates.
+- **D8 and D13** participation presets, **D9** ties, **D10** learner privacy, **D11** email delivery, **D12** overlap with the sponsor-imagery branch, **D14** stars and metal finishes.
+
+Not verified: the sampled colours are approximations and were not checked against any official value; nothing was viewed in a browser or printed.
