@@ -28,7 +28,8 @@ const REVIEW = "supabase/migrations/20261205050000_league_scoring_review.sql";
 const DRILLDOWN = "supabase/migrations/20261205060000_league_curriculum_drilldown.sql";
 const SUFFICIENCY = "supabase/migrations/20261205070000_league_curriculum_sufficiency.sql";
 const DEFICIENCY = "supabase/migrations/20261205080000_league_curriculum_deficiency.sql";
-const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS, TTF, POLICY, ELIGIBILITY, MASTERY, INDICES, RESULTS, REVIEW, DRILLDOWN, SUFFICIENCY, DEFICIENCY];
+const REMEDIATION = "supabase/migrations/20261205090000_league_curriculum_remediation.sql";
+const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS, TTF, POLICY, ELIGIBILITY, MASTERY, INDICES, RESULTS, REVIEW, DRILLDOWN, SUFFICIENCY, DEFICIENCY, REMEDIATION];
 
 const GH = id(1001);
 const ADMIN = id(1), ADMIN2 = id(2), STAFF = id(11), GUARDIAN = id(12);
@@ -52,7 +53,7 @@ const base = `
   create table public.school_directory(id uuid primary key, institution_id uuid);
   create table public.student_profiles(id uuid primary key, user_id uuid unique, institution_id uuid, school_directory_id uuid, grade text, grade_code text, status text default 'active',
     archived_at timestamptz, erased_at timestamptz, created_at timestamptz default now());
-  create table public.class_memberships(class_id uuid, student_user_id uuid, status text default 'active', joined_at timestamptz default now());
+  create table public.class_memberships(id uuid primary key default gen_random_uuid(), class_id uuid, student_user_id uuid, status text default 'active', joined_at timestamptz default now());
   create table public.student_level_history(student_id uuid, to_level text, promotion_status text default 'promoted', promoted_at timestamptz default now());
   create table public.account_relationships(source_user_id uuid, target_user_id uuid, status text, can_view_progress boolean, consent_status text, valid_from timestamptz default now() - interval '1 day', valid_until timestamptz);
   create table public.audit_logs(id uuid primary key default gen_random_uuid(), actor_user_id uuid, action text, entity_type text, entity_id uuid, status text, details jsonb, created_at timestamptz default now());
@@ -80,7 +81,8 @@ const sources = `
   create table public.question_versions(id uuid primary key, question_id uuid, version_no integer);
   create table public.assessments(id uuid primary key, reference_type text, competition_snapshot_id uuid);
   create table public.assessment_questions(id uuid primary key default gen_random_uuid(), assessment_id uuid, question_id uuid, marks_snapshot numeric default 1, question_version_snapshot integer);
-  create table public.assignments(id uuid primary key, assessment_id uuid, mode text default 'ASSESSMENT');
+  create table public.assignments(id uuid primary key, assessment_id uuid, mode text default 'ASSESSMENT', status text, published_at timestamptz, remediation_node_id uuid);
+  create table public.assignment_targets(assignment_id uuid, membership_id uuid, status text);
   create table public.assignment_question_versions(id uuid primary key default gen_random_uuid(), assignment_id uuid, question_id uuid, question_version integer, marks numeric default 1);
   create table public.attempts(id uuid primary key, assessment_id uuid, assignment_id uuid, allocation_id uuid, scheduled_assignment_id uuid, student_user_id uuid, status public.attempt_status default 'in_progress', submitted_at timestamptz, score numeric, started_at timestamptz default now());
   create table public.curriculum_nodes(id uuid primary key, parent_id uuid, node_type text, title text);
@@ -193,7 +195,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     await enrolment(AMA, SCHOOL_A, "B7", "2026-01-05");
     await enrolment(KOFI, SCHOOL_A, "B7", "2026-02-01");
     await q("update public.questions set duplicate_group_id = 'fractions-set-1' where id in ($1,$2)", [Q(2), Q(3)]);
-    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive", "flags.league_time_to_finish", "flags.league_scoring_policy", "flags.league_scoring_eligibility", "flags.league_scoring_mastery", "flags.league_scoring_indices", "flags.league_scoring_results", "flags.league_scoring_review", "flags.league_curriculum_drilldown", "flags.league_curriculum_sufficiency", "flags.league_curriculum_deficiency"]) await flag(k, true);
+    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive", "flags.league_time_to_finish", "flags.league_scoring_policy", "flags.league_scoring_eligibility", "flags.league_scoring_mastery", "flags.league_scoring_indices", "flags.league_scoring_results", "flags.league_scoring_review", "flags.league_curriculum_drilldown", "flags.league_curriculum_sufficiency", "flags.league_curriculum_deficiency", "flags.league_curriculum_remediation"]) await flag(k, true);
     await q("select pg_sleep(0.03)");
   }, 60_000);
 
@@ -613,6 +615,27 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     emit("league_curriculum_deficiency_counts(version, term 1): counts only, no learner named: how many learners were looked at, how many show a deficiency, how many have a gap in evidence, and whether the bank can serve it",
       md([{ learners_total: dcn.learners_total, looked_at: dcn.learners_looked_at, with_a_deficiency: dcn.learners_with_a_deficiency, deficiencies: dcn.deficiencies, without_bank: dcn.deficiencies_without_bank, gaps_in_evidence: dcn.gaps_in_evidence, nodes_with_a_deficiency: dcn.nodes_with_a_deficiency }],
         ["learners_total", "looked_at", "with_a_deficiency", "deficiencies", "without_bank", "gaps_in_evidence", "nodes_with_a_deficiency"]));
+
+    // Remediation (slice Q): reuse the topic finding and the published assignment target.
+    const refresh = () => call(ADMIN, "select public.league_curriculum_remediation_refresh($1,$2,$3,$4)", [v.version_id, P1, ESI, TOP]);
+    const transitions = [{ trigger: "Sufficient evidence below the deficiency line", status: (await refresh()).status }];
+    const assignment = id(35101);
+    const membership = id(35102);
+    await q("insert into public.class_memberships(id,student_user_id) values ($1,$2)", [membership, ESI]);
+    await q("insert into public.assignments(id,status,published_at,remediation_node_id) values ($1,'published','2026-02-15T10:00:00Z',$2)", [assignment, TOP]);
+    await q("insert into public.assignment_targets values ($1,$2,'active')", [assignment, membership]);
+    transitions.push({ trigger: "Existing assignment targets the learner and node", status: (await refresh()).status });
+    await giveTo(ESI, TOP, "CCW", [16, 16, 17]);
+    transitions.push({ trigger: "New sufficient evidence improves accuracy", status: (await refresh()).status });
+    await giveTo(ESI, TOP, "CCC", [18, 18, 19]);
+    transitions.push({ trigger: "New evidence reaches verified", status: (await refresh()).status });
+    await giveTo(ESI, TOP, "WWW", [20, 20, 21]);
+    transitions.push({ trigger: "New evidence after resolution supports a renewed finding", status: (await refresh()).status });
+    expect(transitions.map((row) => row.status)).toEqual(["OPEN", "ASSIGNED", "IMPROVING", "RESOLVED", "REOPENED"]);
+    emit("Remediation status changes for the sample topic", md(transitions, ["trigger", "status"]));
+    const current = await call(ADMIN, "select public.league_curriculum_remediation_counts($1,$2)", [v.version_id, P1]);
+    expect(JSON.stringify(current)).not.toContain(ESI);
+    emit("Remediation counts report only the latest status of each case", md([current], ["total", "OPEN", "ASSIGNED", "IMPROVING", "RESOLVED", "REOPENED"]));
   });
 
   it("the enrolment history these rows copied from: one current row per learner, dates half-open", async () => {
@@ -627,7 +650,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     if (process.env.GUIDE_DUMP) await (await import("node:fs")).promises.writeFile(process.env.GUIDE_DUMP, out.join("\n"), "utf8");
     const guide = read("docs/academic-league/ALGORITHM_GUIDE.md").replace(/\*\*/g, "");
     const rows = out.flatMap((t) => t.split("\n").filter((l) => l.startsWith("| ")).slice(1));                                 // the data rows: after the header (the separator does not start with "| ")
-    expect(rows.length).toBe(139);
+    expect(rows.length).toBe(145);
     for (const r of rows) if (!/\d{2}:\d{2}:\d{2}\.\d{3}Z/.test(r)) expect(guide, r).toContain(r);                              // the one row dated by the run itself (the submit time) is not compared
   });
 });

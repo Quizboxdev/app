@@ -10,7 +10,7 @@ Created 2026-10-10. Last updated 2026-10-10 (slice B).
 ## Academic League
 
 - Phase 04 slice P adds administrator-only curriculum findings and recommendations behind `flags.league_curriculum_deficiency`, which defaults to off. Review and Preview validation are pending. See [Phase 04 scope](../academic-league/PHASE_04_SCOPE.md) and [League release groups](../release/APPLY_LEAGUE_POWERSHELL.md).
-- Phase 04 slice Q follows slice P. The handover and Phase 04 scope define different remediation states. The owner is reviewing which workflow to use.
+- Phase 04 slice Q implements the assignment-aware remediation workflow approved by the owner. Slice P has merged. Remediation ships off and awaits review and Preview validation.
 
 ## Method
 

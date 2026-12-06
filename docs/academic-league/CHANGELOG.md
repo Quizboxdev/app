@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-06, Phase 04 slice Q (assignment-aware remediation, OFF)
+
+Migration 20261205090000 adds a private append-only history, administrator refresh and counts, and the default-off remediation flag. The owner selected OPEN, ASSIGNED, IMPROVING, RESOLVED and REOPENED. The isolated tests cover the transitions, permissions, disabled flags, assignment targets, event immutability, profile erasure and rollback. See algorithm guide sections 11.2K and 12.6K. Hosted validation is pending.
+
 ## 2026-12-06, Phase 04 slice P (deficiency detection and recommendations for administrators, counts first, OFF, no table, nothing written)
 
 Added: migration `20261205080000_league_curriculum_deficiency.sql` and rollback, test `lib/core/league-curriculum-deficiency-sql.test.ts`, flag `flags.league_curriculum_deficiency` (seeded false), two administrator functions and their helpers: `league_curriculum_deficiencies` (one learner: deficiencies, gaps in evidence, and the practice each deficiency points to) and `league_curriculum_deficiency_counts` (counts only, names no learner, fixed sample). A deficiency needs a `DEVELOPING` state and an accuracy below the deficiency line; too little evidence is a gap in evidence, never a deficiency; a recommendation is a fixed object built from the question bank and a node with no bank question is not recommended. Both calls are `STABLE` and write nothing, not even an audit row. Guide section 11.2J, sample records 12.6J, flag 17. Not proven: real curriculum, bank and evidence; cost over a market; any page.
