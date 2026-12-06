@@ -216,3 +216,59 @@ Open, owner input needed:
 - **D8 and D13** participation presets, **D9** ties, **D10** learner privacy, **D11** email delivery, **D12** overlap with the sponsor-imagery branch, **D14** stars and metal finishes.
 
 Not verified: the sampled colours are approximations and were not checked against any official value; nothing was viewed in a browser or printed.
+
+## 12. Owner answers D1 to D14 (revision 5)
+
+### 12.1 Decision register
+
+| # | Answer | Consequence |
+|---|---|---|
+| D1 | **All** certificates for any action on the system are issued by QuizBox through **one** engine. Inter-school certificates must state "Inter-school" as the activity, with a date stamp. | Every certificate shows an **activity type** and a **date**. Slice C-08 (inter-school onto the engine) is **wanted, not optional**. `certificates` gets `activity_type` (for example `INTER_SCHOOL`, `SPONSOR_COMPETITION`) and an issue date stamp; both print on the certificate and are shown on the verify page (activity is not personal data). The existing `quizbox_interschool.certificates` rows stay readable; C-08 decides, with a reviewed backfill, how they are represented, and does not delete them. |
+| D2 | Add the results-lock marker; never issue from an unlocked leaderboard. | Additive columns on the sponsor competition draft (`results_locked_at`, `locked_by`, `dispute_closes_at`) with a lock function and test, in C-03/C-05. The issuer refuses when unset. |
+| D3 | **Approved**: `pdf-lib` plus `fontkit`. | Dependencies added in C-04 (the first slice that renders PDF). Not added in C-02. |
+| D4 | Formal font **Cormorant Garamond**, embedded. Support sans: **Inter** (chosen from R01's Manrope or Inter). | Inter was chosen for its wide language coverage and legible figures at small sizes (serial numbers, dates). Both are open-licence families; the licence files are confirmed and committed next to the font files when they are bundled, not assumed. A glyph test for Ghanaian names (including the letters epsilon, open o and eng) and accents runs before the fonts are accepted; if a face lacks a glyph the fallback is decided then. |
+| D5 | Not in this programme. | No league certificates. |
+| D6 | Palette = the colours of the supplied logo artwork; four accent colours sampled from it; placeholders until confirmed against the official SVG. | See 12.2. One question remains for the owner. |
+| D7 | Owner wrote "Supplied", but **no signatory names, titles, verification domain or SVG have reached this work**. Company: **Quiz Box Solutions**; QuizBox is the product name. QuizBox block: "Quiz Box Solutions", blank space above, typed note "For QuizBox". Sponsor block: the sponsor account's name. No signature of any kind. | Still **missing**: signatory names and titles (if any are to be named), the verification domain, the official SVG. Until the domain is supplied, the QR in samples is the labelled placeholder from R01 and the verification base URL is a setting, not hard-coded. |
+| D8 | Participation certificates **off by default**, set explicitly per competition. | `participation_certificate_enabled` defaults false. |
+| D9 | Ties use the existing rank; two rank-1 rows both get FIRST PLACE. | The issuer reads `leaderboard.rank` as is. A tie test is added. |
+| D10 | Keep the short-name rule for managed (under 13) learners; school printed on the certificate, never on the verify page. | Verify page shows only: name (short name for managed learners), competition title, activity type, certificate type, position, issue date, sponsor name if any, validity. |
+| D11 | Email and WhatsApp later; start with in-app notice and download. | No email attachments or share images in the first slices. |
+| D12 | **Sponsor logo declaration**: on every sponsor logo upload, a checkbox declares that the sponsor owns the logo or has the right to use it. The declaration is **stored** with the asset: who, when, which asset and its checksum, and the exact wording shown. **Sponsored issuance is blocked without it.** | New table `sponsor_logo_declarations` (immutable rows; the wording shown is stored as text and a wording version), linked to the stored asset checksum; the issuer in sponsored mode requires a declaration for the exact asset checksum being printed. A replaced logo needs a new declaration. Built in C-03 (table) and C-05 (gate); the upload UI comes with the settings UI. |
+| D13 | Default preset **"winners only"** (1st, 2nd, 3rd); the other presets stay available per competition. | Preset list: winners only (default); winners + participation for non-placers; all eligible including podium; participation above a completion threshold; suppress participation. The chosen preset is stored and logged as an event. |
+| D14 | 3, 2 and 1 stars; gold, silver, bronze. | Confirmed for all four templates. |
+
+### 12.2 Palette: second logo, and the remaining question
+
+The owner supplied a second image (`4.webp`: the Q diamond icon on black, no wordmark). The same sampling method (250 x 250, bright saturated pixels, grouped by hue) gives, as **placeholders to be confirmed against the official SVG**:
+
+| Token | Placeholder |
+|---|---|
+| `accent.yellow` | `#F7EC10` |
+| `accent.magenta` | `#F01AEF` (and pink `#F20AA8`, `#F2156C`) |
+| `accent.violet` | `#AE12F3` |
+| `accent.green` | `#1DDE18` (and `#0EF660`) |
+| `accent.orange` | `#F3A70C` |
+| `accent.red` | `#F22324` (icon) and `#E31F1F` (wordmark, from the first image) |
+
+These supersede the first-image placeholders in section 11 where they differ (the second image has a cleaner green). "Four accent colours" for strips, corners and the participation seal are taken as **magenta, violet, yellow and green** (the dominant hues of the Q mark), with orange and red as supporting colours; this selection is a placeholder choice, easily changed in the token file. Gold, silver and bronze remain separate podium-only tokens.
+
+**One question for the owner**: the instruction says "the four-colour accents in the reference" but the supplied logos are neon magenta / violet / yellow / green / orange / red, while R01's reference artwork uses red / yellow / green / blue. Which should the certificates use? Current plan: the **logo colours**, as decided in section 11, unless the owner says R01's four.
+
+### 12.3 Overlap check (D12)
+
+`codex/dynamic-subject-and-sponsor-images` (commit `868f8b4a`, not an open pull request) adds `lib/media/brand-images.ts` and migration `20261050100000_dynamic_brand_images.sql` for dynamic subject and sponsor imagery, and touches `lib/core/config.ts` and the release kit. The certificate work will not edit those files. C-03 will read how sponsor assets are stored there and reuse its table or helpers if it merges first; the logo-declaration table above is new and separate. If that branch merges, the migration timestamps and the release kit (`docs/release/sql-parts/index.json`) must be regenerated in order; the owner applies migrations in timestamp order.
+
+### 12.4 Slice plan after the answers
+
+C-01 audit (this PR) -> C-02 contract, tokens and four templates (no database, no dependency) -> C-03 data model, lock marker, declarations, flags (migration) -> C-04 PDF/PNG/HTML rendering with `pdf-lib` + `fontkit`, fonts bundled, private bucket -> C-05 issuance, rules, jobs, supersede -> C-06 verify page, admin, ZIP, My Certificates -> C-07 tests and report -> C-08 inter-school onto the engine (required).
+
+### 12.5 C-02 plan (next pull request)
+
+Files: `docs/certificates/LAYOUT_CONTRACT.md` (per-element table in mm for each template: id, x, y, width, height, alignment, font, size, weight, line height, colour token, max lines, overflow, visibility rule, layer order), `lib/certificates/tokens.json` (shared tokens: palette placeholders, award metals, stars, type scale, spacing, borders, logo limits, QR size 25 to 30 mm, 3 mm bleed, 12 mm safe area), `lib/certificates/registry.ts` (`QBX-CERT-01..04`, awards, brand modes, wording catalogue of approved variants only), `lib/certificates/layout.ts` (pure functions: name fitting and wrapping for 15, 35, 60 and 80 characters without truncation; conditional visibility and reflow; Mode A without any sponsor box), React/SVG templates under `components/certificates/`, an admin-only fixture gallery for the 32 configurations behind `flags.certificates` (default off), clearly marked SAMPLE fixtures with fictional people and a fictional sponsor, and tests (wording catalogue, no HTML in dynamic values, layout fitting, 32 configurations render, stars count 3/2/1/0, no sponsor markup in Mode A, no signature image elements). No database, no new dependency, no real logo file (a marked placeholder mark behind one swap point). The signatory block follows 10.1.
+
+Will not be verified by C-02 unless actually done: real print, grayscale print, QR scan, PDF output (C-04), and the brand match to the official logo.
+
+### 12.6 What is still missing from the owner
+
+Official logo SVG and exact colour values, tagline wording, verification domain, signatory names and titles (if any), the answer to the palette question in 12.2, and the D6d permission to commit the logo file. Everything else in D1 to D14 is answered.
