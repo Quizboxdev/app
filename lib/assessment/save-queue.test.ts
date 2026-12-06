@@ -17,6 +17,19 @@ describe("createSaveQueue", () => {
     expect(q.hasUnsaved()).toBe(false);
   });
 
+  it("flushes competition answers in bounded batches", async () => {
+    const batches: Array<Array<[string, string]>> = [];
+    const q = createSaveQueue<string>({
+      save: async () => { throw new Error("single-answer fallback should not run"); },
+      saveBatch: async (entries) => { batches.push(entries); },
+      batchSize: 2,
+    });
+    q.enqueue("q1", "A"); q.enqueue("q2", "B"); q.enqueue("q3", "C");
+    expect(await q.flush()).toBe(true);
+    expect(batches).toEqual([[['q1', 'A'], ['q2', 'B']], [['q3', 'C']]]);
+    q.dispose();
+  });
+
   it("keeps a failed answer queued, retries it by itself, and clears the failed state", async () => {
     let online = false; const saved: string[] = []; const states: SaveQueueState[] = [];
     const q = createSaveQueue<string>({ save: async (k, v) => { if (!online) throw new Error("Failed to fetch"); saved.push(`${k}=${v}`); }, onChange: (s) => states.push(s), retryDelaysMs: [1000] });
