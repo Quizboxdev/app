@@ -1,0 +1,103 @@
+# Competition Certificate System: Phase C-01 audit and slice plan
+
+Status: proposal for the owner. Nothing here is built. Audited against `origin/main` at `4e2187a7` (5 December 2026).
+Scope read: migrations, `lib/`, `app/`, `components/`, `package.json`, `vercel.json`, open pull requests. Not read: the live Preview or Production databases, so every statement about data is about the schema in the repository.
+
+## 1. Headline finding: a certificate system already exists for inter-school competitions
+
+The spec reads as greenfield. It is not. Migration `20261126140000_interschool_awards.sql` already ships, behind `flags.interschool_certificates` (default off):
+
+| Piece | What exists today | File |
+|---|---|---|
+| Table | `quizbox_interschool.certificates` (kind PARTICIPATION / FINALIST / WINNER / CHAMPION_SCHOOL, name and school snapshots, unique `QBC-` code, `issued_by`, `revoked_at`, `revoke_reason`, uniqueness per division, kind and user) | migration above |
+| Issuing | `public.interschool_issue_certificates(competition)`: requires competition `COMPLETED` (every round finalised) and no OPEN dispute; idempotent (`on conflict do nothing`); notifies learners | migration above |
+| Revoke | `public.interschool_revoke_certificate(code, reason)`, admin only, reason of 5+ characters, audited | migration above |
+| Learner list | `public.interschool_my_certificates()` | migration above |
+| Verification | `public.interschool_verify_certificate(code)`; public page `/verify/[code]`; managed (under 13) learners shown by short name | `app/(public)/verify/[code]/page.tsx` |
+| Display | Printable HTML page with a QR code; the learner uses "Save as PDF" from the print dialog | `app/(app)/interschool/certificates/[code]/page.tsx` |
+
+What it lacks compared with the spec: placement ranks (it only knows rank 1 as WINNER), 2nd/3rd, templates, sponsor co-branding, wording variants, versions and supersede, a status other than revoked, event log, rendering to PDF or PNG, bulk ZIP, background generation, and any link to the **sponsor-hosted** competition engine (`quizbox_competition`).
+
+**Decision for the owner (D1)**: build the new system as the single certificate engine and migrate the inter-school flow onto it, or keep inter-school as is and build a second engine. This audit recommends the former, because two certificate tables and two `/verify` semantics would be the "parallel system" the brief forbids. To stay safe, the plan below does **not** alter or drop `quizbox_interschool.certificates`; the new engine reads it, and inter-school moves over only in a late, separate slice, behind its own flag.
+
+## 2. Competition and results data (what certificates read from)
+
+There are three competition-like sources. Only the first two produce ranked results.
+
+1. **Sponsor competitions**, schema `quizbox_competition` (migrations `20261002220000`, `...250000`). `drafts` (competition, sponsor), `snapshots` (immutable published version), `registrations`, `participations`, `official_results` (immutable, `score`, `percentage`, `duration_seconds`, `rank_eligible`) and `leaderboard` (`competition_id, participant_id, rank`). All tables have row-level security on and no grants to browser roles ("fail-closed", authenticated adapters are a separate activation gate). **There is no explicit "results locked", "results approved" or "dispute window" state** here. A leaderboard row exists or it does not. The spec's trigger ("only after results are locked and the dispute window closed") therefore has nothing to hang on for this source. See D2.
+2. **Inter-school competitions**, schema `quizbox_interschool` (`20261126100000` to `...140000`). Rich lifecycle: rounds have `finalised_at`, competition `status = COMPLETED` once every round is finalised, `disputes` with `OPEN` status and a 7-day window (`IS_DISPUTE_WINDOW_CLOSED` is enforced when raising), audited `adjustments`, `round_results.rank`, `school_results.rank`. This source already has the lock semantics the spec wants. Sponsor name and logo are columns on `competitions` (`sponsor_name`, `sponsor_logo_url`, https or `/` path only, at most 500 characters).
+3. **Challenges**, `public.challenge_campaigns` and friends (`20261021100000`, `...22100000`). Prize UI exists (`components/challenges/PrizesPanel.tsx`). Not audited for ranks; out of the first slices unless the owner says otherwise.
+4. **Academic League**, `quizbox_league` (index results, hierarchy). Belongs to another programme and is not touched. Open question D5 asks whether league standings should ever produce certificates.
+
+There is no module named "Q-Badge" in the code. The nearest things are `public.badge_definitions` / `public.user_badges` (core foundation) and a Q-insignia pilot in another contributor's worktree (`codex/release-v02-subject-images`). The certificate system will not depend on either.
+
+## 3. Reusable infrastructure already present
+
+| Need | Already in the repo | Gap |
+|---|---|---|
+| QR codes | `qrcode` 1.5.x in `package.json`; `components/interschool/Qr.tsx` renders server-side SVG | none; reuse |
+| ZIP | `jszip` 3.10.x; `lib/uploads/zip-guard.ts` (reading untrusted zips) | writing a ZIP of PDFs is new, library is there |
+| Raster | `sharp` 0.35.5 | none; PNG previews |
+| **PDF generation** | **None.** `pdf-parse` only reads PDFs; `lib/pdf.ts` is extraction. The only "PDF" a learner gets is browser print of an HTML page | Needs a decision (D3) |
+| Fonts | `public/fonts`: Sora, DM Sans (latin and latin-ext woff2) | Certificate typography (a serif face for Prestige and Royal) needs a licence-clean font, see D3 |
+| Logo | `public/logo.jpg` (raster); `public/brand/` | The spec asks for vector or high-resolution logo; a JPG will look soft when embossed. Owner to supply an SVG (D6) |
+| Storage | Buckets exist in migrations: `marketing-posts` (public read, server-only writes), `competition-sources` (private). Pattern: skipped when `storage.buckets` is absent | New private bucket for rendered certificates and a sponsor-logo path. Sponsor logos today are plain URLs in `sponsor_logo_url` |
+| Sponsor management | `quizbox_competition.sponsor_organizations`, `organization_members`; inter-school `sponsor_name` / `sponsor_logo_url`. No sponsor tagline, category or logo upload | Co-brand fields are new (additive columns on the new settings table, not on existing ones) |
+| Background jobs | Vercel cron only: `vercel.json` has two daily schedules (`managed-erasure`, `interschool`), routes guarded by `lib/cron/auth.ts` (`CRON_SECRET`). `quizbox_competition.generation_jobs` is a question-generation job table, not reusable | No queue. A certificate job table plus a cron-driven drain is the fit (a worker claims rows with `for update skip locked`, the pattern already used in `interschool_send_reminders`) |
+| Email | `lib/email/send.ts`: plain text via Resend, server only, no attachments | Attachment or link emails are out of scope for the first slices; the learner gets an in-app notification (as inter-school does) and a download link |
+| Flags | `platform_settings` key `flags.<name>`; registered in `lib/core/config.ts` and `lib/admin/feature-switches.ts` | Add `flags.certificates` (and sub-flags) default off |
+| Tests on isolated Postgres | `lib/core/interschool-sql.test.ts`, `interschool-fixture.ts` | reuse the fixture style for the new migration |
+| Release kit | `scripts/release/make_release_kit.py` | must be regenerated with each migration (AGENTS.md section 5) |
+
+## 4. Proposed architecture (summary)
+
+- **One engine, source adapters.** A `certificate_source` abstraction reads "locked, ranked results" from either `quizbox_interschool` (rounds finalised, no open dispute) or `quizbox_competition` (leaderboard once a lock marker exists, D2). Ranking logic is never recomputed; the engine only reads ranks that already exist.
+- **Templates are code, not data.** Four React/SVG template components keyed by a `code` column. The `certificate_templates` table stores metadata (name, code, active, defaults, preview asset). Wording comes from a closed catalogue of approved variants keyed by id; user-supplied values (names, school, sponsor) are escaped text only, never HTML. Sponsor logos are fetched by the server, type-checked (PNG, JPEG, SVG sanitised or rasterised) and embedded, never hot-linked.
+- **Rendering.** A single layout produces HTML and SVG; PDF is produced from the same layout. PNG from SVG through `sharp`. QR is vector in the PDF.
+- **Data model** (additive, new tables in a new `quizbox_certificates` schema, row-level security on, no browser grants, access only through `security definer` functions, as inter-school does): `certificate_templates`, `competition_certificate_settings`, `certificates` (immutable snapshot of what was printed; `revision_number`, `superseded_by`, `status` in pending / rendering / completed / failed / superseded / revoked), `certificate_events` (append-only, trigger rejects update and delete, like `quizbox_competition.reject_mutation`), plus `certificate_jobs` for the cron drain.
+- **Verification page** shows only: participant name (short name for managed learners, as today), competition title, certificate type, position, issue date, sponsor if any, and validity (valid / superseded with a pointer to nothing personal / revoked). No school, class, email, score or ids.
+
+## 5. Proposed slices (each its own pull request, all flagged off)
+
+| Slice | Content | Migration | Notes |
+|---|---|---|---|
+| C-01 | This audit | none | docs only |
+| C-02 | Four templates plus design system spec: React/SVG components, tokens, approved wording catalogue, fixture gallery page (admin only) and snapshot tests of the rendered SVG. No database. | none | Can start as soon as D3, D6, D7 are answered |
+| C-03 | Data model, flags, settings and settings functions, rollback, isolated-Postgres test | yes | Owner applies |
+| C-04 | Rendering service (HTML, SVG, PNG, PDF, QR), private storage bucket, template previews | maybe (bucket) | Depends on D3 |
+| C-05 | Issuance: source adapters, rule engine (top 3 placement, participation per settings), job table plus cron drain, regenerate / supersede, duplicate prevention | yes | Depends on D1, D2 |
+| C-06 | Public verification, admin dashboard, bulk ZIP, learner "My Certificates", revoke and reissue UI | yes (read functions) | Depends on C-05 |
+| C-07 | Test hardening, completion report, sponsor and administrator guide | none | |
+| C-08 (optional) | Move inter-school onto the new engine and retire its own rendering page | yes | Only with owner sign-off (D1); old table stays |
+
+## 6. Decisions the owner must make
+
+| # | Decision | Recommendation |
+|---|---|---|
+| D1 | One engine (inter-school migrates later) or two? | One engine; old table untouched until C-08 |
+| D2 | Sponsor competitions have no "results locked / approved / dispute closed" state. Add a small additive lock marker (`results_locked_at`, `locked_by`, `dispute_closes_at`) in the sponsor competition schema, or treat the leaderboard as final? | Add the marker, in C-03 or C-05; certificates never issue from an unlocked leaderboard |
+| D3 | PDF approach. Options: (a) add a pure-JS PDF library such as `pdf-lib` plus `fontkit` (small, runs on Vercel, vector output and embedded fonts, templates must be written as drawing code, so SVG and PDF are two renderers to keep in step); (b) headless Chromium (a single HTML layout, but heavy on Vercel, cold starts, memory, a new dependency class); (c) keep browser print only (no server PDF, so no bulk ZIP of PDFs, no 300 DPI guarantee). | (a). Adds one runtime dependency; needs approval because AGENTS.md treats dependencies as reviewed items |
+| D4 | Fonts. Prestige and Royal need a serif display face. Which licence-clean fonts may be bundled (for example an open-licence serif from Google Fonts)? | Owner picks; one serif plus existing DM Sans |
+| D5 | Should Academic League standings ever produce certificates? | Not in this programme |
+| D6 | Supply QuizBox logo as SVG (or a 2000 px+ PNG). `public/logo.jpg` will not emboss cleanly | Supply SVG before C-02 |
+| D7 | Official signatory names and titles, issuing-body wording, and the verification domain (the QR encodes an absolute URL, for example `https://<production domain>/verify/<code>`) | Owner supplies |
+| D8 | Participation certificates: default off or on when a competition enables certificates? Placement certificates always for top three when enabled | Default off, explicit per competition |
+| D9 | Ties: two participants on the same rank. Both get that placement, or follow the leaderboard's tie-break? The audit found `leaderboard.rank` is an integer with no tie rule documented | Use the existing rank value as is; two rank-1 rows both get FIRST PLACE; document it |
+| D10 | Learner privacy and age: managed (under 13) learners' certificates, school name on the certificate, and whether a learner may hide their certificate from public verification | Keep the existing rule (short name for managed learners); school printed on the certificate but never on the verify page |
+| D11 | Email delivery of certificates (attachment or link), WhatsApp-ready images | Out of scope until a provider with attachments is chosen; in-app notification plus download first |
+| D12 | Overlap with another contributor: `codex/dynamic-subject-and-sponsor-images` (sponsor imagery) | Check it before C-02/C-04 so sponsor-logo handling is shared, not duplicated |
+
+## 7. Risks
+
+- **Names are learner data.** Certificates snapshot the name at issue time; a name correction creates a new revision and supersedes the old one, never edits it. Every change is an event.
+- **Hot-linked sponsor logos** can change after issue. The engine copies the logo bytes into private storage at issue time and records its checksum.
+- **Large batches** on a daily cron may be slow. The job table lets an admin trigger a drain, and rows are claimed in small batches.
+- **Disk and build cost** of adding a PDF library on Vercel; verified only by a production build, which a docs PR does not exercise.
+
+## 8. What this audit did not verify
+
+- No live database was queried; Preview and Production state is unknown.
+- Whether `quizbox_competition` has any activated adapter for results beyond the migrations (its comments say activation is a separate gate).
+- `lib/api` and UI for sponsor workspaces were skimmed, not traced end to end.
+- Nothing was run in a browser; no screens were looked at.
+- Open-PR overlap: only one other pull request was open when checked ([#185](https://github.com/Quizboxdev/app/pull/185), release-kit files); it does not touch these files.
