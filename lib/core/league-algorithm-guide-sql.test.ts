@@ -27,7 +27,8 @@ const RESULTS = "supabase/migrations/20261205040000_league_scoring_results.sql";
 const REVIEW = "supabase/migrations/20261205050000_league_scoring_review.sql";
 const DRILLDOWN = "supabase/migrations/20261205060000_league_curriculum_drilldown.sql";
 const SUFFICIENCY = "supabase/migrations/20261205070000_league_curriculum_sufficiency.sql";
-const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS, TTF, POLICY, ELIGIBILITY, MASTERY, INDICES, RESULTS, REVIEW, DRILLDOWN, SUFFICIENCY];
+const DEFICIENCY = "supabase/migrations/20261205080000_league_curriculum_deficiency.sql";
+const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, QUESTION_FAMILIES, REVISIONS, MIGRATION, METRICS, TTF, POLICY, ELIGIBILITY, MASTERY, INDICES, RESULTS, REVIEW, DRILLDOWN, SUFFICIENCY, DEFICIENCY];
 
 const GH = id(1001);
 const ADMIN = id(1), ADMIN2 = id(2), STAFF = id(11), GUARDIAN = id(12);
@@ -192,7 +193,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     await enrolment(AMA, SCHOOL_A, "B7", "2026-01-05");
     await enrolment(KOFI, SCHOOL_A, "B7", "2026-02-01");
     await q("update public.questions set duplicate_group_id = 'fractions-set-1' where id in ($1,$2)", [Q(2), Q(3)]);
-    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive", "flags.league_time_to_finish", "flags.league_scoring_policy", "flags.league_scoring_eligibility", "flags.league_scoring_mastery", "flags.league_scoring_indices", "flags.league_scoring_results", "flags.league_scoring_review", "flags.league_curriculum_drilldown", "flags.league_curriculum_sufficiency"]) await flag(k, true);
+    for (const k of ["flags.league_evidence_ledger", "flags.league_ledger_live_attempts", "flags.league_response_revisions", "flags.league_scoring_descriptive", "flags.league_time_to_finish", "flags.league_scoring_policy", "flags.league_scoring_eligibility", "flags.league_scoring_mastery", "flags.league_scoring_indices", "flags.league_scoring_results", "flags.league_scoring_review", "flags.league_curriculum_drilldown", "flags.league_curriculum_sufficiency", "flags.league_curriculum_deficiency"]) await flag(k, true);
     await q("select pg_sleep(0.03)");
   }, 60_000);
 
@@ -597,6 +598,21 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     expect(esiTopic.node.evidence.state).toBe("INSUFFICIENT_EVIDENCE");
     emit("league_curriculum_sufficiency(version, Esi, term 1, Photosynthesis): Esi answered everything on one day, so nothing is verified yet, however many she got right",
       md([row("Photosynthesis (the topic)", esiTopic.node), ...esiTopic.children.map((c: any) => row(`> ${c.title}`, c))], ["node", "state", "questions", "days", "accuracy_pct", "indicators", "verified", "developing", "without_enough"]));
+    // Deficiencies and recommendations (slice P): Esi now answers the second indicator wrong on two more days.
+    await giveTo(ESI, IND2, "WW", [13, 14]);
+    const dfi = (who: string, type = "topic") => call(ADMIN, "select public.league_curriculum_deficiencies($1,$2,$3,$4)", [v.version_id, who, P1, type]);
+    const dfRow = (c: any, kind: string) => ({ node: c.title, kind, state: c.evidence.state, questions: c.evidence.distinct_questions, days: c.evidence.distinct_days, accuracy_pct: c.evidence.accuracy_pct ?? "no evidence", action: c.recommendation?.action ?? "none", bank_questions: c.bank_questions });
+    const esiDf = await dfi(ESI); const kofiDf = await dfi(KOFI);
+    expect(kofiDf.summary.deficiencies).toBe(0); expect(esiDf.summary.deficiencies).toBe(1);
+    emit("league_curriculum_deficiencies(version, Esi, term 1): the topics below the line. Esi has now answered the topic on three days and is mostly wrong, so it is a deficiency, and the bank can serve it; nothing is assigned or sent",
+      md([...esiDf.deficiencies.map((c: any) => dfRow(c, "DEFICIENCY")), ...esiDf.gaps.map((c: any) => dfRow(c, "GAP"))], ["node", "kind", "state", "questions", "days", "accuracy_pct", "action", "bank_questions"]));
+    emit("league_curriculum_deficiencies(version, Kofi, term 1): Kofi has no deficiency and no gap, so nothing is listed (a topic with too little evidence would be a gap in evidence, never a deficiency)",
+      md([...kofiDf.deficiencies.map((c: any) => dfRow(c, "DEFICIENCY")), ...kofiDf.gaps.map((c: any) => dfRow(c, "GAP"))].concat(kofiDf.deficiencies.length + kofiDf.gaps.length ? [] : [{ node: "(none)", kind: "-", state: "-", questions: 0, days: 0, accuracy_pct: "-", action: "none", bank_questions: 0 }]), ["node", "kind", "state", "questions", "days", "accuracy_pct", "action", "bank_questions"]));
+    const dcn = await call(ADMIN, "select public.league_curriculum_deficiency_counts($1,$2)", [v.version_id, P1]);
+    expect(JSON.stringify(dcn)).not.toContain(ESI);
+    emit("league_curriculum_deficiency_counts(version, term 1): counts only, no learner named: how many learners were looked at, how many show a deficiency, how many have a gap in evidence, and whether the bank can serve it",
+      md([{ learners_total: dcn.learners_total, looked_at: dcn.learners_looked_at, with_a_deficiency: dcn.learners_with_a_deficiency, deficiencies: dcn.deficiencies, without_bank: dcn.deficiencies_without_bank, gaps_in_evidence: dcn.gaps_in_evidence, nodes_with_a_deficiency: dcn.nodes_with_a_deficiency }],
+        ["learners_total", "looked_at", "with_a_deficiency", "deficiencies", "without_bank", "gaps_in_evidence", "nodes_with_a_deficiency"]));
   });
 
   it("the enrolment history these rows copied from: one current row per learner, dates half-open", async () => {
@@ -611,7 +627,7 @@ describe("the worked example in docs/academic-league/ALGORITHM_GUIDE.md", () => 
     if (process.env.GUIDE_DUMP) await (await import("node:fs")).promises.writeFile(process.env.GUIDE_DUMP, out.join("\n"), "utf8");
     const guide = read("docs/academic-league/ALGORITHM_GUIDE.md").replace(/\*\*/g, "");
     const rows = out.flatMap((t) => t.split("\n").filter((l) => l.startsWith("| ")).slice(1));                                 // the data rows: after the header (the separator does not start with "| ")
-    expect(rows.length).toBe(136);
+    expect(rows.length).toBe(139);
     for (const r of rows) if (!/\d{2}:\d{2}:\d{2}\.\d{3}Z/.test(r)) expect(guide, r).toContain(r);                              // the one row dated by the run itself (the submit time) is not compared
   });
 });

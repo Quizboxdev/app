@@ -717,3 +717,9 @@ Get-Content -Raw -Encoding UTF8 docs\release\sql-parts\20261205070000\p1.sql | S
 Get-Content -Raw -Encoding UTF8 docs\release\sql-parts\20261205070000\p2.sql | Set-Clipboard      # part 2 of 4
 Get-Content -Raw -Encoding UTF8 docs\release\sql-parts\20261205070000\p3.sql | Set-Clipboard      # part 3 of 4
 Get-Content -Raw -Encoding UTF8 docs\release\sql-parts\20261205070000\p4.sql | Set-Clipboard      # part 4 of 4
+
+# ---- 20261205080000  league_curriculum_deficiency  (3 parts)
+# .\scripts\release\Copy-Sql.ps1 -Migration 20261205080000
+Get-Content -Raw -Encoding UTF8 docs\release\sql-parts\20261205080000\p1.sql | Set-Clipboard      # part 1 of 3
+Get-Content -Raw -Encoding UTF8 docs\release\sql-parts\20261205080000\p2.sql | Set-Clipboard      # part 2 of 3
+Get-Content -Raw -Encoding UTF8 docs\release\sql-parts\20261205080000\p3.sql | Set-Clipboard      # part 3 of 3
