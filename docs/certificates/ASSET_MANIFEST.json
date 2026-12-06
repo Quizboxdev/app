@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "fixtureOnly": true,
+  "assets": [
+    {
+      "id": "quizbox-logo",
+      "status": "placeholder",
+      "source": "Labeled vector slot in CertificateFixture",
+      "approvalNeeded": "Owner-approved SVG and values for the neon palette"
+    },
+    {
+      "id": "sponsor-logo",
+      "status": "placeholder",
+      "source": "Labeled vector slot with a fictional sponsor account",
+      "approvalNeeded": "Sponsor-provided asset and recorded ownership declaration before issuance"
+    },
+    {
+      "id": "verification-qr",
+      "status": "placeholder",
+      "source": "Reserved 26 mm square with a sample serial",
+      "approvalNeeded": "Approved verification endpoint and print-scan validation"
+    },
+    {
+      "id": "issuer",
+      "status": "fixture-text",
+      "source": "Owner wording from the certificate handover",
+      "approvalNeeded": "Named signatory policy before issuance"
+    }
+  ]
+}

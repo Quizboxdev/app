@@ -59,6 +59,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "Public competition pages, campaign links, QR codes and results are visible to everyone.", off: "Public pages and links show nothing. Organisers still see their competitions." },
   { key: "flags.interschool_sponsorship", name: "Inter-school sponsorship", area: "Challenges and competitions", kind: "payments", requires: ["flags.interschool"],
     on: "Sponsors get quotations and invoices and can pay online for inter-school competitions.", off: "No new invoices or payments. Paid invoices are kept." },
+  { key: "flags.certificate_fixture_gallery", name: "Certificate design fixtures", area: "Challenges and competitions", kind: "look", screenOnly: true,
+    on: "Platform administrators can review fictional certificate samples.", off: "The fixture gallery is closed." },
   { key: "flags.interschool_certificates", name: "Inter-school certificates", area: "Challenges and competitions", kind: "feature", requires: ["flags.interschool"],
     on: "Learners and schools get certificates for inter-school competitions.", off: "No new certificates are issued. Issued ones are kept." },
   { key: "flags.league_hierarchy", name: "Academic League: regions, periods and enrolments", area: "Teachers and classes", kind: "feature",

@@ -1,0 +1,38 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`certificate fixture gallery > renders the full A4 matrix with the correct marks, star counts and sponsor visibility 1`] = `
+{
+  "QBX-CERT-01-first-origin": "3161f5e4fe202b3fbde6e1c5af91359106cc379323e2f324e1f854186b2a0c80",
+  "QBX-CERT-01-first-sponsored": "614c4df87cca40207865231933e4aaba713f8d2647f78a79e29b6709d5070a49",
+  "QBX-CERT-01-participation-origin": "717cc56eb9feba03ad0483c54413a1613f668b7bd94fde770a030a1abe72ba72",
+  "QBX-CERT-01-participation-sponsored": "48399814b1fbfe4b1004634949418ab5dc9967f74bfdf1861635ae1e84ae6d83",
+  "QBX-CERT-01-second-origin": "0177b8e44df8428d5ba49c6a7010c8cca9d2fa47afa43271235b60e953454398",
+  "QBX-CERT-01-second-sponsored": "2dc3035cc4b94d103ba4c252a1373143614683ada21ab7a44e38b08f9f8b31ed",
+  "QBX-CERT-01-third-origin": "1242abb2a9d17e98f533ef846aa8ca2fdb32722a5ac090e685a5258a00a1fe5c",
+  "QBX-CERT-01-third-sponsored": "4d6822bdbb90f467d34a838060178fa7ce12afb74214d335c21e395aff9a5453",
+  "QBX-CERT-02-first-origin": "5c5c215ed7cb6e681de6a6d3a04bd2ebb080163a4f43c0cf003ac71a1f5bea4d",
+  "QBX-CERT-02-first-sponsored": "7ee309ad47a6239edf2bd5a7ed76c452ca646a58aebadeb795069557dd288e59",
+  "QBX-CERT-02-participation-origin": "f49c8f74f2d2a05db9bcd0aa6575a304ce2c82ad4b1338d02b5e4f8ab73a7bac",
+  "QBX-CERT-02-participation-sponsored": "584c3490e8ce1e9cc4543aaaba2a7794715c5352105fd0e8fdc273946751e7ca",
+  "QBX-CERT-02-second-origin": "4937a8d66b7df71bdc9e4ba04c349b272f55b23d8090d5086cc2399b799d11d6",
+  "QBX-CERT-02-second-sponsored": "f46728783bc2b7a9933d0c4b2c0326a9265e6dfaee97b4b1858107ca8f4a06bf",
+  "QBX-CERT-02-third-origin": "ff67d9cca9c3d0a67cc83bbe11c3b533dfce70346ceb6b777af64464f120d5e4",
+  "QBX-CERT-02-third-sponsored": "778eb8c2e28910cfd853853b1af133746c5439ee0f33f0d8b6a15f34e0f309be",
+  "QBX-CERT-03-first-origin": "a78a1ffae91ae8629cffe1dc3b363d90429b8e951b28f18e490876c3d922e3de",
+  "QBX-CERT-03-first-sponsored": "f3982b5abbf7653b4b9671b71265f8359811812708c048870844fe1fc21fd0e7",
+  "QBX-CERT-03-participation-origin": "857fc9129c6a6ccc03a1f1edfbd9a59b53d45349931f785ca6039181c6c3f566",
+  "QBX-CERT-03-participation-sponsored": "c91e4dfa9d5d9ef63988b8a231d92efe4210933ffe4c348a7cc65c03bb70aad7",
+  "QBX-CERT-03-second-origin": "6d5ec5395c643d2c9f4cc80dc6661d52536357777dc13c05c3db9a8cd2b2183a",
+  "QBX-CERT-03-second-sponsored": "a463bf9140d7029d66b263cfc6f7ef6e2a626affe15e04f5ec20c33df2e93dbc",
+  "QBX-CERT-03-third-origin": "2be332b8a885924173166966bf076ff55b9ca461bc7600dabcbd08a876d7b57b",
+  "QBX-CERT-03-third-sponsored": "6bd26fac867fdfb7b9d7136bde43bee51f115ddc44492a7a0ea948fb596eeac8",
+  "QBX-CERT-04-first-origin": "e86bebde5aa691a8c548f593bca0002853291d936a397d1e21aee0e73aca5105",
+  "QBX-CERT-04-first-sponsored": "73373b6999cd594af00923649dab376483c1b6b8956fbdb0f03bfd77b7c4e532",
+  "QBX-CERT-04-participation-origin": "86f1c09ed097de89a25a4f6cbcfb49ccd3ada94561565c521aa8ff27b7fa3e78",
+  "QBX-CERT-04-participation-sponsored": "e179328ee0206804658fe9d48bebc4e8dee508b590ae3f28828b21846a4037f5",
+  "QBX-CERT-04-second-origin": "4ea4ea5d3aef4717670a33109b21a1996e9ed6b0f3de43c58dc8347ccf7a43e6",
+  "QBX-CERT-04-second-sponsored": "17b5f52cf9fe94464a731be0d9fc3b95c24c38ac59c85bf1c9c8c5c59dfb1c86",
+  "QBX-CERT-04-third-origin": "b478a0370e7cfe0871509b14dd8555484ca286546690b0a5ef03c6609e55cd94",
+  "QBX-CERT-04-third-sponsored": "106fecf1668a26d7f144feebe3faf3c9948f0db36a1f2c6cfb8b676444bca469",
+}
+`;
