@@ -53,6 +53,7 @@ Three rules hold everywhere:
 | A stored result is evidence and is never edited | Updates, deletes and truncates of `index_results` are refused (`LG_RESULT_IMMUTABLE`; the only delete is the cascade when the learner's account is removed); a correction is a new revision with a reason; every row names the approved policy version and its hash, and a hash of the inputs; `league_results_verify` recomputes and says whether a result still comes out the same | `index_results_guard`, `league_results_compute`, `league_results_verify`; section 11.2F |
 | A dry run changes nothing and shows no learner | `league_scoring_dry_run` is `STABLE`, writes no row and no audit entry, and returns counts only (no learner id, no learner's figure); it uses the same functions as the stored-results call, and tests compare what it predicts with what storing does | `league_scoring_dry_run`; section 11.2G |
 | A drill-down changes nothing and every figure reconciles | `league_curriculum_drilldown` and `league_curriculum_shape` are `STABLE`, write no row and no audit entry; a node equals its own answers plus its children, a shared answer adds nothing, and a node with no evidence shows no answer rather than zero | section 11.2H, `league-curriculum-drilldown-sql.test.ts` |
+| Sufficiency reads change nothing; thresholds are append-only and one correct answer never verifies | `league_curriculum_sufficiency` and `league_curriculum_thresholds_get` are `STABLE` and write nothing; `league_curriculum_thresholds_set` writes one row and one audit entry; the table refuses update, delete and truncate; no minimum below 2 questions is accepted; no existing function, table or fingerprint changes | section 11.2I, `league-curriculum-sufficiency-sql.test.ts` |
 | No browser can read the tables | `revoke all` on the schema and every table; row-level security on; tests check the grants | tests on every migration |
 
 ## 3. Layer 1: the hierarchy (BUILT, Phase 01)
@@ -520,6 +521,30 @@ Two functions for **administrators only**. `league_curriculum_drilldown(version,
 
 **Who can read it, and the limits.** Administrators only. Tested on isolated PostgreSQL with stand-in tables: the real tree, bank and evidence were **not** exercised, and no page was built or looked at in a browser. No state such as insufficient, developing or verified is given yet: that is slice O and needs the owner's answer on OD-29.
 
+### 11.2I Evidence sufficiency and coverage (BUILT, Phase 04 slice O, flag `flags.league_curriculum_sufficiency`)
+
+Three functions for **administrators only**. `league_curriculum_sufficiency(version, learner, period, node, on)` opens the curriculum one level at a time like the drill-down (section 11.2H) and gives every node a **state** and the **coverage** of the learning indicators below it. `league_curriculum_thresholds_set(market, parameters, effective_from, reason)` appends a new version of the thresholds that define the states, and `league_curriculum_thresholds_get(market, on)` reads the version in force. Reading writes nothing; only the setter writes (one row and one audit entry). Nothing is shown to a learner, teacher or parent, and no page exists yet.
+
+**1. The evidence.** A node's evidence is the **eligible answers** (slice I: the first answer of a question family, no assisted answer, inside the period and the policy's levels) on the node and on **every node below it**. It is **not** limited to the QMI sample: an answer over a topic's quota still counts here, because the question asked is "has this learner shown enough", not "which answers make the score". Four figures describe it: distinct questions, distinct days (UTC), marks awarded over marks available (the accuracy), and the share of the answers marked independent.
+
+**2. The state** is one of three words, decided by the thresholds in force:
+
+```
+INSUFFICIENT_EVIDENCE   questions < min_distinct_questions   or   days < min_distinct_days   or   marks available = 0
+VERIFIED                otherwise, accuracy >= verified_accuracy_pct   and   independent share >= independent_share_pct
+DEVELOPING              otherwise
+```
+
+So **one correct answer never verifies** (the minimum number of questions cannot be set below 2), a node nobody has answered is `INSUFFICIENT_EVIDENCE` with **no accuracy**, never zero, and many correct answers on a single day are not enough while `min_distinct_days` is 2.
+
+**3. The thresholds (OD-29, proposed).** `min_distinct_questions` 3, `min_distinct_days` 2, `verified_accuracy_pct` 80, `independent_share_pct` 0 (not required), and `deficiency_accuracy_pct` 50 (stored now, used by slice P: a node is not called deficient by slice O). They are **the owner's numbers**: a new version is appended with a reason of at least ten characters and a date it applies from, never edited. A version stores every parameter (the defaults merged in), so a later change of the defaults moves nothing. The version applies in its market from its date; with none, the defaults apply and the answer says `DEFAULTS`. A version cannot be dated earlier than the latest one. The table refuses update, delete and truncate. The thresholds live **apart from the scoring policy**, so no scoring fingerprint and no stored result can change when they are.
+
+**4. Coverage.** For a node: how many learning indicators are at or below it (`indicators`), and how many of them are `VERIFIED`, `DEVELOPING` or without enough evidence, each indicator judged on its **own** evidence. A node with no indicator below it says 0 indicators and still has its own state. A node that is itself an indicator reports itself. A question also mapped to another indicator (OD-30) adds nothing to that indicator.
+
+**5. What it can and cannot say.** A topic can be `VERIFIED` while one of its indicators is not (the example in 12.6I): coverage is what shows it. A state says how much evidence there is, not why a learner is weak; **no deficiency and no recommendation is given here** (slice P).
+
+**Who can read it, and the limits.** Administrators only. Tested on isolated PostgreSQL with stand-in tables: the real curriculum, bank and evidence were **not** exercised, the numbers are proposals, and no page was built or looked at in a browser.
+
 ### 11.3 Accuracy, coverage and the official subject score (BUILT, slice J: section 11.2D)
 
 ```
@@ -952,6 +977,45 @@ A new subject, Science, with one strand, one sub-strand, one topic and two learn
 
 How to read it: the subject, the strand, the sub-strand and the topic all say 5 answers, because every answer sits at or below the topic. The sample holds the latest four of her five, so one correct answer is eligible but over the quota. The two indicators add up to the topic's five only with the one answer placed on the topic itself. The second indicator has one answer of its own, and a correct answer that belongs to the first indicator is listed there as shared and adds nothing to its total.
 
+#### 12.6I Evidence sufficiency: two learners on the same topic (section 11.2I)
+
+Same Science topic, same policy, the thresholds in force being the proposed defaults (three questions, two days, 80 per cent). Kofi answers the first indicator right three times over two days, and the second right once and wrong once. Esi's answers are those of 12.6H, all given on one day.
+
+#### league_curriculum_thresholds_get(Ghana): the thresholds in force when nothing has been set (the proposed defaults, OD-29)
+
+| parameter | value |
+|---|---|
+| schema_version | 1 |
+| min_distinct_questions | 3 |
+| min_distinct_days | 2 |
+| verified_accuracy_pct | 80 |
+| deficiency_accuracy_pct | 50 |
+| independent_share_pct | 0 |
+
+#### league_curriculum_sufficiency(version, Kofi, term 1, Photosynthesis): the topic and its two indicators. Kofi answered the first indicator right three times over two days and the second right once and wrong once
+
+| node | state | questions | days | accuracy_pct | indicators | verified | developing | without_enough |
+|---|---|---|---|---|---|---|---|---|
+| Photosynthesis (the topic) | VERIFIED | 5 | 2 | 80 | 2 | 1 | 0 | 1 |
+| > Explains the process | INSUFFICIENT_EVIDENCE | 2 | 2 | 50 | 1 | 0 | 0 | 1 |
+| > Names the inputs | VERIFIED | 3 | 2 | 100 | 1 | 1 | 0 | 0 |
+
+#### league_curriculum_sufficiency(version, Kofi, term 1): the subject, with the coverage of the indicators below it
+
+| node | state | questions | days | accuracy_pct | indicators | verified | developing | without_enough |
+|---|---|---|---|---|---|---|---|---|
+| Science | VERIFIED | 5 | 2 | 80 | 2 | 1 | 0 | 1 |
+
+#### league_curriculum_sufficiency(version, Esi, term 1, Photosynthesis): Esi answered everything on one day, so nothing is verified yet, however many she got right
+
+| node | state | questions | days | accuracy_pct | indicators | verified | developing | without_enough |
+|---|---|---|---|---|---|---|---|---|
+| Photosynthesis (the topic) | INSUFFICIENT_EVIDENCE | 5 | 1 | 60 | 2 | 0 | 0 | 2 |
+| > Explains the process | INSUFFICIENT_EVIDENCE | 1 | 1 | 0 | 1 | 0 | 0 | 1 |
+| > Names the inputs | INSUFFICIENT_EVIDENCE | 3 | 1 | 66.67 | 1 | 0 | 0 | 1 |
+
+How to read it: Kofi's topic is verified at exactly 80 per cent (four right of five, over two days), but only one of its two indicators is: the second has two questions, below the three the thresholds ask for. The coverage columns say so. Esi's topic has five answers but all on one day, so nothing is verified, however many she got right.
+
 ## 13. Open decisions that change a figure
 
 | ID | Question | Assumed until decided | Affects |
@@ -971,6 +1035,7 @@ How to read it: the subject, the strand, the sub-strand and the topic all say 5 
 | OD-26 | Defaults taken for the other indices (slice K): QPI reads `PRACTICE` with `SELF_PACED` and QCI reads `SPONSOR`, `CHALLENGE` and `INTERSCHOOL` competition evidence, both lists being policy parameters; each uses the same blueprint, coverage threshold, rounding and first-answer rule as QMI, the rule applied inside its own stream; QCOI is the weights times the coverage of the QMI evidence, official when the weights add to 100 and every subject has a quota, whatever the answers were; QGI is the difference of the QMIs as shown, under one version, only when both are official and the counted answers of both periods are at the same single level and the baseline starts first, and is refused (not estimated) across a change of level; nothing is stored | As stated; awaiting confirmation | 11.2E |
 | OD-27 | Defaults taken for stored results (slice L): only an approved version stores; one series of revisions per version, index, learner and period (and baseline); a new revision when the input fingerprint, status or value differs, and always with a reason; a refused or provisional growth is not stored; the ranking keys are value (higher first), total counted seconds (lower first), completion date (earlier first), then a shared rank, with QCOI and QGI tying on value alone; only administrators read; nothing is published and no cohort rule applies yet | As stated; awaiting confirmation | 11.2F |
 | OD-28 | **Defaults taken for the scoring dry run and the methodology page** (slice M): the dry run is for administrators only, works on any version and writes nothing, returns counts only (no learner and no learner's figure) and may look at a fixed sample of learners; the methodology page is written from the policy version itself and is shown to administrators only; showing it to learners, teachers and parents, and the wording they see, wait for Phase 05 | As stated; awaiting confirmation | 11.2G |
+| OD-29 | **What "enough evidence" and "verified" mean** (slice O, proposed in `PHASE_04_SCOPE.md` 4 and built as proposed): at least 3 distinct questions on at least 2 days, an accuracy of at least 80 per cent, and no required independent share; a deficiency below 50 per cent (slice P) | A single correct answer must never verify, and the numbers decide who is called verified | Phase 04 (O) | **Built as proposed, awaiting the owner.** The numbers are stored as a versioned setting, so changing them needs no code change; run `league_curriculum_shape` on Preview first (R-38) |
 | OD-30 | **Indicators that share a question** (slice N, proposed in `PHASE_04_SCOPE.md` 5 and built as proposed): the answer stays on its question's own node for every total; an empty additive link table may list further indicators, where the answer is listed as shared and adds nothing to a total | The plan names a test for double counting | Phase 04 (N) | **Built as proposed, awaiting the owner.** OD-29 (the thresholds for sufficient evidence) is not built: it belongs to slice O |
 | Decided | OD-17 unanswered is graded 0; OD-19 the system generates blueprints from topics and quantity only (built in slice J, 11.2D); C-14 learners under 18 appear as first name plus initial with parent or teacher consent | built (OD-17) / specified | 5.2, 11.2 |
 
@@ -995,6 +1060,7 @@ All flags are in `platform_settings` (key `flags.<name>`, default `false`), show
 | 13 | `flags.league_scoring_results` | storing the indices of a period under an approved version, with revisions, and reading or ordering the stored results, for administrators only (section 11.2F). Nothing is published, so turning it on changes nothing anyone but an administrator sees | 1, 4, 9, 10, 11 and 12 |
 | 14 | `flags.league_scoring_review` | the administrator scoring dry run, counts only, and the page that shows it (section 11.2G). Nothing is written or shown to a learner, so turning it on changes no figure anyone sees | 1, 4, 9, 10, 11, 12 and 13 |
 | 15 | `flags.league_curriculum_drilldown` | the administrator curriculum drill-down and shape report (section 11.2H). Nothing is written or shown to a learner, so turning it on changes no figure anyone sees | 1, 4, 9, 10 and 11 (it does not need 12 to 14) |
+| 16 | `flags.league_curriculum_sufficiency` | the administrator evidence sufficiency, coverage and thresholds (section 11.2I). Nothing is shown to a learner and no scoring figure moves, so turning it on changes no figure anyone sees | 1, 4, 9, 10, 11 and 15 (it does not need 12 to 14) |
 
 Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of these has been switched on in Preview or Production at the time of writing.**
 
@@ -1012,6 +1078,7 @@ Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of th
 - Stored results (section 11.2F) were tested with stand-in tables. Computing a whole market is a loop over its learners and its cost on real data is unmeasured; the accommodation flag that removes time from the tie-break is not built; an answer with no stored time counts as zero seconds, so on equal value a learner whose answers carry no times ranks before one whose answers are timed, which must be decided before any ranking is published; the ranking is an administrator ordering, not a published ranking (R-35).
 - The dry run and the methodology page (section 11.2G) were tested with stand-in tables and component tests. The page was not looked at in a browser, a dry run over a whole market is unmeasured (use a limit on Preview first), and the wording of the methodology was written by the builders and has not been read by the owner or a teacher.
 - The curriculum drill-down (section 11.2H) was tested with stand-in `curriculum_nodes`, `questions` and evidence: the real tree (how deep it is, how many indicators exist, how many have bank questions) was **not** looked at, so the real drill-down may show mostly nodes with no evidence. No page exists, and nothing was looked at in a browser. The links table is empty, so shared questions were tested only with rows inserted by the test. The cost for a whole market is unmeasured.
+- Evidence sufficiency (section 11.2I) was tested with the same stand-in curriculum and evidence. The default numbers (3 questions, 2 days, 80 per cent) are **proposals**: nobody has measured how many answers a real indicator has, so on the real bank most indicators may be `INSUFFICIENT_EVIDENCE` and a state may say little. Days are UTC days, so an evening answer in Ghana and a morning answer may fall on the same or different days from what a teacher expects (Ghana is UTC all year). No page exists, and nothing was looked at in a browser.
 - No published score, cohort ranking, badge or learner screen exists yet. Cohorts and publication are Phase 05.
 
 ## 16. Keeping this guide true (rule for every contributor)
@@ -1038,3 +1105,4 @@ A new slice that adds a table must list it with its columns, constraints, who wr
 | 2026-12-05 | slices K and L (indices and stored results) | New sections 11.2E (QPI, QCI, QCOI and QGI, two new policy parameters, the refusals of growth) and 11.2F (the `index_results` table, revisions with a reason, the ranking keys, verify) BUILT; 11.5, 11.7, 11.8 and 11.9 updated; OD-26 and OD-27 added in section 13; flags 12 and 13 in section 14; sample records 12.6F from the test; sections 2 and 15 updated |
 | 2026-12-05 | slice M (scoring dry run and methodology page) | New section 11.2G BUILT (the counts-only dry run, its rules, the methodology generator); 11.9 updated; OD-28 added in section 13; flag 14 in section 14; one guarantee in section 2; sample records 12.6G from the test; section 15 updated |
 | 2026-12-05 | Phase 04 slice N (curriculum drill-down) | New section 11.2H BUILT (one level at a time, reconciliation, the sample beside the eligible, no evidence is not zero, shared questions, the shape report); OD-30 added in section 13; flag 15 in section 14; one guarantee in section 2; sample records 12.6H from the test; section 15 updated |
+| 2026-12-05 | Phase 04 slice O (evidence sufficiency) | New section 11.2I BUILT (the three states, the thresholds as an append-only versioned setting, coverage per node); OD-29 added in section 13 as built as proposed; flag 16 in section 14; one guarantee in section 2; sample records 12.6I from the test; section 15 updated |

@@ -107,6 +107,9 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
   { key: "flags.league_curriculum_drilldown", name: "Academic League: curriculum drill-down", area: "Teachers and classes", kind: "feature", requires: ["flags.league_hierarchy", "flags.league_evidence_ledger", "flags.league_scoring_policy", "flags.league_scoring_eligibility", "flags.league_scoring_mastery"],
     on: "Administrators can open one learner's evidence down a subject, level by level, to the learning indicator, and see counts of what the curriculum below the required subjects looks like. Nothing is written. Learners, teachers and parents see nothing.",
     off: "The curriculum drill-down is closed. Nothing else changes." },
+  { key: "flags.league_curriculum_sufficiency", name: "Academic League: curriculum evidence sufficiency", area: "Teachers and classes", kind: "feature", requires: ["flags.league_hierarchy", "flags.league_evidence_ledger", "flags.league_scoring_policy", "flags.league_scoring_eligibility", "flags.league_scoring_mastery", "flags.league_curriculum_drilldown"],
+    on: "Administrators can see, for one learner and one term, whether each part of the curriculum has enough evidence (not enough, developing or verified) and how many learning indicators below it are verified, and can set the numbers that define that, with a reason, as new dated versions. Learners, teachers and parents see nothing, and no score changes.",
+    off: "The evidence sufficiency view and the thresholds are closed. Nothing else changes." },
 
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",
