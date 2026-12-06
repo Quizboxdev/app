@@ -21,6 +21,7 @@ const ELIGIBILITY = "supabase/migrations/20261205010000_league_scoring_eligibili
 const MASTERY = "supabase/migrations/20261205020000_league_subject_mastery.sql";
 const INDICES = "supabase/migrations/20261205030000_league_scoring_indices.sql";
 const MIGRATION = "supabase/migrations/20261205040000_league_scoring_results.sql";
+const CONTRACT = "supabase/migrations/20261206010000_league_ranking_contract.sql";
 const ROLLBACK = "supabase/rollback/league_scoring_results.sql";
 const CHAIN = [FOUNDATION, BACKFILL, SYNC, LEDGER, ADAPTERS, LIVE_CHALLENGE, LIVE_ATTEMPTS, FAMILIES, REVISIONS, UNANSWERED, TTF, POLICY, ELIGIBILITY, MASTERY, INDICES];
 
@@ -182,12 +183,14 @@ const fullEng = async (learner: string, p1 = "CCC", p2 = "CCC", p3 = "CC", o: Pa
 // ---------------------------------------------------------------------------------------------------------------------------------- readers
 
 let P1 = "", P2 = "", P_OTHER = "";
+let RANK_VERSION = "";
 let learner = 0; const RESERVED = new Set([31, 32, 33, 34, 90]);
 const L = () => { do { learner += 1; } while (RESERVED.has(learner)); if (learner > 100) throw new Error("out of learners"); return U(learner); };   // a learner of its own for every case
 
 beforeAll(async () => {
   db = await newDb(CHAIN);
   await db.exec(read(MIGRATION));
+  await db.exec(read(CONTRACT));
   await q("insert into public.account_relationships values ($1,$2,'active',true,'granted',now() - interval '1 day',null)", [GUARDIAN, U(90)]);
   const per = async (market: string, year: string, from: string, to: string) =>
     (await q<any>("insert into quizbox_league.academic_periods(market_id, academic_year, term, starts_on, ends_on) values ($1,$2,1,$3,$4) returning id", [market, year, from, to]))[0].id as string;
@@ -233,7 +236,7 @@ const byIndex = (r: any[]) => Object.fromEntries(r.map((x) => [x.index, x]));
 
 describe("slice L: stored index results, revisions and ranking keys", () => {
   let math: { policy: string; version: string; code: string };
-  beforeAll(async () => { math = await policyWith(P({ required_subjects: [{ subject_node_id: MATH, weight: 100 }] })); });
+  beforeAll(async () => { math = await policyWith(P({ required_subjects: [{ subject_node_id: MATH, weight: 100 }] })); RANK_VERSION = math.version; });
 
   describe("installed OFF, with one new private table and nothing else changed", () => {
     it("ships with its flag false and adds exactly one table", async () => {
@@ -779,5 +782,22 @@ describe("slice L: stored index results, revisions and ranking keys", () => {
       for (const role of ["anon", "authenticated"]) expect((await d.query<any>(`select has_table_privilege('${role}', 'quizbox_league.index_results', 'select') s, has_table_privilege('${role}', 'quizbox_league.index_results', 'insert') i`)).rows[0], role).toEqual({ s: false, i: false });
       await d.close();
     });
+  });
+});
+
+describe("Phase 05 slice R: ranking contract and tie semantics", () => {
+  it("fails closed while the contract flag is off", async () => {
+    await bad(ADMIN, "select public.league_results_ranking_contract($1,$2,'QMI',null)", [RANK_VERSION, P1], /QB_FEATURE_DISABLED/);
+  });
+
+  it("returns an explicit, non-public ranking contract without recomputing results", async () => {
+    await flag("flags.league_ranking_contract", true);
+    const before = await rows(RANK_VERSION);
+    const contract = await call<any>(ADMIN, "select public.league_results_ranking_contract($1,$2,'QMI',null)", [RANK_VERSION, P1]);
+    expect(contract).toMatchObject({ contract_version: "phase05-r1", index: "QMI", score_precision_decimals: 2, time_tiebreak: "ADMIN_PREVIEW_ONLY", accommodation_guard: "REFUSED_UNTIL_OD13", publication: "NOT_PUBLISHED" });
+    expect(contract.order).toEqual(["VALUE_DESC", "TOTAL_COUNTED_SECONDS_ASC", "COMPLETED_AT_ASC"]);
+    expect(contract.ties).toEqual({ rank: "SHARED", next_rank: "ROW_COUNT_AFTER_TIE" });
+    expect(await rows(RANK_VERSION)).toBe(before);
+    await flag("flags.league_ranking_contract", false);
   });
 });

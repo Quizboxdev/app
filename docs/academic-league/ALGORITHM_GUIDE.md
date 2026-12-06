@@ -579,6 +579,10 @@ The private curriculum_remediation_events history stores the event ID, policy ve
 
 The route `/admin/league/curriculum` is a read-only presentation of the existing Phase 04 readers. It is available only to platform staff after the separate `flags.league_curriculum_console` switch is enabled and its deficiency/remediation prerequisites are on. The page selects a market, approved policy version, reporting period, curriculum level, threshold date and a bounded learner sample, then calls `league_curriculum_deficiency_counts`. A separate server action calls the existing drill-down and sufficiency readers for one UUID learner and renders node totals, evidence state and attached ledger rows. No score, threshold, assignment or remediation status is computed or written in the browser.
 
+### 11.2M Ranking contract and tie semantics (BUILT, Phase 05 slice R)
+
+`league_results_ranking_contract(version, period, index, baseline)` is an administrator-only, stable reader behind `flags.league_ranking_contract` and the stored-results flag. It returns the machine-readable contract without returning learners or recomputing results: values use two decimal places; order is value descending, total counted seconds ascending, then completion date ascending; exact ties receive a shared rank and the next rank skips the tied row count. Time remains an administrator preview tie-break only. Public publication is explicitly `NOT_PUBLISHED`, and the accommodation guard remains refused until OD-13 is resolved.
+
 Only the new history is written. The publisher, scoring rules and evidence remain unchanged. The case's follow-up evidence is limited to its reporting period. No scheduler runs the refresh.
 
 ### 11.3 Accuracy, coverage and the official subject score (BUILT, slice J: section 11.2D)

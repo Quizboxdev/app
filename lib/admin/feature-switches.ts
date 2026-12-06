@@ -119,6 +119,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "Administrators can refresh remediation status and review current counts.", off: "Remediation refresh and counts are closed. Recorded history is kept." },
   { key: "flags.league_curriculum_console", name: "Academic League: curriculum evidence console", area: "Teachers and classes", kind: "feature", requires: ["flags.league_curriculum_deficiency", "flags.league_curriculum_remediation"],
     on: "Platform administrators can open the read-only curriculum evidence console for synthetic or approved review data. Learners, teachers and parents see nothing, and no remediation or score is changed.", off: "The curriculum evidence console is closed. Recorded evidence and remediation history are kept." },
+  { key: "flags.league_ranking_contract", name: "Academic League: ranking contract preview", area: "Teachers and classes", kind: "feature", requires: ["flags.league_scoring_results"],
+    on: "Platform administrators can inspect the machine-readable ranking order and tie semantics. Nothing is published, recomputed or shown to learners.", off: "The ranking contract preview is closed. Stored results remain unchanged." },
 
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",

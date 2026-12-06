@@ -168,7 +168,17 @@ with c(v, k, o) as (values
   ('20261079100000','f','public.qb_family_children'),
   ('20261079100000','f','public.qb_family_attach_child'),
   ('20261079100000','c','public.account_relationships.family_workspace_id'),
-  ('20261079100000','c','public.account_relationships.permissions')), r as (
+  ('20261079100000','c','public.account_relationships.permissions'),
+  ('20261080100000','t','public.family_invitations'),
+  ('20261080100000','f','quizbox_core.family_token_hash'),
+  ('20261080100000','f','public.qb_family_invite_peek'),
+  ('20261080100000','f','public.qb_family_link_respond'),
+  ('20261080100000','c','public.account_relationships.label'),
+  ('20261081100000','f','quizbox_core.assignment_source'),
+  ('20261081100000','f','public.qb_family_class'),
+  ('20261081100000','f','public.qb_family_assignments'),
+  ('20261081100000','c','public.classes.family_workspace_id'),
+  ('20261081100000','c','public.assignments.source_type')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null
