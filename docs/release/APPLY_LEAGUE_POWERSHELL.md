@@ -1,6 +1,6 @@
 # Apply the Academic League migrations: PowerShell, step by step
 
-For the owner. Agents never run this (see `AGENTS.md` section 5 and 7). It applies the 22 League migrations, `20261204100000` to `20261205080000`, **Preview first, then Production**, by pasting prepared SQL into the Supabase SQL Editor. Nothing here switches a League feature on: every migration ships with its flags `false`.
+For the owner. Agents never run this (see `AGENTS.md` section 5 and 7). It applies the 23 League migrations, `20261204100000` to `20261205090000`, **Preview first, then Production**, by pasting prepared SQL into the Supabase SQL Editor. Nothing here switches a League feature on: every migration ships with its flags `false`.
 
 Detail on each migration and what to check afterwards is in `docs/release/APPLY_LEAGUE.md`.
 
@@ -8,7 +8,7 @@ If you already applied the first 16 (up to `20261205020000`), you only need Grou
 
 ## Before you start
 
-- [ ] The pull requests for slices K and L ("indices and stored results") for slice M ("scoring dry run") and for Phase 04 slices N ("curriculum drill-down") O ("evidence sufficiency") and P ("deficiency detection") are **merged** on GitHub, so the last migration (`20261205080000`) is on `main`. Slices A to J are already on `main`.
+- [ ] The pull requests for slices K and L ("indices and stored results"), slice M ("scoring dry run"), and Phase 04 slices N ("curriculum drill-down"), O ("evidence sufficiency"), P ("deficiency detection") and Q ("remediation status") are **merged** on GitHub, so the last migration (`20261205090000`) is on `main`. Slices A to J are already on `main`.
 - [ ] You are signed in to Supabase and can open both projects: **Preview** `fngdtxayfoiffbcbmcum`, **Production** `fmgccmqxfjppqydkhaiu`.
 - [ ] You have 60 to 90 minutes without interruption for Preview. Do Production on another day, after Preview has been checked.
 - Do **not** use `supabase db push`. The migration history on both projects does not equal the repository. You paste the parts by hand.
@@ -50,7 +50,7 @@ Expected: `8 passed`. If it fails, stop and tell me.
 .\scripts\release\Copy-Sql.ps1 -List
 ```
 
-You should see the 22 League lines, from `20261204100000 league_hierarchy_foundation 5 part(s)` to `20261205080000 league_curriculum_deficiency 3 part(s)`. The last six are `20261205030000 league_scoring_indices 4 part(s)`, `20261205040000 league_scoring_results 3 part(s)`, `20261205050000 league_scoring_review 2 part(s)`, `20261205060000 league_curriculum_drilldown 3 part(s)`, `20261205070000 league_curriculum_sufficiency 4 part(s)` and `20261205080000 league_curriculum_deficiency 3 part(s)`.
+You should see the 23 League lines, from `20261204100000 league_hierarchy_foundation 5 part(s)` to `20261205090000 league_curriculum_remediation 2 part(s)`. The last seven are `20261205030000 league_scoring_indices 4 part(s)`, `20261205040000 league_scoring_results 3 part(s)`, `20261205050000 league_scoring_review 2 part(s)`, `20261205060000 league_curriculum_drilldown 3 part(s)`, `20261205070000 league_curriculum_sufficiency 4 part(s)`, `20261205080000 league_curriculum_deficiency 3 part(s)` and `20261205090000 league_curriculum_remediation 2 part(s)`.
 
 ## Step 4. PREVIEW: read-only check of what is already there
 
@@ -130,6 +130,12 @@ Apply the migrations in small groups so a failure is easy to find. After each gr
 
 ```powershell
 .\scripts\release\Copy-Sql.ps1 -Migration 20261205080000
+```
+
+**Group 10 — assignment-aware remediation (Phase 04 slice Q)**
+
+```powershell
+.\scripts\release\Copy-Sql.ps1 -Migration 20261205090000
 ```
 
 If any part shows an error, **stop at once**, copy the full error text, and send it to me. Do not run the next part. Do not retry by editing the SQL.

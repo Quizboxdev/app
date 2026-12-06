@@ -723,3 +723,8 @@ Get-Content -Raw -Encoding UTF8 docs\release\sql-parts\20261205070000\p4.sql | S
 Get-Content -Raw -Encoding UTF8 docs\release\sql-parts\20261205080000\p1.sql | Set-Clipboard      # part 1 of 3
 Get-Content -Raw -Encoding UTF8 docs\release\sql-parts\20261205080000\p2.sql | Set-Clipboard      # part 2 of 3
 Get-Content -Raw -Encoding UTF8 docs\release\sql-parts\20261205080000\p3.sql | Set-Clipboard      # part 3 of 3
+
+# ---- 20261205090000  league_curriculum_remediation  (2 parts)
+# .\scripts\release\Copy-Sql.ps1 -Migration 20261205090000
+Get-Content -Raw -Encoding UTF8 docs\release\sql-parts\20261205090000\p1.sql | Set-Clipboard      # part 1 of 2
+Get-Content -Raw -Encoding UTF8 docs\release\sql-parts\20261205090000\p2.sql | Set-Clipboard      # part 2 of 2
