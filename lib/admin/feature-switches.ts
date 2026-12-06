@@ -115,6 +115,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     off: "The deficiency views are closed. Nothing else changes." },
   { key: "flags.league_curriculum_remediation", name: "Academic League: remediation status", area: "Teachers and classes", kind: "feature", requires: ["flags.league_curriculum_deficiency"],
     on: "Administrators can refresh remediation status and review current counts.", off: "Remediation refresh and counts are closed. Recorded history is kept." },
+  { key: "flags.league_curriculum_console", name: "Academic League: curriculum evidence console", area: "Teachers and classes", kind: "feature", requires: ["flags.league_curriculum_deficiency", "flags.league_curriculum_remediation"],
+    on: "Platform administrators can open the read-only curriculum evidence console for synthetic or approved review data. Learners, teachers and parents see nothing, and no remediation or score is changed.", off: "The curriculum evidence console is closed. Recorded evidence and remediation history are kept." },
 
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",

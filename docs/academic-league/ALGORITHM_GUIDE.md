@@ -575,6 +575,10 @@ A case is scoped to a learner, node, period and scoring policy version. An admin
 
 The private curriculum_remediation_events history stores the event ID, policy version, academic period, learner and node, status, threshold snapshot, evidence-through timestamp, accuracy when evidence determines the status, assignment ID when assigned, and recording time. Triggers prevent edits, direct deletes and truncation. Removing the learner profile cascades to their history. The refresh serializes requests for a case and skips repeated states. The counts-only reader returns one current status per case with zeros for empty statuses and omits identities.
 
+### 11.2L Administrator curriculum evidence console (BUILT, Phase 04 console slice)
+
+The route `/admin/league/curriculum` is a read-only presentation of the existing Phase 04 readers. It is available only to platform staff after the separate `flags.league_curriculum_console` switch is enabled and its deficiency/remediation prerequisites are on. The page selects a market, approved policy version, reporting period, curriculum level, threshold date and a bounded learner sample, then calls `league_curriculum_deficiency_counts`. A separate server action calls the existing drill-down and sufficiency readers for one UUID learner and renders node totals, evidence state and attached ledger rows. No score, threshold, assignment or remediation status is computed or written in the browser.
+
 Only the new history is written. The publisher, scoring rules and evidence remain unchanged. The case's follow-up evidence is limited to its reporting period. No scheduler runs the refresh.
 
 ### 11.3 Accuracy, coverage and the official subject score (BUILT, slice J: section 11.2D)

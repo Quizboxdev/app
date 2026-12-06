@@ -8,6 +8,8 @@ import * as league from "@/lib/api/league";
 import { LeagueError } from "@/lib/api/league";
 import { listSmeRecords } from "@/lib/api/sme";
 import type { BackfillPreview } from "@/lib/league/text";
+import { type FlagMap } from "@/lib/core/config";
+import { loadFlags } from "@/lib/api/core";
 
 // Setup for the Academic League, for QuizBox administrators: regions and districts, links from schools, terms, and the one-off enrolment of existing learners.
 // Everything is a database function that checks the person and the switch; nothing here is decided in the browser.
@@ -17,6 +19,7 @@ export default function AdminLeaguePage() {
   const [markets, setMarkets] = useState<Market[] | undefined>(undefined), [market, setMarket] = useState(""), [loadError, setLoadError] = useState("");
   const [regions, setRegions] = useState<league.Region[]>([]), [periods, setPeriods] = useState<league.Period[]>([]), [off, setOff] = useState(false);
   const [geo, setGeo] = useState<league.GeoPreview>(), [geoOk, setGeoOk] = useState(false);
+  const [flags, setFlags] = useState<FlagMap>();
   const [plan, setPlan] = useState<BackfillPreview>(), [planOk, setPlanOk] = useState(false), [done, setDone] = useState<league.Backfilled>(), [diff, setDiff] = useState<league.Reconcile>();
 
   const reload = useCallback(async (m: string) => {
@@ -30,6 +33,7 @@ export default function AdminLeaguePage() {
     listSmeRecords("markets").then(({ rows }) => { const list = rows.map((r) => ({ id: String(r.id), name: String(r.name ?? r.id) })); setMarkets(list); setMarket(list[0]?.id ?? ""); })
       .catch(() => { setMarkets([]); setLoadError("The list of markets could not be loaded."); });
   }, []);
+  useEffect(() => { loadFlags().then(setFlags).catch(() => setFlags(undefined)); }, []);
   useEffect(() => { setGeo(undefined); setGeoOk(false); setPlan(undefined); setPlanOk(false); setDone(undefined); setDiff(undefined); void reload(market); }, [market, reload]);
 
   if (!markets) return <><Head title="Academic League setup" /><Loading error={loadError} /></>;
@@ -38,6 +42,7 @@ export default function AdminLeaguePage() {
     <>
       <Head title="Academic League setup" lead="Regions, school links, terms and the enrolment of existing learners. Nothing here is visible to learners or schools yet." />
       <p><Link className="qb-link" href="/admin/league/scoring">Scoring methodology and dry run</Link></p>
+      {flags?.league_curriculum_console ? <p><Link className="qb-link" href="/admin/league/curriculum">Curriculum evidence console</Link></p> : null}
       <Notice error={act.error || loadError} done={act.done} />
       <section className="qb-card"><div className="qb-field"><label htmlFor="lg-market">Market</label>
         <select id="lg-market" value={market} onChange={(e) => setMarket(e.target.value)}>{markets.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div></section>
