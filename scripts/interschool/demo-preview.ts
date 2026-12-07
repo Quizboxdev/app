@@ -106,7 +106,7 @@ async function main() {
     select set_config('request.jwt.claims', '{"role":"service_role"}', true);
     insert into public.questions(id,external_question_id,question_code,subject_code,subject_name,difficulty_code,difficulty_label,cognitive_level,marks,estimated_time_seconds,question_text,option_a,option_b,option_c,option_d,correct_answer,answer_type,explanation,
         status,validation_status,source_type,source_storage_path,commercial_status,tags,version,rendering_version,question_content,curriculum_node_id,source_grade_code,canonical_grade_code,reviewed_by,reviewed_at,editorial_metadata,source_document_ids)
-      select v.id,v.ext,v.ext,v.subject,v.subject,v.diff,v.diff,'remember',1,45,v.qt,v.a,v.b,v.c,v.d,v.ans,'SINGLE_CHOICE','Demonstration question.','active','approved','DEMO_FIXTURE','fixtures/demo','INTERNAL_ONLY',array['DEMO'],1,1,
+      select v.id,v.ext,v.ext,v.subject,v.subject,v.diff,v.diff,'remember',1,45,v.qt,v.a,v.b,v.c,v.d,v.ans,'SINGLE_CHOICE','Demonstration question.','active','approved','DEV_ACCEPTANCE_FIXTURE','fixtures/demo','INTERNAL_ONLY',array['DEMO'],1,1,
         jsonb_build_object('blocks',jsonb_build_array(jsonb_build_object('type','text','text',v.qt))),v.node,v.grade,v.grade,${lit(admin.id)}::uuid,now(),'{"human_reviewed":true,"change_note":"synthetic demonstration"}'::jsonb,array[${lit(ids.document)}::uuid]
       from (values ${questionRows}) as v(id,ext,subject,diff,qt,a,b,c,d,ans,grade,node);
     ${has("enable-flags") ? "update public.platform_settings set value='true'::jsonb where scope_type='global' and key in ('flags.interschool','flags.interschool_public','flags.interschool_sponsorship','flags.interschool_certificates');" : ""}
