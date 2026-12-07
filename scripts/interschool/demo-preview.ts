@@ -52,7 +52,7 @@ function question(level: string, subject: string, n: number) {
   if (subject === "Mathematics") { const a = n + Number(level.slice(1)), b = (n % 7) + 3; return { text: `DEMO ${level}: what is ${a} multiplied by ${b}?`, right: String(a * b), wrong: [String(a * b + b), String(a * b - a), String(a + b)] }; }
   const nouns = ["market", "school", "river", "farmer", "teacher", "lorry", "basket", "village", "doctor", "window", "garden", "harbour", "kitchen", "library", "painter", "station", "village green", "mango", "classroom", "bridge", "drummer", "fisher", "tailor", "carpenter"];
   const word = nouns[n % nouns.length];
-  return { text: `DEMO ${level}: which sentence number ${n + 1} uses a capital letter and full stop correctly?`, right: `The ${word} is here.`, wrong: [`the ${word} is here.`, `The ${word} is here`, `the ${word} Is here`] };
+  return { text: `DEMO ${level}: which sentence number ${n + 1} uses a capital letter and full stop correctly?`, right: `The ${word} is here.`, wrong: [`The ${word} was here.`, `The ${word} is there.`, `The ${word} is here`] };
 }
 
 async function main() {
