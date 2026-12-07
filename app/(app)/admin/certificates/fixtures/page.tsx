@@ -1,17 +1,22 @@
-import { Cinzel, Inter, IBM_Plex_Mono, Playfair_Display } from "next/font/google";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import type { CSSProperties } from "react";
 import { CertificateFixture } from "@/components/certificates/CertificateFixture";
 import { canViewCertificateFixtures, certificateFixtures, TEMPLATES } from "@/lib/certificates/fixtures";
 import tokens from "@/lib/certificates/tokens.json";
 import type { MyRoles } from "@/lib/core/roles";
 import { hasAuthCookie } from "@/lib/auth/guard";
 
-const title = Cinzel({ weight: "700", subsets: ["latin"], variable: "--qb-cert-title", preload: false });
-const body = Inter({ weight: ["400", "700"], subsets: ["latin", "latin-ext"], variable: "--qb-cert-body", preload: false });
-const recipient = Playfair_Display({ weight: "600", subsets: ["latin", "latin-ext"], variable: "--qb-cert-recipient", preload: false });
-const serial = IBM_Plex_Mono({ weight: "400", subsets: ["latin"], variable: "--qb-cert-serial", preload: false });
+// Keep the fixture gallery build-independent. The certificate renderer uses these
+// variables as design tokens, while system fallbacks avoid a build-time request
+// to Google Fonts (which can fail in Vercel's restricted build environment).
+const certificateFontVariables = {
+  "--qb-cert-title": "Georgia, 'Times New Roman', serif",
+  "--qb-cert-body": "Arial, Helvetica, sans-serif",
+  "--qb-cert-recipient": "Georgia, 'Times New Roman', serif",
+  "--qb-cert-serial": "'Courier New', Courier, monospace",
+} as CSSProperties;
 
 export default async function CertificateFixtureGallery() {
   const jar = await cookies();
@@ -33,7 +38,7 @@ export default async function CertificateFixtureGallery() {
   if (roleError || settingError || !Array.isArray(roles) || !canViewCertificateFixtures(roles, setting?.value)) notFound();
 
   return (
-    <main className={[title.variable, body.variable, recipient.variable, serial.variable].join(" ")} style={{ margin: "auto", maxWidth: 1250, padding: "2rem 1rem" }}>
+    <main style={{ ...certificateFontVariables, margin: "auto", maxWidth: 1250, padding: "2rem 1rem" }}>
       <h1>Certificate design fixtures</h1>
       <p>Fictional samples for layout review. Logo and QR placeholders appear on every sample.</p>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,25rem),1fr))", gap: "1.25rem" }}>
