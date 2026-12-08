@@ -33,6 +33,8 @@ export const FEATURE_FLAGS = [
   "league_badge_design_v1",
   // Administrator-controlled badge qualification and credential registry. No public award display by itself.
   "league_badge_issuance",
+  // Public Academic League leaderboard projections. Snapshots are explicitly approved and published; the default stays closed.
+  "league_public_leaderboard_v1",
 ] as const;
 export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
 export type FlagMap = Record<FeatureFlag, boolean>;
@@ -42,7 +44,7 @@ export const DEFAULT_FLAGS: FlagMap = {
   student_self_pay: false, paid_challenges: false, offline_learning: false, guardian_consent_required: false, sponsor_consent_required: true, buy_coins_enabled: false,
   q_insignia_subject_cards_v02: false, q_insignia_concept_photos: false,
   design_v02_help: false, repeat_assignments: false, teacher_profile_edit: false, family_workspace: false, mock_exams: false,
-  interschool: false, interschool_public: false, interschool_sponsorship: false, interschool_certificates: false, league_hierarchy: false, league_curriculum_console: false, league_ranking_contract: false, league_eligible_ranking_preview: false, league_institutional_aggregation: false, league_badge_design_v1: false, league_badge_issuance: false,
+  interschool: false, interschool_public: false, interschool_sponsorship: false, interschool_certificates: false, league_hierarchy: false, league_curriculum_console: false, league_ranking_contract: false, league_eligible_ranking_preview: false, league_institutional_aggregation: false, league_badge_design_v1: false, league_badge_issuance: false, league_public_leaderboard_v1: false,
 };
 
 export function flagsFromSettings(rows: Array<{ key: string; value: unknown }>): FlagMap {

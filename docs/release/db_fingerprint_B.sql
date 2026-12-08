@@ -176,7 +176,12 @@ with c(v, k, o) as (values
   ('20261208020000','t','quizbox_league.badge_awards'),
   ('20261208020000','f','quizbox_league.badge_event_guard'),
   ('20261208020000','f','public.league_badge_issue'),
-  ('20261208020000','f','public.league_badge_revoke')), r as (
+  ('20261208020000','f','public.league_badge_revoke'),
+  ('20261208030000','t','quizbox_league.public_leaderboard_snapshots'),
+  ('20261208030000','t','quizbox_league.public_leaderboard_rows'),
+  ('20261208030000','f','quizbox_league.require_public_leaderboard_on'),
+  ('20261208030000','f','public.league_publication_approve'),
+  ('20261208030000','f','public.league_public_my_rank')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null

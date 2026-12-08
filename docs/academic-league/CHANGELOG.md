@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-08, Phase 08 published leaderboard foundation (OFF)
+
+Added migration `20261208030000_league_publication_foundation.sql`, rollback, contract coverage and the public `/league` shell. Administrators prepare, approve and publish a bounded snapshot from official stored results; minor display is filtered by the existing granted learner-consent record, and the public reader returns no learner IDs, schools or raw assessment data. The page supports market, level and category navigation, Top 40 with tied-boundary rows, Elite 10 treatment, empty/loading/error states and a signed-in learner's own published rank. `flags.league_public_leaderboard_v1` is false by default. Rising Stars, subject boards and rank movement remain explicitly unimplemented until their authoritative result contracts and OD-13/legal details are closed. No Preview or Production database was changed.
+
 ## 2026-12-08, Phase 07 badge qualification and registry (OFF)
 
 Added the private badge definition, award and append-only event registry, plus deterministic administrator qualification, idempotent issuance and explicit revocation functions. `flags.league_badge_issuance` is false by default and depends on the approved design and stored ranking-result chain. The administrator registry review is at `/admin/league/badges/registry`; there is no public badge display, automatic revocation, or browser-side eligibility decision. No Preview or Production database was changed.

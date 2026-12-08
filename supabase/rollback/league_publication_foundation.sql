@@ -1,0 +1,14 @@
+begin;
+drop function if exists public.league_public_my_rank(uuid, text, text);
+drop function if exists public.league_public_leaderboard(uuid, text, text, integer);
+drop function if exists public.league_public_markets();
+drop function if exists public.league_publication_publish(uuid);
+drop function if exists public.league_publication_approve(uuid, text);
+drop function if exists public.league_publication_prepare(uuid, uuid, text, text, text);
+drop function if exists quizbox_league.public_category_index(text);
+drop function if exists quizbox_league.require_public_leaderboard_admin();
+drop function if exists quizbox_league.require_public_leaderboard_on();
+drop table if exists quizbox_league.public_leaderboard_rows;
+drop table if exists quizbox_league.public_leaderboard_snapshots;
+delete from public.platform_settings where key = 'flags.league_public_leaderboard_v1' and scope_type = 'global';
+commit;
