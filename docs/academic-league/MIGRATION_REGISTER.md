@@ -30,6 +30,7 @@
 | M9 | `league_integrity` | 11 | Flags, review queue, holds, disputes, audit trail | M7 |
 
 | M10 | `league_dashboard_insights` (built as `20261208040000_league_dashboard_insights`, Phase 09 foundation: **one authorized aggregate learner/guardian reader and a parent route, default-off, not yet applied anywhere**) | 09 | Period discovery and a single dashboard response composing descriptive metrics, server-measured time, subject mastery, indices and prior-period growth; no raw evidence, ranking rows, teacher/school aggregation or export | M6, M7 |
+| M11 | `league_school_dashboard` (built as `20261208050000_league_school_dashboard`, Phase 09B: **verified school-staff aggregate reader and school route, default-off, not yet applied anywhere**) | 09 | Period, class and level aggregates from verified enrolments and non-excluded evidence; no learner IDs, raw answers, public ranking or mutation | M10 |
 
 Each row becomes one or more pull requests. M2 and M4 touch existing data or existing writers and need an explicit owner review of the dry-run counts before Preview.
 

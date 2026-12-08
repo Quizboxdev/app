@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-08, Phase 09B school aggregate insights (OFF)
+
+Added migration `20261208050000_league_school_dashboard.sql`, rollback, contract coverage and the school route `/school/league`. The default-off `flags.league_school_dashboard_v1` reader is available only to verified staff of the requested school (or an administrator), filters by period, class and level, and returns cohort counts and marks-based accuracy without learner IDs, raw answers or public ranking rows. No existing school performance contract is changed. No Preview or Production database was changed by the agent.
+
 ## 2026-12-08, Phase 09 learner insights foundation (OFF)
 
 Added migration `20261208040000_league_dashboard_insights.sql`, rollback, SQL contract coverage and the parent route `/parent/league`. The default-off `flags.league_dashboard_insights_v1` switch composes the existing authorized descriptive, time, mastery, indices and growth readers into one period-based aggregate response for the learner or a consented guardian. The browser never reads raw evidence or result tables, and no teacher, school, public ranking or export view is included in this package. No Preview or Production database was changed by the agent.
