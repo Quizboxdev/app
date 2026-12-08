@@ -81,7 +81,10 @@ export const myAwards = () => call<{ campaign: string; slug: string; rank: numbe
 export const setBrand = (id: string, brand: Brand) => call<{ ok: true; brand: Brand }>("challenge_set_brand", { p_id: id, p_brand: brand });
 export const getAnalytics = (id: string) => call<Analytics>("challenge_analytics", { p_id: id });
 export const getParticipants = (id: string) => call<Participants>("challenge_participants", { p_id: id });
-export const adminOverview =() => call<{ campaigns: Record<string, number>; attempts_30d: number; players_30d: number; awards_pending: number; top: { slug: string; title: string; status: string; players: number }[] }>("challenge_admin_overview");
+export const adminOverview =() => call<{
+  campaigns: Record<string, number>; attempts_30d: number; players_30d: number; awards_pending: number;
+  top: { slug: string; title: string; status: string; availability: "OPEN" | "CLOSED"; created_by: string; started_at: string | null; players: number }[];
+}>("challenge_admin_overview");
 
 // Uploading a book goes through a server route (it extracts the text); everything else is a direct database call.
 export async function uploadContent(a: { campaignId: string; title: string; contentType: string; assetId?: string; file?: File | null; text?: string }): Promise<{ asset_id: string; version: number; passages: number; sections: number; words: number; sectionList: string[] }> {

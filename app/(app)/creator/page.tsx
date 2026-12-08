@@ -1,6 +1,7 @@
 "use client";
 
 import HelpLink from "@/components/help/HelpLink";
+import { QbPill } from "@/components/ui/QbPrimitives";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -8,6 +9,8 @@ import { adminOverview, cloneCampaign, myCampaigns } from "@/lib/api/challenges"
 import { FORMATS, formatOf, type Format, type MyCampaign } from "@/lib/challenges/types";
 import { humanize } from "@/lib/format";
 import { DEFAULT_VIEW, isFiltered, statusesIn, viewRows, type ListSort, type ListView } from "@/lib/challenges/list-view";
+
+const startedDate = (value: string | null) => value ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(value)) : "Not started";
 
 // My challenges and My competitions. Start a new one with the guided studio, find the ones you are running, and keep the ones that finished: any of them can be used as a template and
 // run again for a different audience (questions, rounds, prizes, look and material are copied; the audience and dates are not).
@@ -51,7 +54,7 @@ function Console() {
         <div className="qb-card">
           <h2>Across QuizBox</h2>
           <p>{Object.entries(overview.campaigns).map(([k, v]) => `${v} ${k.toLowerCase()}`).join(" · ") || "Nothing yet"}. {overview.players_30d} players and {overview.attempts_30d} attempts in the last 30 days. {overview.awards_pending} prizes waiting to be delivered.</p>
-          {overview.top.length > 0 && <ol className="qb-list">{overview.top.map((c) => <li key={c.slug}><Link className="qb-link" href={`/challenges/${c.slug}`}>{c.title}</Link> <span className="qb-muted">{c.status.toLowerCase()} · {c.players} players</span></li>)}</ol>}
+          {overview.top.length > 0 && <div className="qb-table-wrap"><table className="qb-table" aria-label="Top quizzes across QuizBox"><thead><tr><th scope="col">Quiz name</th><th scope="col">Created by</th><th scope="col">Date started</th><th scope="col">No. played</th><th scope="col">Status</th></tr></thead><tbody>{overview.top.map((c) => <tr key={c.slug}><td><Link className="qb-link" href={`/challenges/${c.slug}`}>{c.title}</Link><div className="qb-small qb-muted">{humanize(c.status)}</div></td><td>{c.created_by}</td><td>{startedDate(c.started_at)}</td><td>{c.players.toLocaleString()}</td><td><QbPill tone={c.availability === "OPEN" ? "success" : "neutral"}>{c.availability === "OPEN" ? "Open" : "Closed"}</QbPill></td></tr>)}</tbody></table></div>}
         </div>
       )}
       {mine.length > 3 && <div className="qb-card" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }} role="search" aria-label={`Find a ${fmt.noun}`}>

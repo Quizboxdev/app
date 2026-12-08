@@ -160,6 +160,7 @@ EXTRA = {
     "20261042100000": [("r", "public.help_articles|slug in (''add-more-players'')|1")],
     "20261044100000": [("r", "public.help_articles|slug in (''sell-question-sets'',''buy-a-question-set'')|2")],
     "20261047100000": [("p", "qb_operation_failure|ATTEMPT_SAVE")],
+    "20261208070000": [("f", "public.challenge_admin_overview")],
 }
 # An object that an earlier migration already created proves nothing about this one (qb_free_sessions_used made 20261041 look PARTIAL on a database that lacked it).
 first_seen = {}

@@ -186,7 +186,8 @@ with c(v, k, o) as (values
   ('20261208050000','f','public.league_school_dashboard_for'),
   ('20261208060000','f','quizbox_league.require_teacher_dashboard_on'),
   ('20261208060000','f','public.league_teacher_classes'),
-  ('20261208060000','f','public.league_teacher_dashboard_for')), r as (
+  ('20261208060000','f','public.league_teacher_dashboard_for'),
+  ('20261208070000','f','public.challenge_admin_overview')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null
