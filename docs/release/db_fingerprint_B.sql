@@ -2,10 +2,6 @@
 -- Run the same part on BOTH projects (Preview fngdtxayfoiffbcbmcum and Production fmgccmqxfjppqydkhaiu) and compare the 'status' column row by row.
 -- ok = every sampled object of that migration exists; PARTIAL = some do; MISSING = none do (the migration was not applied); data-only = it only inserts rows, so look at the notes.
 with c(v, k, o) as (values
-  ('20261084100000','t','public.family_set_grants'),
-  ('20261084100000','f','public.qb_family_library'),
-  ('20261084100000','f','public.qb_family_my_sets'),
-  ('20261084100000','f','public.qb_family_set_record'),
   ('20261085100000','t','public.family_challenge_invites'),
   ('20261085100000','f','public.qb_family_challenges'),
   ('20261085100000','f','public.qb_family_uninvite_challenge'),
@@ -175,7 +171,12 @@ with c(v, k, o) as (values
   ('20261206010000','f','public.league_results_ranking_contract'),
   ('20261206020000','f','public.league_results_eligible_preview'),
   ('20261206030000','f','public.league_results_institutional_preview'),
-  ('20261206130000','f','public.qb_save_responses_batch')), r as (
+  ('20261206130000','f','public.qb_save_responses_batch'),
+  ('20261208020000','t','quizbox_league.badge_definitions'),
+  ('20261208020000','t','quizbox_league.badge_awards'),
+  ('20261208020000','f','quizbox_league.badge_event_guard'),
+  ('20261208020000','f','public.league_badge_issue'),
+  ('20261208020000','f','public.league_badge_revoke')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null

@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-08, Phase 07 badge qualification and registry (OFF)
+
+Added the private badge definition, award and append-only event registry, plus deterministic administrator qualification, idempotent issuance and explicit revocation functions. `flags.league_badge_issuance` is false by default and depends on the approved design and stored ranking-result chain. The administrator registry review is at `/admin/league/badges/registry`; there is no public badge display, automatic revocation, or browser-side eligibility decision. No Preview or Production database was changed.
+
 ## 2026-12-08, Phase 06 Q-Badge visual foundation (OFF, marked placeholders)
 
 Added the repository design-token source at `design-system/tokens.json`, a pure deterministic Q-Badge presentation contract, and an administrator-only gallery at `/admin/league/badges`. The gallery covers neutral contender/unranked states, 16 material and rank-colour combinations, Elite 10 and championship-star variants, light/dark treatments, and reduced-motion-safe markup. `flags.league_badge_design_v1` is seeded false and does not issue, store, publish or attach a badge to any learner. Final artwork, qualification and issuance remain Phase 06/07 owner review items; no hosted database was changed.
