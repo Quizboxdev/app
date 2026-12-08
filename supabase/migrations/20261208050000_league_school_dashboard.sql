@@ -82,7 +82,9 @@ begin
       select s.integrity_status from quizbox_league.evidence_status_events s
       where s.ledger_id = l.id order by s.seq desc limit 1
     ) status on true
-    where l.period_id = per.id and coalesce(status.integrity_status, 'UNREVIEWED') <> 'EXCLUDED'
+    where l.period_id = per.id
+      and l.institution_id = p_institution
+      and coalesce(status.integrity_status, 'UNREVIEWED') <> 'EXCLUDED'
   ), overall as (
     select
       (select count(*) from cohort)::integer as learner_count,
