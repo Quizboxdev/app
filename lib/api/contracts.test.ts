@@ -26,6 +26,22 @@ describe("accepted learning-loop API contracts", () => {
   it("resumes using the existing attempt RPC", async () => { await getAttempt("a"); expect(mock.rpc).toHaveBeenCalledWith("qb_get_attempt", { p_attempt_id: "a" }); });
   it("saves learner input without client correctness", async () => { await saveResponse({ attemptId: "a", questionId: "q", selectedAnswer: "B" }); expect(mock.rpc).toHaveBeenCalledWith("qb_save_response", { p_attempt_id: "a", p_question_id: "q", p_selected_answer: "B", p_selected_value: null, p_response_seconds: 0 }); });
   it("batches competition answers through one RPC", async () => { await saveResponsesBatch({ attemptId: "a", answers: [{ questionId: "q1", selectedAnswer: "A", responseSeconds: 4 }, { questionId: "q2", selectedValue: { value: 2 } }] }); expect(mock.rpc).toHaveBeenCalledWith("qb_save_responses_batch", { p_attempt_id: "a", p_answers: [{ question_id: "q1", selected_answer: "A", selected_value: null, response_seconds: 4 }, { question_id: "q2", selected_answer: null, selected_value: { value: 2 }, response_seconds: 0 }] }); });
+  it.each(["PGRST202", "42883", "42501"])("saves one answer at a time when the batch function is unusable (%s)", async (code) => {
+    mock.rpc.mockResolvedValueOnce({ data: null, error: { code, message: "batch unavailable" } } as never);
+    const saved = await saveResponsesBatch({ attemptId: "a", answers: [{ questionId: "q1", selectedAnswer: "A", responseSeconds: 4 }, { questionId: "q2", selectedValue: { value: 2 } }] });
+    expect(saved.saved_count).toBe(2);
+    expect(mock.rpc).toHaveBeenCalledWith("qb_save_response", { p_attempt_id: "a", p_question_id: "q1", p_selected_answer: "A", p_selected_value: null, p_response_seconds: 4 });
+    expect(mock.rpc).toHaveBeenCalledWith("qb_save_response", { p_attempt_id: "a", p_question_id: "q2", p_selected_answer: null, p_selected_value: { value: 2 }, p_response_seconds: 0 });
+  });
+  it.each([{ code: "P0001", message: "QB_ATTEMPT_TIME_EXPIRED" }, { code: "P0001", message: "QB_RATE_LIMITED" }, { code: "", message: "TypeError: Failed to fetch" }])("does not fall back for a refusal or a lost connection ($message)", async (error) => {
+    mock.rpc.mockResolvedValueOnce({ data: null, error } as never);
+    await expect(saveResponsesBatch({ attemptId: "a", answers: [{ questionId: "q1", selectedAnswer: "A" }] })).rejects.toThrow();
+    expect(mock.rpc).not.toHaveBeenCalledWith("qb_save_response", expect.anything());
+  });
+  it("keeps the answers queued when a fallback save fails too", async () => {
+    mock.rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202", message: "missing" } } as never).mockResolvedValueOnce({ data: null, error: { code: "XX000", message: "broken" } } as never);
+    await expect(saveResponsesBatch({ attemptId: "a", answers: [{ questionId: "q1", selectedAnswer: "A" }] })).rejects.toThrow();
+  });
   it("uses server-authoritative completion", async () => { await submitAttempt("a"); expect(mock.rpc).toHaveBeenCalledWith("qb_complete_attempt", { p_attempt_id: "a", p_submission_reason: "student_submit" }); });
   it("uses separate result and post-submission review APIs", async () => { await getResult("a"); await getAttemptReview("a"); expect(mock.rpc).toHaveBeenCalledWith("qb_get_result", { p_attempt_id: "a" }); expect(mock.rpc).toHaveBeenCalledWith("qb_get_attempt_review", { p_attempt_id: "a" }); });
   it("bounds result history", async () => { await getMyResults(10); expect(mock.rpc).toHaveBeenCalledWith("qb_my_results", { p_limit: 10 }); });

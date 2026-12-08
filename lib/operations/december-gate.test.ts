@@ -95,4 +95,9 @@ describe("mobile reliability that needs no database", () => {
     expect(attemptPage).toMatch(/queueRef\.current\?\.snapshot\(\)/);
     expect(attemptPage).toMatch(/queueRef\.current\?\.retryNow\(\)/);
   });
+
+  it("sends waiting answers before a time-out submission", () => {
+    expect(attemptPage).toMatch(/saveBeforeTimeout\(\(\) => queueRef\.current\?\.flush\(\)[\s\S]{0,80}\.then\(\(\) => submitAttempt\(params\.id, "time_expired"\)\)/);
+    expect(attemptPage).toMatch(/seconds === 5\) void queueRef\.current\?\.retryNow\(\)/);
+  });
 });
