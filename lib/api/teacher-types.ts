@@ -6,6 +6,7 @@ export type TeacherClass = { id: string; class_name?: string | null; [column: st
 export type TeacherAssignment = AssignmentRow & { id: string; subject_code?: string | null };
 export type QuestionBankRow = { id: string; [column: string]: unknown };
 export type GradebookRow = { id: string; student_name?: string | null; student_email?: string | null; status?: string | null; percentage?: number | string | null; [column: string]: unknown };
+export type GradebookPage = { rows: GradebookRow[]; total: number; page: number; pageSize: number; hasMore: boolean };
 
 export type TeacherDashboardData = {
   classes: TeacherClass[];
