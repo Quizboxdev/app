@@ -149,3 +149,26 @@ export const publicLeaderboard = (market: string, levelCode: string, category: s
   rpc<PublicLeaderboard>("league_public_leaderboard", { p_market: market, p_level_code: levelCode, p_category: category, p_limit: Math.min(40, Math.max(1, Math.floor(limit))) });
 export const publicMyRank = (market: string, levelCode: string, category: string) =>
   rpc<PublicMyRank>("league_public_my_rank", { p_market: market, p_level_code: levelCode, p_category: category });
+
+// Phase 09: one authorized, aggregate learner/guardian insights contract. The
+// browser never reads the League evidence or result tables directly.
+export type DashboardPeriod = Period & { market_id: string };
+export type LeagueDashboard = {
+  authorized: boolean;
+  ready: boolean;
+  reason?: string | null;
+  learner_user_id?: string;
+  period?: DashboardPeriod;
+  policy_code?: string | null;
+  baseline_period_id?: string | null;
+  metrics?: Record<string, unknown>;
+  time?: Record<string, unknown>;
+  mastery?: Record<string, unknown> | null;
+  indices?: Record<string, unknown> | null;
+  growth?: Record<string, unknown> | null;
+};
+
+export const dashboardPeriods = (learner: string) =>
+  rpc<DashboardPeriod[]>("league_dashboard_periods", { p_learner: learner });
+export const dashboardFor = (learner: string, period: string, policyCode?: string | null) =>
+  rpc<LeagueDashboard>("league_dashboard_for", { p_learner: learner, p_period: period, p_policy_code: policyCode ?? null });

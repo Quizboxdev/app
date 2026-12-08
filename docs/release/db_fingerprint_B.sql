@@ -2,10 +2,6 @@
 -- Run the same part on BOTH projects (Preview fngdtxayfoiffbcbmcum and Production fmgccmqxfjppqydkhaiu) and compare the 'status' column row by row.
 -- ok = every sampled object of that migration exists; PARTIAL = some do; MISSING = none do (the migration was not applied); data-only = it only inserts rows, so look at the notes.
 with c(v, k, o) as (values
-  ('20261085100000','t','public.family_challenge_invites'),
-  ('20261085100000','f','public.qb_family_challenges'),
-  ('20261085100000','f','public.qb_family_uninvite_challenge'),
-  ('20261085100000','f','public.qb_family_my_challenges'),
   ('20261087100000','t','public.parent_profiles'),
   ('20261117130000','f','public.qb_family_guardian_requests'),
   ('20261117130000','f','public.qb_family_staff_verifications'),
@@ -181,7 +177,10 @@ with c(v, k, o) as (values
   ('20261208030000','t','quizbox_league.public_leaderboard_rows'),
   ('20261208030000','f','quizbox_league.require_public_leaderboard_on'),
   ('20261208030000','f','public.league_publication_approve'),
-  ('20261208030000','f','public.league_public_my_rank')), r as (
+  ('20261208030000','f','public.league_public_my_rank'),
+  ('20261208040000','f','quizbox_league.require_dashboard_insights_on'),
+  ('20261208040000','f','public.league_dashboard_periods'),
+  ('20261208040000','f','public.league_dashboard_for')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null

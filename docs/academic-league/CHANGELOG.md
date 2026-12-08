@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-08, Phase 09 learner insights foundation (OFF)
+
+Added migration `20261208040000_league_dashboard_insights.sql`, rollback, SQL contract coverage and the parent route `/parent/league`. The default-off `flags.league_dashboard_insights_v1` switch composes the existing authorized descriptive, time, mastery, indices and growth readers into one period-based aggregate response for the learner or a consented guardian. The browser never reads raw evidence or result tables, and no teacher, school, public ranking or export view is included in this package. No Preview or Production database was changed by the agent.
+
 ## 2026-12-08, Phase 08 published leaderboard foundation (OFF)
 
 Added migration `20261208030000_league_publication_foundation.sql`, rollback, contract coverage and the public `/league` shell. Administrators prepare, approve and publish a bounded snapshot from official stored results; minor display is filtered by the existing granted learner-consent record, and the public reader returns no learner IDs, schools or raw assessment data. The page supports market, level and category navigation, Top 40 with tied-boundary rows, Elite 10 treatment, empty/loading/error states and a signed-in learner's own published rank. `flags.league_public_leaderboard_v1` is false by default. Rising Stars, subject boards and rank movement remain explicitly unimplemented until their authoritative result contracts and OD-13/legal details are closed. No Preview or Production database was changed.
