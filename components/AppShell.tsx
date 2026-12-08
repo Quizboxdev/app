@@ -239,6 +239,7 @@ export default function AppShell({
         ["/teacher/classes", "Classes"],
         ["/teacher/learners", "Young learners"],
         ...when(leagueOn, [["/league/roster", "Academic League roster"]]),
+        ...when(leagueSchoolOn, [["/teacher/league", "Academic League insights"]]),
         ["/teacher/assignments", "Assignments"],
         ...when(mockOn, [["/mock-exams", "Mock exams"]]),
         ["/teacher/gradebook", "Gradebook"],

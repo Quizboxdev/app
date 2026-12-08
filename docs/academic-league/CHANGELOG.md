@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-08, Phase 09C teacher class insights (UI only)
+
+Added `/teacher/league`, reusing the Phase 09B verified school aggregate reader. Teachers can choose an authorized school, period and class view; the screen shows only cohort counts and marks-based accuracy. No migration, new RPC or permission is added, and the feature remains behind `flags.league_school_dashboard_v1`. No Preview or Production database was changed by the agent.
+
 ## 2026-12-08, Phase 09B school aggregate insights (OFF)
 
 Added migration `20261208050000_league_school_dashboard.sql`, rollback, contract coverage and the school route `/school/league`. The default-off `flags.league_school_dashboard_v1` reader is available only to verified staff of the requested school (or an administrator), filters by period, class and level, and returns cohort counts and marks-based accuracy without learner IDs, raw answers or public ranking rows. No existing school performance contract is changed. No Preview or Production database was changed by the agent.
