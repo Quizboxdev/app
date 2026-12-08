@@ -1,0 +1,10 @@
+begin;
+revoke all on function public.league_dashboard_periods(uuid) from public, anon, authenticated;
+revoke all on function public.league_dashboard_for(uuid, uuid, text, date, date) from public, anon, authenticated;
+revoke all on function quizbox_league.require_dashboard_insights_on() from public, anon, authenticated;
+drop function if exists public.league_dashboard_periods(uuid);
+drop function if exists public.league_dashboard_for(uuid, uuid, text, date, date);
+drop function if exists quizbox_league.require_dashboard_insights_on();
+delete from public.platform_settings where key = 'flags.league_dashboard_insights_v1' and scope_type = 'global';
+commit;
+notify pgrst, 'reload schema';
