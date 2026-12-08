@@ -20,6 +20,7 @@ import { sanitizeLabel } from "@/lib/learning/labels";
 import { Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Clock } from "lucide-react";
 import { createSaveQueue, type SaveQueueState } from "@/lib/assessment/save-queue";
 import { unsavedAnswersStore } from "@/lib/assessment/unsaved-answers";
+import { saveBeforeTimeout } from "@/lib/assessment/save-before-timeout";
 import { deadlineFrom, secondsLeft } from "@/lib/assessment/deadline";
 import { GENERIC_ERROR_MESSAGE, NETWORK_ERROR_MESSAGE } from "@/lib/errors";
 import { recordLearningHeartbeat } from "@/lib/api/scheduled-assignments";
@@ -171,10 +172,17 @@ export default function AttemptPage() {
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("focus", tick); window.removeEventListener("pageshow", tick); };
   }, [attempt]);
 
+  // The database refuses answers once the time is up, so anything waiting for its next retry is sent shortly before the end.
+  useEffect(() => {
+    if (attempt && seconds === 5) void queueRef.current?.retryNow();
+  }, [attempt, seconds]);
+
   useEffect(() => {
     if (attempt && seconds === 0 && !submitting.current) {
       submitting.current = true;
-      submitAttempt(params.id, "time_expired")
+      // Answers still waiting are sent first. The wait is limited, so a dead connection cannot hold back the submission.
+      saveBeforeTimeout(() => queueRef.current?.flush() ?? Promise.resolve(true))
+        .then(() => submitAttempt(params.id, "time_expired"))
         .then(() => router.replace(resultPath))
         .catch((e) => { submitting.current = false; setError(e.message); });
     }
