@@ -134,3 +134,18 @@ export type EligiblePreview = {
 };
 export const eligiblePreview = (version: string, period: string, index: string, levelCode: string, limit = 50) =>
   rpc<EligiblePreview>("league_results_eligible_preview", { p_version: version, p_period: period, p_index: index, p_level_code: levelCode, p_limit: Math.min(100, Math.max(1, Math.floor(limit))) });
+
+export type PublicMarket = { id: string; name: string };
+export type PublicLeaderboardRow = { rank: number; display_name: string; value: number | null; shared: boolean; rank_movement: number | null; badge_code: string | null };
+export type PublicLeaderboard = {
+  published: boolean; market_id: string; period_id?: string; category: string; level_code: string;
+  methodology_version?: string; eligible_count?: number; published_at?: string; rows: PublicLeaderboardRow[];
+};
+export type PublicMyRank = { visible: boolean; published?: boolean; rank?: number; display_name?: string; value?: number | null; shared?: boolean; rank_movement?: number | null; badge_code?: string | null; eligible_count?: number };
+
+// Phase 08: public readers only see an approved snapshot projection. They never read index_results directly.
+export const publicMarkets = () => rpc<PublicMarket[]>("league_public_markets");
+export const publicLeaderboard = (market: string, levelCode: string, category: string, limit = 40) =>
+  rpc<PublicLeaderboard>("league_public_leaderboard", { p_market: market, p_level_code: levelCode, p_category: category, p_limit: Math.min(40, Math.max(1, Math.floor(limit))) });
+export const publicMyRank = (market: string, levelCode: string, category: string) =>
+  rpc<PublicMyRank>("league_public_my_rank", { p_market: market, p_level_code: levelCode, p_category: category });
