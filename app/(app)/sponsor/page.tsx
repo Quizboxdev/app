@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import LoadError from "@/components/LoadError";
 import Link from "next/link";
 import { verificationView } from "@/lib/sponsor/verification";
-import { bootstrapUser } from "@/lib/auth";
+import { useUserContext } from "@/components/WorkspaceProvider";
 import CompetitionContentScope from "@/components/CompetitionContentScope";
 import StatCard from "@/components/StatCard";
 import DashboardHero from "@/components/DashboardHero";
@@ -27,6 +27,7 @@ import type { DemographicItem, ParticipationFunnel, QuestionPerformanceRow, Scor
 
 export default function SponsorPage() {
   const sponsorEngine = useSponsorEngine();
+  const userContext = useUserContext();
   const [profile, setProfile] = useState<SponsorProfile | null>(null);
   const [rows, setRows] = useState<SponsorCompetitionRow[]>([]);
   const [funnel, setFunnel] = useState<ParticipationFunnel | null>(null);
@@ -38,7 +39,7 @@ export default function SponsorPage() {
   const [busy, setBusy] = useState(true);
 
   useEffect(() => {
-    bootstrapUser()
+    Promise.resolve(userContext)
       .then(async (ctx) => {
         const sponsor = await getMySponsorProfile(ctx.userId);
         if (!sponsor) throw new Error("Sponsor profile not found.");
@@ -60,7 +61,7 @@ export default function SponsorPage() {
       })
       .catch((e) => setError(errorMessage(e)))
       .finally(() => setBusy(false));
-  }, []);
+  }, [userContext]);
 
   if (error) return <LoadError message={error} onRetry={() => window.location.reload()} />;
   if (busy) return <div className="qb-home-grid" aria-busy="true">{[1, 2, 3, 4].map((i) => <div key={i} className="qb-card qb-skeleton" />)}</div>;

@@ -4,7 +4,6 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Clock, Play, RotateCcw, Target, Zap } from "lucide-react";
-import { bootstrapUser } from "@/lib/auth";
 import { getMyAttemptsPage, listAvailableAssessments, startAttempt } from "@/lib/api/assessment";
 import { getStudentDashboard } from "@/lib/api/student";
 import { studentInsights } from "@/lib/api/platform";
@@ -18,7 +17,7 @@ import { getMyAccess, isAllowanceExhausted, SUBSCRIBE_PATH } from "@/lib/api/acc
 import { gradeVariants, studentGrade } from "@/lib/learning/student-scope";
 import { errorMessage } from "@/lib/errors";
 import KnowledgeWindow from "@/components/qinsignia/KnowledgeWindow";
-import { useWorkspaceFlags } from "@/components/WorkspaceProvider";
+import { useUserContext, useWorkspaceFlags } from "@/components/WorkspaceProvider";
 import { subjectCardView } from "@/lib/learning/subject-card-state";
 import type { AvailableAssessment, MyAttempt, StudentAssignmentTarget } from "@/lib/api/student-types";
 
@@ -30,6 +29,7 @@ function PractiseInner() {
   const router = useRouter();
   const params = useSearchParams();
   const flags = useWorkspaceFlags();
+  const userContext = useUserContext();
   const [sets, setSets] = useState<PracticeSet[] | null>(null);
   const [attempts, setAttempts] = useState<MyAttempt[]>([]);
   const [assigned, setAssigned] = useState<StudentAssignmentTarget[]>([]);
@@ -41,8 +41,8 @@ function PractiseInner() {
 
   useEffect(() => {
     // A learner is offered only practice sets of their own grade (sets with no grade are open to all).
-    Promise.all([listAvailableAssessments(), bootstrapUser().catch(() => null)]).then(([rows, ctx]) => {
-      const mine = gradeVariants(studentGrade(ctx?.studentProfile as Record<string, unknown> | null | undefined)).map((g) => g.toUpperCase().replace(/\s+/g, ""));
+    Promise.all([listAvailableAssessments(), Promise.resolve(userContext)]).then(([rows, ctx]) => {
+      const mine = gradeVariants(studentGrade(ctx.studentProfile as Record<string, unknown> | null | undefined)).map((g) => g.toUpperCase().replace(/\s+/g, ""));
       const fits = (row: PracticeSet) => !mine.length || !row.grade || mine.includes(String(row.grade).toUpperCase().replace(/\s+/g, ""));
       setSets(rows.filter(isPractice).filter(fits));
     }).catch((e) => { setError(errorMessage(e)); setSets([]); });
@@ -51,10 +51,10 @@ function PractiseInner() {
       const worst = [...(d.by_subject ?? [])].filter((s) => s.subject).sort((a, b) => Number(a.mastery) - Number(b.mastery))[0];
       setWeakSubject(worst && Number(worst.mastery) < 68 ? String(worst.subject) : "");
     }).catch(() => undefined);
-    bootstrapUser().then((ctx) => getStudentDashboard(String(ctx.studentProfile?.id ?? "")))
+    getStudentDashboard(String(userContext.studentProfile?.id ?? ""))
       .then((d) => setAssigned(d.assignments.filter((row) => String(row.assignments?.mode ?? "").toUpperCase() === "PRACTICE")))
       .catch(() => setAssigned([]));
-  }, []);
+  }, [userContext]);
 
   const subjects = useMemo(() => [...new Set((sets ?? []).map((s) => s.subject_code).filter(Boolean) as string[])], [sets]);
   const difficulties = useMemo(() => [...new Set((sets ?? []).map((s) => s.difficulty).filter(Boolean) as string[])], [sets]);

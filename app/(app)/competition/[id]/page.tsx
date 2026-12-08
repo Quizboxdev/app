@@ -10,7 +10,7 @@ import {
   finalizeLeaderboard,
 } from "@/lib/api/competition";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { bootstrapUser } from "@/lib/auth";
+import { useUserContext } from "@/components/WorkspaceProvider";
 import LeaderboardPodium from "@/components/achievements/LeaderboardPodium";
 import { errorMessage } from "@/lib/errors";
 import type { CompetitionInstitution, CompetitionTeam, LeaderboardRow } from "@/lib/api/competition-types";
@@ -19,6 +19,7 @@ type StudentNameRow = { id: string; auth_users?: { raw_user_meta_data?: { full_n
 
 export default function CompetitionDetailPage() {
   const params = useParams<{ id: string }>();
+  const userContext = useUserContext();
   const [teams, setTeams] = useState<CompetitionTeam[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
   const [institutions, setInstitutions] = useState<CompetitionInstitution[]>([]);
@@ -56,7 +57,7 @@ export default function CompetitionDetailPage() {
   useEffect(() => {
     async function load() {
       try {
-        const userCtx = await bootstrapUser();
+        const userCtx = userContext;
         setCurrentUserProfile(userCtx.studentProfile || userCtx.teacherProfile || { id: userCtx.userId });
         
         const supabase = getSupabaseBrowserClient();
@@ -73,7 +74,7 @@ export default function CompetitionDetailPage() {
     }
 
     load();
-  }, [refresh]);
+  }, [refresh, userContext]);
 
   async function submitTeam(e: FormEvent) {
     e.preventDefault();

@@ -3,7 +3,7 @@
 import HelpLink from "@/components/help/HelpLink";
 import CopyButton from "@/components/CopyButton";
 import { FormEvent, useEffect, useState } from "react";
-import { bootstrapUser } from "@/lib/auth";
+import { useUserContext } from "@/components/WorkspaceProvider";
 import { archiveClass, CLASS_NAME_MAX, createClass, listTeacherClasses } from "@/lib/api/teacher";
 import ClassDetail from "@/components/teacher/ClassDetail";
 import { CurriculumSelector, type CurriculumSelection } from "@/components/CurriculumSelector";
@@ -11,6 +11,7 @@ import { CurriculumSelector, type CurriculumSelection } from "@/components/Curri
 const newJoinCode = (grade: string) => `QB${grade.replace(/\D/g, "").slice(-2)}-${crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
 
 export default function TeacherClassesPage() {
+  const userContext = useUserContext();
   const [ctx, setCtx] = useState<any>(null);
   const [rows, setRows] = useState<any[]>([]);
   const [error, setError] = useState("");
@@ -22,7 +23,7 @@ export default function TeacherClassesPage() {
   const [selection, setSelection] = useState<Partial<CurriculumSelection>>({});
 
   async function refresh(context: any) { setRows(await listTeacherClasses(String(context.teacherProfile?.id ?? ""))); }
-  useEffect(() => { bootstrapUser().then(async (context) => { setCtx(context); await refresh(context); }).catch((reason) => setError(reason.message)); }, []);
+  useEffect(() => { setCtx(userContext); void refresh(userContext).catch((reason) => setError(reason.message)); }, [userContext]);
 
   async function submit(event: FormEvent) {
     event.preventDefault(); setError(""); setNotice("");

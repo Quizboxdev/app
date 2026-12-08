@@ -8,7 +8,7 @@ import type { IndicatorLearner, NeedsAttentionRow, TeacherAnalytics, TeacherDash
 import { humanize, isUuid, formatDate } from "@/lib/format";
 import HomeSections from "@/components/HomeSections";
 import SchoolSetupCard from "@/components/SchoolSetupCard";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import StatusBadge from "@/components/StatusBadge";
 import AttentionList from "@/components/AttentionList";
@@ -16,10 +16,9 @@ import ProgressCard from "@/components/ProgressCard";
 import { assignmentPhase, buildAttentionQueue } from "@/lib/learning/analytics";
 import { classifyProficiency } from "@/lib/learning/proficiency";
 import DashboardHero from "@/components/DashboardHero";
-import { bootstrapUser } from "@/lib/auth";
 import { getTeacherAnalytics, getTeacherDashboard, listIndicatorLearners, listIndicatorLearnersPage, listTeacherClasses, publishAssignment } from "@/lib/api/teacher";
 import KnowledgeWindow, { KnowledgeWindowGrid } from "@/components/qinsignia/KnowledgeWindow";
-import { useWorkspaceFlags } from "@/components/WorkspaceProvider";
+import { useUserContext, useWorkspaceFlags } from "@/components/WorkspaceProvider";
 import { teacherSubjectView } from "@/lib/learning/subject-card-state";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import MasteryBar from "@/components/charts/MasteryBar";
@@ -32,6 +31,7 @@ type Drilldown = { row: NeedsAttentionRow & { classId: string; curriculumNodeId:
 type RemedialDraft = { title: string; instructions: string; count: number; minutes: number; attempts: number; preview: boolean };
 
 export default function TeacherDashboardPage() {
+  const userContext = useUserContext();
   const [data, setData] = useState<PageData | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
@@ -50,13 +50,13 @@ export default function TeacherDashboardPage() {
   // builders use (class -> subject node). Nothing is fetched while the flag is off, and no figure below is anything but a count of real rows.
   const cards = useWorkspaceFlags().q_insignia_subject_cards_v02;
   const [taught, setTaught] = useState<Array<{ classId: string; subject: string }> | null | "error">(null);
-  const loadTaught = () => {
+  const loadTaught = useCallback(() => {
     setTaught(null);
-    bootstrapUser().then((ctx) => listTeacherClasses(String(ctx.teacherProfile?.id ?? "")))
+    listTeacherClasses(String(userContext.teacherProfile?.id ?? ""))
       .then((rows) => setTaught(rows.flatMap((c: { id: string; curriculum_nodes?: { title?: string | null } | null }) => c.curriculum_nodes?.title ? [{ classId: c.id, subject: c.curriculum_nodes.title }] : [])))
       .catch(() => setTaught("error"));
-  };
-  useEffect(() => { if (cards) loadTaught(); }, [cards]);
+  }, [userContext]);
+  useEffect(() => { if (cards) loadTaught(); }, [cards, loadTaught]);
   
   useEffect(() => { setLearnerPage(1); }, [classId, nodeId]);
   
@@ -71,7 +71,7 @@ export default function TeacherDashboardPage() {
   }, [classId, nodeId, learnerPage]);
 
   useEffect(() => {
-    bootstrapUser()
+    Promise.resolve(userContext)
       .then((ctx) => {
         const teacherId = String(ctx.teacherProfile?.id ?? "");
         if (!teacherId) throw new Error("Teacher profile not found.");
@@ -81,7 +81,7 @@ export default function TeacherDashboardPage() {
       .then(([dashboard, analytics, name]) => setData({ ...dashboard, analytics: analytics ?? { classes: [], indicators: [], needsAttention: [] }, analyticsFailed: analytics === null, name }))
       .catch((e) => setError(errorMessage(e)))
       .finally(() => setBusy(false));
-  }, []);
+  }, [userContext]);
 
   if (error) return <LoadError message={error} onRetry={() => window.location.reload()} />;
   if (busy) return <div className="qb-home-grid" aria-busy="true">{[1, 2, 3].map((i) => <div key={i} className="qb-card qb-skeleton" />)}</div>;

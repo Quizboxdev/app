@@ -3,7 +3,6 @@
 import HelpLink from "@/components/help/HelpLink";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { bootstrapUser } from "@/lib/auth";
 import { countActiveLearnersByClass, listTeacherAssignments, listTeacherClasses, publishAssignment } from "@/lib/api/teacher";
 import { setAssignmentGradeOverride } from "@/lib/api/markets";
 import WorkflowStepper from "@/components/WorkflowStepper";
@@ -12,13 +11,14 @@ import CurriculumBrowser from "@/components/CurriculumBrowser";
 import { objectiveLabel } from "@/lib/curriculum/display";
 import { assignmentPhase } from "@/lib/learning/analytics";
 import KnowledgeWindow, { KnowledgeWindowGrid } from "@/components/qinsignia/KnowledgeWindow";
-import { useWorkspaceFlags } from "@/components/WorkspaceProvider";
+import { useUserContext, useWorkspaceFlags } from "@/components/WorkspaceProvider";
 import { getQuestionAvailability, listApprovedQuestionsForNode, listCurriculumNodes } from "@/lib/api/curriculum";
 import { useDraft } from "@/lib/drafts/use-draft";
 import { isInPast } from "@/lib/format";
 import DraftNotice from "@/components/DraftNotice";
 
 export default function TeacherAssignmentsPage() {
+  const userContext = useUserContext();
   const cards = useWorkspaceFlags().q_insignia_subject_cards_v02;
   const [ctx, setCtx] = useState<any>(null), [classes, setClasses] = useState<any[]>([]), [rows, setRows] = useState<any[]>([]), [objectives, setObjectives] = useState<any[]>([]), [availability, setAvailability] = useState<any>(null), [questions, setQuestions] = useState<any[]>([]), [selectedIds, setSelectedIds] = useState<string[]>([]), [publishing, setPublishing] = useState(false), [run, setRun] = useState(0);
   const [gradeOverride, setGradeOverride] = useState(false), [overrideReason, setOverrideReason] = useState("");
@@ -39,7 +39,7 @@ export default function TeacherAssignmentsPage() {
     }, ready: ctx !== null });
 
   async function refresh(context: any) { const teacherId = String(context.teacherProfile?.id ?? ""); const [classRows, assignmentRows] = await Promise.all([listTeacherClasses(teacherId), listTeacherAssignments(teacherId, context.userId)]); setClasses(classRows); setRows(assignmentRows); countActiveLearnersByClass(classRows.map((c: any) => String(c.id))).then(setLearnerCounts).catch(() => setLearnerCounts({})); }
-  useEffect(() => { bootstrapUser().then(async (context) => { setCtx(context); await refresh(context); }).catch((reason) => setError(reason.message)); }, []);
+  useEffect(() => { setCtx(userContext); void refresh(userContext).catch((reason) => setError(reason.message)); }, [userContext]);
   useEffect(() => {
     setNodeId(""); setAvailability(null); setObjectives([]);
     if (!selectedClass?.curriculum_id) return;

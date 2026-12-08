@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { bootstrapUser } from "@/lib/auth";
 import { listTeacherClasses } from "@/lib/api/teacher";
 import { listClassLearners, listTeacherTopics, type TeacherTopic } from "@/lib/api/topic-assignments";
 import { previewBlueprint, publishBlueprint, type BlueprintPlan } from "@/lib/api/blueprint";
@@ -13,7 +12,7 @@ import { splitTopicsForTeacher } from "@/lib/curriculum/display";
 import { useDraft } from "@/lib/drafts/use-draft";
 import DraftNotice from "@/components/DraftNotice";
 import KnowledgeWindow, { KnowledgeWindowGrid } from "@/components/qinsignia/KnowledgeWindow";
-import { useWorkspaceFlags } from "@/components/WorkspaceProvider";
+import { useUserContext, useWorkspaceFlags } from "@/components/WorkspaceProvider";
 import { teacherSubjectView } from "@/lib/learning/subject-card-state";
 import { allShownChosen, clearShown, filterLearners, selectAllShown, toggleOne } from "@/lib/teacher/learner-picker";
 
@@ -28,6 +27,7 @@ const classGrade = (c?: ClassRow) => { const g = String(c?.grade_code || c?.grad
 // are spread evenly across its topics, each topic's share across easy, medium and hard, with every concept probed. A topic that cannot supply its share
 // blocks the test and is named; nothing is redistributed silently (except on "any topic", where the teacher left the choice to the system).
 export default function AssignByTopicPage() {
+  const userContext = useUserContext();
   const [classes, setClasses] = useState<ClassRow[]>([]), [classId, setClassId] = useState("");
   const [topics, setTopics] = useState<TeacherTopic[]>([]), [sections, setSections] = useState<SectionDraft[]>([]), [difficulty, setDifficulty] = useState<Difficulty>("");
   const [plan, setPlan] = useState<BlueprintPlan | null>(null), [planError, setPlanError] = useState("");
@@ -47,9 +47,9 @@ export default function AssignByTopicPage() {
     apply: (v) => { pending.current = v; setDifficulty((v.difficulty ?? "") as Difficulty); setTitle(v.title ?? ""); setDescription(v.description ?? ""); setMode(v.mode ?? "PRACTICE"); setAttempts(v.attempts ?? 1); setMinutes(v.minutes ?? 30); setDueAt(v.dueAt ?? ""); setClassId(v.classId ?? ""); } });
 
   useEffect(() => {
-    bootstrapUser().then((ctx: any) => listTeacherClasses(String(ctx.teacherProfile?.id ?? ""))).then((rows: any[]) => setClasses(rows as ClassRow[]))
+    listTeacherClasses(String(userContext.teacherProfile?.id ?? "")).then((rows: any[]) => setClasses(rows as ClassRow[]))
       .catch((e: Error) => setError(describeErrorMessage(e.message)));
-  }, []);
+  }, [userContext]);
   useEffect(() => {
     setTopics([]); setSections([]); setPlan(null); setLearners([]); setRecipients([]); setEveryone(true);
     if (!classId) return;

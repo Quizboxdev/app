@@ -12,7 +12,7 @@ import {
   QbSectionTitle,
   type QbPillTone,
 } from "@/components/ui/QbPrimitives";
-import { bootstrapUser } from "@/lib/auth";
+import { useUserContext } from "@/components/WorkspaceProvider";
 import {
   decideReward,
   getEligibleSubjectsForLearner,
@@ -57,6 +57,7 @@ function recommendationTone(kind: Recommendation["kind"]): { label: string; tone
 }
 
 export default function ParentDashboardPage() {
+  const userContext = useUserContext();
   const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
   const [children, setChildren] = useState<GuardianChild[]>([]);
   const [selectedChildId, setSelectedChildId] = useState("");
@@ -141,7 +142,7 @@ export default function ParentDashboardPage() {
   }, []);
 
   useEffect(() => {
-    bootstrapUser()
+    Promise.resolve(userContext)
       .then(async (ctx) => {
         const tz = String((ctx.profile as any)?.timezone ?? DEFAULT_TIMEZONE);
         setTimezone(tz);
@@ -153,7 +154,7 @@ export default function ParentDashboardPage() {
       })
       .catch((e) => setError(errorMessage(e)))
       .finally(() => setBusy(false));
-  }, []);
+  }, [userContext]);
 
   useEffect(() => {
     if (selectedChildId) {

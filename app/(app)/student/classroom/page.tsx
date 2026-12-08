@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import StatusBadge from "@/components/StatusBadge";
 import HelpLink from "@/components/help/HelpLink";
 import { formatDateTime, isUuid } from "@/lib/format";
-import { bootstrapUser } from "@/lib/auth";
+import { useUserContext } from "@/components/WorkspaceProvider";
 import { getStudentClassCards, getStudentClassroom, joinClass, type ClassCard } from "@/lib/api/student";
 import { startAttempt } from "@/lib/api/assessment";
 import SourceChip from "@/components/SourceChip";
@@ -13,6 +13,7 @@ import { countBySource, filterBySource, type SourceFilter } from "@/lib/learning
 
 export default function StudentClassroomPage() {
   const router = useRouter();
+  const userContext = useUserContext();
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState("");
   const [studentId, setStudentId] = useState("");
@@ -28,7 +29,7 @@ export default function StudentClassroomPage() {
   }
 
   useEffect(() => {
-    bootstrapUser()
+    Promise.resolve(userContext)
       .then((ctx) => {
         const studentId = String((ctx.studentProfile as any)?.id ?? "");
         if (!studentId) throw new Error("Student profile not found.");
@@ -38,7 +39,7 @@ export default function StudentClassroomPage() {
       .then(setData)
       .then(() => getStudentClassCards().then(setCards))
       .catch((e) => setError(e.message));
-  }, []);
+  }, [userContext]);
 
   async function submitJoin(event: FormEvent) {
     event.preventDefault();

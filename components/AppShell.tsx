@@ -408,7 +408,7 @@ export default function AppShell({
         <ConnectionBanner />
 
         <div className={pathname.startsWith("/admin") ? "qb-content dx-admin" : "qb-content"} ref={contentRef}>
-          <SponsorEngineProvider value={sponsorEngine}><WorkspaceProvider>
+          <SponsorEngineProvider value={sponsorEngine}><WorkspaceProvider userContext={ctx}>
             <div className="qb-context-bar"><WorkspaceChip/><MarketContextControl/></div>
             <DraftReminder />
             <HelpStarter pathname={pathname} />

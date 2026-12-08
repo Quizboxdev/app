@@ -4,13 +4,14 @@ import { useEffect, useState } from "react";
 import StatusBadge from "@/components/StatusBadge";
 import { formatDateTime } from "@/lib/format";
 import Link from "next/link";
-import { bootstrapUser } from "@/lib/auth";
+import { useUserContext } from "@/components/WorkspaceProvider";
 import { listGradebook, listTeacherAssignments, listTeacherClasses } from "@/lib/api/teacher";
 import { classifyProficiency } from "@/lib/learning/proficiency";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { userFacingError } from "@/lib/errors";
 
 export default function TeacherGradebookPage() {
+  const userContext = useUserContext();
   const [rows, setRows] = useState<any[]>([]);
   const [classNames, setClassNames] = useState<Record<string, string>>({});
   const [assignmentTitles, setAssignmentTitles] = useState<Record<string, string>>({});
@@ -21,7 +22,7 @@ export default function TeacherGradebookPage() {
 
   useEffect(() => {
     setLoading(true);
-    bootstrapUser()
+    Promise.resolve(userContext)
       .then(async (ctx) => {
         const teacherId = String((ctx.teacherProfile as any)?.id ?? "");
         if (!teacherId) throw new Error("Teacher profile not found.");
@@ -37,7 +38,7 @@ export default function TeacherGradebookPage() {
       .then(setRows)
       .catch((e) => setError(userFacingError(e)))
       .finally(() => setLoading(false));
-  }, [page, classId, assignmentId]);
+  }, [page, classId, assignmentId, userContext]);
   const visible = rows.filter((row) => (!classId || row.class_id === classId) && (!assignmentId || row.assignment_id === assignmentId));
 
   return (

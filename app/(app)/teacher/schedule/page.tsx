@@ -12,7 +12,7 @@ import {
   QbPill,
   QbSectionTitle,
 } from "@/components/ui/QbPrimitives";
-import { bootstrapUser } from "@/lib/auth";
+import { useUserContext } from "@/components/WorkspaceProvider";
 import { listTeacherClasses } from "@/lib/api/teacher";
 import {
   getEligibleSubjectsForLearner,
@@ -43,6 +43,7 @@ function csvEscape(value: string | number | null | undefined): string {
 }
 
 export default function TeacherSchedulePage() {
+  const userContext = useUserContext();
   const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
   const [classes, setClasses] = useState<any[]>([]);
   const [classId, setClassId] = useState("");
@@ -78,7 +79,7 @@ export default function TeacherSchedulePage() {
   }, []);
 
   useEffect(() => {
-    bootstrapUser()
+    Promise.resolve(userContext)
       .then(async (ctx) => {
         const tz = String((ctx.profile as any)?.timezone ?? DEFAULT_TIMEZONE);
         setTimezone(tz);
@@ -94,7 +95,7 @@ export default function TeacherSchedulePage() {
       })
       .catch((e) => setError(errorMessage(e)))
       .finally(() => setBusy(false));
-  }, [refreshAnalytics]);
+  }, [refreshAnalytics, userContext]);
 
   useEffect(() => {
     if (!classId) {

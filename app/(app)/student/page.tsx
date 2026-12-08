@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, BookOpen, Coins, Dumbbell, FileText, Flag, Flame, Star, Target, Trophy } from "lucide-react";
-import { bootstrapUser } from "@/lib/auth";
 import { getStudentDashboard, getStudentCompetitionAnalytics, getStudentAchievements } from "@/lib/api/student";
 import { listAvailableAssessments, startAttempt } from "@/lib/api/assessment";
 import TrendChart from "@/components/charts/TrendChart";
@@ -30,7 +29,7 @@ import { levelFromGrade } from "@/lib/challenges/content-types";
 import { errorMessage } from "@/lib/errors";
 import KnowledgeWindow, { KnowledgeWindowGrid } from "@/components/qinsignia/KnowledgeWindow";
 import MasteryBadge from "@/components/MasteryBadge";
-import { useWorkspaceFlags } from "@/components/WorkspaceProvider";
+import { useUserContext, useWorkspaceFlags } from "@/components/WorkspaceProvider";
 import { subjectCardView } from "@/lib/learning/subject-card-state";
 import { subjectSlug } from "@/lib/brand/subjects";
 import { getPracticeMenu, type PracticeMenu } from "@/lib/api/practice";
@@ -44,6 +43,7 @@ type Subject = { code: string; name: string; percentage: number; count: number; 
 
 export default function StudentHomePage() {
   const router = useRouter();
+  const userContext = useUserContext();
   const [data, setData] = useState<StudentDashboardData | null>(null);
   const [comp, setComp] = useState<CompetitionAnalytics | null>(null);
   const [achievements, setAchievements] = useState<Achievement[]>([]);
@@ -68,7 +68,7 @@ export default function StudentHomePage() {
   }, [cards]);
 
   useEffect(() => {
-    bootstrapUser().then(async (ctx) => {
+    Promise.resolve(userContext).then(async (ctx) => {
       const studentId = String(ctx.studentProfile?.id ?? "");
       if (!studentId) throw new Error("Student profile not found.");
       setName(String(ctx.profile?.full_name ?? "").split(" ")[0]);
@@ -85,7 +85,7 @@ export default function StudentHomePage() {
       void getMyWallet(ctx.userId).then((w) => setCoins(w ? Number(w.purchased_balance) + Number(w.promotional_balance) : 0)).catch(() => setCoins(null));
       void getMyQPoints(ctx.userId).then(setQpoints).catch(() => setQpoints(null));
     }).catch((e) => setError(errorMessage(e)));
-  }, []);
+  }, [userContext]);
 
   if (error && !data) return <div className="qb-card qb-error" role="alert">{error}</div>;
   if (!data) return <div className="qb-sh-grid" aria-busy="true"><div className="qb-card qb-skeleton" /><div className="qb-card qb-skeleton" /><div className="qb-card qb-skeleton" /></div>;

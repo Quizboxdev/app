@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Calendar, Check, ChevronDown, ChevronUp, Plus, Sparkles, Trash2 } from "lucide-react";
-import { bootstrapUser } from "@/lib/auth";
+import { useUserContext } from "@/components/WorkspaceProvider";
 import {
   getEligibleSubjectsForLearner,
   listAssignmentTemplates,
@@ -31,6 +31,7 @@ function localDateIso(offsetDays = 0, timezone = "Africa/Accra"): string {
 
 export default function ParentSchedulePage() {
   const searchParams = useSearchParams();
+  const userContext = useUserContext();
   const [userId, setUserId] = useState("");
   const [timezone, setTimezone] = useState("Africa/Accra");
   const [children, setChildren] = useState<GuardianChild[]>([]);
@@ -107,7 +108,7 @@ export default function ParentSchedulePage() {
   }, [searchParams]);
 
   useEffect(() => {
-    bootstrapUser()
+    Promise.resolve(userContext)
       .then(async (ctx) => {
         setUserId(ctx.userId);
         const tz = String((ctx.profile as any)?.timezone ?? "Africa/Accra");
@@ -118,7 +119,7 @@ export default function ParentSchedulePage() {
       })
       .catch((e) => setError(errorMessage(e)))
       .finally(() => setBusy(false));
-  }, [refreshAll]);
+  }, [refreshAll, userContext]);
 
   useEffect(() => {
     if (!selectedChildId) {

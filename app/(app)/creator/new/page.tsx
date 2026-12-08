@@ -4,7 +4,6 @@ import HelpLink from "@/components/help/HelpLink";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { bootstrapUser } from "@/lib/auth";
 import { createChallenge, getCampaignForEdit, setBrand, setTargeting, updateCampaign } from "@/lib/api/challenges";
 import { CHALLENGE_CATEGORIES, FORMATS, type Brand, type Format } from "@/lib/challenges/types";
 import { TARGET_LEVELS } from "@/lib/challenges/content-types";
@@ -15,6 +14,7 @@ import MaterialUploader from "@/components/challenges/MaterialUploader";
 import AudiencePanel from "@/components/challenges/AudiencePanel";
 import LogoPicker from "@/components/challenges/LogoPicker";
 import { isInPast } from "@/lib/format";
+import { useUserContext } from "@/components/WorkspaceProvider";
 
 // The quiz studio: one guided path, one question at a time, with a live preview that fills in as you type. Step 1 creates the quiz as a draft; every later step saves as you go,
 // so nothing is lost by leaving. The last step opens the question editor.
@@ -23,12 +23,13 @@ const TIMES = [{ label: "Quick · 5 minutes", seconds: 300 }, { label: "Standard
 
 function Studio() {
   const router = useRouter(), q = useSearchParams();
+  const userContext = useUserContext();
   const [format, setFormat] = useState<Format>(q.get("format") === "competition" ? "COMPETITION" : "CHALLENGE");
   const [role, setRole] = useState(""), [step, setStep] = useState(0), [id, setId] = useState(""), [error, setError] = useState(""), [busy, setBusy] = useState(false), [note, setNote] = useState("");
   const [headline, setHeadline] = useState(""), [summary, setSummary] = useState(""), [category, setCategory] = useState("general_knowledge"), [seconds, setSeconds] = useState(600), [questions, setQuestions] = useState(10), [attempts, setAttempts] = useState(1);
   const [visibility, setVisibility] = useState("PUBLIC"), [code, setCode] = useState(""), [opens, setOpens] = useState(""), [closes, setCloses] = useState(""), [levels, setLevels] = useState<string[]>([]);
   const [brand, setBrandState] = useState<Brand>({}), [campaign, setCampaign] = useState<Record<string, any> | null>(null);
-  useEffect(() => { bootstrapUser().then((c: any) => { const r = String(c.role ?? "").toUpperCase(); setRole(r); if (r === "SPONSOR") setCategory("sponsor"); }).catch(() => undefined); }, []);
+  useEffect(() => { const r = String(userContext.role ?? "").toUpperCase(); setRole(r); if (r === "SPONSOR") setCategory("sponsor"); }, [userContext]);
   const fmt = FORMATS[format], noun = fmt.noun;
   // A learner keeps to academic content: curriculum questions only, shared by link or code, no material, prizes or logo. The database enforces it; the screen just skips what is not allowed.
   const isStudent = role === "STUDENT";

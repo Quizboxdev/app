@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { bootstrapUser } from "@/lib/auth";
+import { useUserContext } from "@/components/WorkspaceProvider";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { audienceForRole, type HelpMeta } from "@/lib/help/categories";
 import GuideCatalogue from "./GuideCatalogue";
 
 export default function GuidesDesign() {
+  const userContext = useUserContext();
   const [audience, setAudience] = useState<string | null | undefined>(undefined);
   const [guides, setGuides] = useState<HelpMeta[] | null>(null);
   const [query, setQuery] = useState("");
@@ -14,9 +15,9 @@ export default function GuidesDesign() {
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let alive = true;
-    bootstrapUser().then(user => { if (alive) setAudience(audienceForRole(user.role as string)); }).catch(() => { if (alive) setAudience(null); });
+    Promise.resolve(userContext).then(user => { if (alive) setAudience(audienceForRole(user.role as string)); }).catch(() => { if (alive) setAudience(null); });
     return () => { alive = false; };
-  }, []);
+  }, [userContext]);
   useEffect(() => {
     if (audience === undefined) return;
     const controller = new AbortController();

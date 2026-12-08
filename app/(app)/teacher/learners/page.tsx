@@ -3,7 +3,7 @@
 import HelpLink from "@/components/help/HelpLink";
 import { useEffect, useMemo, useState } from "react";
 import { KeyRound, Printer, UserMinus } from "lucide-react";
-import { bootstrapUser } from "@/lib/auth";
+import { useUserContext } from "@/components/WorkspaceProvider";
 import { listTeacherClasses } from "@/lib/api/teacher";
 import { archiveManagedLearner, createManagedLearners, listManagedLearners, resetManagedPassword, type ManagedLearner, type NewLearner } from "@/lib/api/managed";
 import { parseNamesBrowser } from "@/lib/managed/names";
@@ -11,13 +11,14 @@ import { parseNamesBrowser } from "@/lib/managed/names";
 // Young learners (under 13) do not register themselves. A teacher adds the learners of a class here: first names only, no email, no phone.
 // Each child gets a username and a password on a printed card. The password is shown once, here, and is never stored; a reset makes a new one.
 export default function YoungLearnersPage() {
+  const userContext = useUserContext();
   const [classes, setClasses] = useState<any[] | null>(null), [classId, setClassId] = useState("");
   const [roster, setRoster] = useState<ManagedLearner[]>([]);
   const [text, setText] = useState(""), [consentOk, setConsentOk] = useState(false), [consentRef, setConsentRef] = useState("");
   const [cards, setCards] = useState<NewLearner[]>([]), [failed, setFailed] = useState<{ name: string; reason: string }[]>([]);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [done, setDone] = useState("");
 
-  useEffect(() => { bootstrapUser().then((ctx) => listTeacherClasses(String((ctx as any).teacherProfile?.id ?? ""))).then((rows) => { setClasses(rows as any[]); if (rows?.[0]) setClassId(String((rows[0] as any).id)); }).catch((e) => { setError(e.message); setClasses([]); }); }, []);
+  useEffect(() => { listTeacherClasses(String((userContext as any).teacherProfile?.id ?? "")).then((rows) => { setClasses(rows as any[]); if (rows?.[0]) setClassId(String((rows[0] as any).id)); }).catch((e) => { setError(e.message); setClasses([]); }); }, [userContext]);
   const loadRoster = (id: string) => { if (id) listManagedLearners(id).then(setRoster).catch(() => setRoster([])); };
   useEffect(() => { loadRoster(classId); setCards([]); setFailed([]); }, [classId]);
   const parsed = useMemo(() => parseNamesBrowser(text), [text]);

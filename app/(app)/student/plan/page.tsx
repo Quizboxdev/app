@@ -13,7 +13,7 @@ import {
   QbSectionTitle,
   type QbPillTone,
 } from "@/components/ui/QbPrimitives";
-import { bootstrapUser } from "@/lib/auth";
+import { useUserContext } from "@/components/WorkspaceProvider";
 import {
   getLearnerLearningPlan,
   startScheduledAttempt,
@@ -42,6 +42,7 @@ function rewardStatusMeta(status: string | null): { label: string; tone: QbPillT
 
 export default function StudentLearningPlanPage() {
   const router = useRouter();
+  const userContext = useUserContext();
   const [studentUserId, setStudentUserId] = useState<string | null>(null);
   const [today, setToday] = useState("");
   const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
@@ -57,11 +58,8 @@ export default function StudentLearningPlanPage() {
     setBusy(true);
     setError("");
     try {
-      const [ctx, res] = await Promise.all([
-        bootstrapUser().catch(() => null),
-        getLearnerLearningPlan(),
-      ]);
-      if (ctx?.userId) setStudentUserId(ctx.userId);
+      const res = await getLearnerLearningPlan();
+      if (userContext.userId) setStudentUserId(userContext.userId);
       setToday(res.today);
       setTimezone(res.timezone || DEFAULT_TIMEZONE);
       setItems(res.items);
@@ -70,7 +68,7 @@ export default function StudentLearningPlanPage() {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [userContext]);
 
   useEffect(() => {
     void load();
