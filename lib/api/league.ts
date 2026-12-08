@@ -172,3 +172,28 @@ export const dashboardPeriods = (learner: string) =>
   rpc<DashboardPeriod[]>("league_dashboard_periods", { p_learner: learner });
 export const dashboardFor = (learner: string, period: string, policyCode?: string | null) =>
   rpc<LeagueDashboard>("league_dashboard_for", { p_learner: learner, p_period: period, p_policy_code: policyCode ?? null });
+
+export type SchoolDashboard = {
+  authorized: boolean;
+  school: { id: string; name: string };
+  period: DashboardPeriod;
+  filters: { class_id: string | null; level_code: string | null };
+  overall: {
+    learner_count: number;
+    learners_with_evidence: number;
+    answered: number;
+    correct: number;
+    incorrect: number;
+    unanswered: number;
+    accuracy_pct: number | null;
+    active_days: number;
+  };
+  by_class: Array<{ class_id: string | null; class_name: string; learners_with_evidence: number; answered: number; accuracy_pct: number | null }>;
+  by_level: Array<{ level_code: string; learners_with_evidence: number; answered: number; accuracy_pct: number | null }>;
+  disclosure: { raw_answers_exposed: false; excluded_rows_omitted: true; minimum_cohort_rule: string };
+};
+
+export const schoolDashboardPeriods = (institution: string) =>
+  rpc<DashboardPeriod[]>("league_school_dashboard_periods", { p_institution: institution });
+export const schoolDashboardFor = (institution: string, period: string, classId?: string | null, levelCode?: string | null) =>
+  rpc<SchoolDashboard>("league_school_dashboard_for", { p_institution: institution, p_period: period, p_class: classId ?? null, p_level_code: levelCode ?? null });
