@@ -940,8 +940,15 @@
  {
   "version": "20261208050000",
   "name": "league_school_dashboard",
-  "chars": 8644,
+  "chars": 8693,
   "parts": 2,
+  "note": ""
+ },
+ {
+  "version": "20261208060000",
+  "name": "league_teacher_dashboard",
+  "chars": 2987,
+  "parts": 1,
   "note": ""
  }
 ]

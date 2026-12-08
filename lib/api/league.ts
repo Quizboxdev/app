@@ -197,3 +197,12 @@ export const schoolDashboardPeriods = (institution: string) =>
   rpc<DashboardPeriod[]>("league_school_dashboard_periods", { p_institution: institution });
 export const schoolDashboardFor = (institution: string, period: string, classId?: string | null, levelCode?: string | null) =>
   rpc<SchoolDashboard>("league_school_dashboard_for", { p_institution: institution, p_period: period, p_class: classId ?? null, p_level_code: levelCode ?? null });
+
+// Phase 09D: teachers receive only classes assigned to the signed-in teacher;
+// the database then reuses the verified school aggregate response for the
+// selected class. The browser never supplies a teacher id.
+export type TeacherClassChoice = { id: string; name: string; level_code: string | null; institution_id: string };
+export const teacherClasses = (institution: string) =>
+  rpc<TeacherClassChoice[]>("league_teacher_classes", { p_institution: institution });
+export const teacherDashboardFor = (classId: string, period: string) =>
+  rpc<SchoolDashboard>("league_teacher_dashboard_for", { p_class: classId, p_period: period });
