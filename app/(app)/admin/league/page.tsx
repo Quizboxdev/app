@@ -45,6 +45,7 @@ export default function AdminLeaguePage() {
       {flags?.league_curriculum_console ? <p><Link className="qb-link" href="/admin/league/curriculum">Curriculum evidence console</Link></p> : null}
       {flags?.league_institutional_aggregation ? <p><Link className="qb-link" href="/admin/league/rankings">Ranking and institutional aggregation</Link></p> : null}
       {flags?.league_badge_design_v1 ? <p><Link className="qb-link" href="/admin/league/badges">Q-Badge design fixtures</Link></p> : null}
+      {flags?.league_badge_issuance ? <p><Link className="qb-link" href="/admin/league/badges/registry">Q-Badge registry review</Link></p> : null}
       <Notice error={act.error || loadError} done={act.done} />
       <section className="qb-card"><div className="qb-field"><label htmlFor="lg-market">Market</label>
         <select id="lg-market" value={market} onChange={(e) => setMarket(e.target.value)}>{markets.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div></section>

@@ -915,5 +915,12 @@
   "chars": 536,
   "parts": 1,
   "note": ""
+ },
+ {
+  "version": "20261208020000",
+  "name": "league_badge_registry",
+  "chars": 16588,
+  "parts": 3,
+  "note": ""
  }
 ]

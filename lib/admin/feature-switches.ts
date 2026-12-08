@@ -127,6 +127,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "Platform administrators can compare verified school, region and class cohorts using official stored results, participation coverage and provisional labels. Nothing is published or recomputed.", off: "Institutional aggregation is closed. Stored results remain unchanged." },
   { key: "flags.league_badge_design_v1", name: "Academic League: Q-Badge design fixtures", area: "Teachers and classes", kind: "feature",
     on: "Platform administrators can review marked Q-Badge design samples in light and dark treatments. No badge is issued, stored or shown publicly.", off: "The Q-Badge design gallery is closed. No learner-facing badge behaviour changes." },
+  { key: "flags.league_badge_issuance", name: "Academic League: badge qualification and registry", area: "Teachers and classes", kind: "feature", requires: ["flags.league_badge_design_v1", "flags.league_ranking_contract", "flags.league_scoring_results"],
+    on: "Platform administrators can qualify and idempotently register finalized ranking awards for review. No public badge display or automatic revocation is enabled.", off: "Badge qualification and registry writes are closed. Existing historical awards are retained." },
 
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",

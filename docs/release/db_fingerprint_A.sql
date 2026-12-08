@@ -186,7 +186,11 @@ with c(v, k, o) as (values
   ('20261082100000','f','public.qb_family_wallets'),
   ('20261083100000','f','public.qb_family_progress'),
   ('20261083100000','f','public.qb_admin_families'),
-  ('20261083100000','f','public.qb_admin_family_detail')), r as (
+  ('20261083100000','f','public.qb_admin_family_detail'),
+  ('20261084100000','t','public.family_set_grants'),
+  ('20261084100000','f','public.qb_family_library'),
+  ('20261084100000','f','public.qb_family_my_sets'),
+  ('20261084100000','f','public.qb_family_set_record')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null

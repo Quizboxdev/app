@@ -1,0 +1,12 @@
+begin;
+drop function if exists public.league_badge_revoke(uuid, text);
+drop function if exists public.league_badge_awards_read(uuid, text, integer);
+drop function if exists public.league_badge_issue(uuid, text, integer, integer, text, text, uuid, text, text, uuid, uuid, uuid, uuid, uuid, text, text);
+drop function if exists public.league_badge_qualify_preview(text, integer, integer, text, text);
+drop function if exists quizbox_league.require_badges_admin();
+drop function if exists quizbox_league.badge_event_guard();
+drop table if exists quizbox_league.badge_award_events;
+drop table if exists quizbox_league.badge_awards;
+drop table if exists quizbox_league.badge_definitions;
+delete from public.platform_settings where key = 'flags.league_badge_issuance' and scope_type = 'global';
+commit;
