@@ -66,6 +66,7 @@ export default function AppShell({
   const [familyOn, setFamilyOn] = useState(false);                                                  // the Family workspace flag (closed until the owner opens it)
   const [leagueOn, setLeagueOn] = useState(false);                                                   // the Academic League flag (closed until the owner opens it)
   const [leagueSchoolOn, setLeagueSchoolOn] = useState(false);                                       // verified school League summaries (closed until the owner opens it)
+  const [leagueTeacherOn, setLeagueTeacherOn] = useState(false);                                     // assigned-class League summaries (closed until the owner opens it)
   const [interschoolOn, setInterschoolOn] = useState(false);                                      // the Inter-school flag (closed until the owner opens it)
   const contentRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -85,7 +86,7 @@ export default function AppShell({
       .catch((error) => router.replace(error instanceof Error && error.message === "ONBOARDING_REQUIRED" ? "/onboarding" : error instanceof Error && error.message === "ACCOUNT_SUSPENDED" ? "/login?suspended=1" : loginHrefFor(window.location.pathname)));
   }, [router]);
 
-  useEffect(() => { loadFlags().then((f) => { setFamilyOn(f.family_workspace === true); setMockOn(f.mock_exams === true); setInterschoolOn(f.interschool === true); setLeagueOn(f.league_hierarchy === true); setLeagueSchoolOn(f.league_school_dashboard_v1 === true); }).catch(() => { setFamilyOn(false); setMockOn(false); setInterschoolOn(false); setLeagueOn(false); setLeagueSchoolOn(false); }); }, []);
+  useEffect(() => { loadFlags().then((f) => { setFamilyOn(f.family_workspace === true); setMockOn(f.mock_exams === true); setInterschoolOn(f.interschool === true); setLeagueOn(f.league_hierarchy === true); setLeagueSchoolOn(f.league_school_dashboard_v1 === true); setLeagueTeacherOn(f.league_teacher_dashboard_v1 === true); }).catch(() => { setFamilyOn(false); setMockOn(false); setInterschoolOn(false); setLeagueOn(false); setLeagueSchoolOn(false); setLeagueTeacherOn(false); }); }, []);
 
   // Whether this person may see the current address. Null until their role and staff access have been read, so nobody is sent away early.
   const routeCheck = useMemo<{ allowed: boolean; home: string } | null>(() => {
@@ -239,7 +240,7 @@ export default function AppShell({
         ["/teacher/classes", "Classes"],
         ["/teacher/learners", "Young learners"],
         ...when(leagueOn, [["/league/roster", "Academic League roster"]]),
-        ...when(leagueSchoolOn, [["/teacher/league", "Academic League insights"]]),
+        ...when(leagueTeacherOn, [["/teacher/league", "Academic League insights"]]),
         ["/teacher/assignments", "Assignments"],
         ...when(mockOn, [["/mock-exams", "Mock exams"]]),
         ["/teacher/gradebook", "Gradebook"],
@@ -275,7 +276,7 @@ export default function AppShell({
     add("SME", when(reviewer, [["/review", "SME Reviews"]]));
     add("Administration", administration);
     return groups;
-  }, [ctx, inSchool, pathname, sme, staff, sponsorEngine, familyOn, mockOn, interschoolOn, leagueOn, leagueSchoolOn]);
+  }, [ctx, inSchool, pathname, sme, staff, sponsorEngine, familyOn, mockOn, interschoolOn, leagueOn, leagueSchoolOn, leagueTeacherOn]);
 
   const nav = useMemo(() => groups.flatMap((group) => group.items), [groups]);
   // The most specific matching link is the current page (so /admin is not active on /admin/content).

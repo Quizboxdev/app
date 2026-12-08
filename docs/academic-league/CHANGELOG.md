@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-08, Phase 09D assigned-class teacher scope (OFF)
+
+Added migration `20261208060000_league_teacher_dashboard.sql`, rollback and contract coverage for teacher-assigned Academic League class insights. The new `flags.league_teacher_dashboard_v1` switch is off by default and depends on the verified school dashboard chain. Teachers can read aggregate metrics only for active classes whose `teacher_user_id` is their signed-in account; the existing school aggregate reader remains the single scoring implementation. No learner IDs, raw answers or public rankings are returned. No Preview or Production database was changed by the agent.
+
 ## 2026-12-08, Phase 09C teacher class insights (UI only)
 
 Added `/teacher/league`, reusing the Phase 09B verified school aggregate reader. Teachers can choose an authorized school, period and class view; the screen shows only cohort counts and marks-based accuracy. No migration, new RPC or permission is added, and the feature remains behind `flags.league_school_dashboard_v1`. No Preview or Production database was changed by the agent.
