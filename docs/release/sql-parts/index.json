@@ -896,6 +896,13 @@
   "note": ""
  },
  {
+  "version": "20261206030000",
+  "name": "league_institutional_aggregation",
+  "chars": 6780,
+  "parts": 1,
+  "note": ""
+ },
+ {
   "version": "20261206130000",
   "name": "competition_batch_answers",
   "chars": 3708,

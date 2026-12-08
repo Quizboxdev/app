@@ -123,6 +123,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "Platform administrators can inspect the machine-readable ranking order and tie semantics. Nothing is published, recomputed or shown to learners.", off: "The ranking contract preview is closed. Stored results remain unchanged." },
   { key: "flags.league_eligible_ranking_preview", name: "Academic League: eligible ranking preview", area: "Teachers and classes", kind: "feature", requires: ["flags.league_ranking_contract", "flags.league_scoring_results"],
     on: "Platform administrators can inspect bounded official results for one market period and academic level. Learner identities stay as IDs and nothing is published.", off: "The eligible ranking preview is closed. Stored results remain unchanged." },
+  { key: "flags.league_institutional_aggregation", name: "Academic League: institutional aggregation", area: "Teachers and classes", kind: "feature", requires: ["flags.league_eligible_ranking_preview", "flags.league_ranking_contract", "flags.league_scoring_results"],
+    on: "Platform administrators can compare verified school, region and class cohorts using official stored results, participation coverage and provisional labels. Nothing is published or recomputed.", off: "Institutional aggregation is closed. Stored results remain unchanged." },
 
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",
