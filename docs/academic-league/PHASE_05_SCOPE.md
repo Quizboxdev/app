@@ -58,3 +58,7 @@ Keep administrator preview separate from any learner, teacher, parent or public 
 ## 6. Explicit exclusions
 
 No public leaderboard, learner-facing ranking, badge issuance, certificate issuance, ranking notifications, live refresh job, cross-market normalization, accommodation policy invention, or Production/Preview database change is included in this scope note.
+
+## 7. Bundled administrator delivery
+
+The first implementation package combines the eligible individual preview (slice S) with institutional aggregation (slice T) so administrators can inspect one period coherently. The new reader groups verified eligible learners by region, school or class, reports the participant denominator and coverage, labels cohorts below the proposed minimums as `PROVISIONAL`, and caps returned rows. It is behind `flags.league_institutional_aggregation`, remains non-public and writes nothing. The minimum cohort of 10 and participation coverage of 50 per cent are preview labels only until the owner confirms OD-14 and the publication rules in section 5.

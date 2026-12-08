@@ -183,7 +183,10 @@ with c(v, k, o) as (values
   ('20261082100000','t','public.family_order_items'),
   ('20261082100000','f','quizbox_core.family_order_json'),
   ('20261082100000','f','public.qb_family_order_revoke'),
-  ('20261082100000','f','public.qb_family_wallets')), r as (
+  ('20261082100000','f','public.qb_family_wallets'),
+  ('20261083100000','f','public.qb_family_progress'),
+  ('20261083100000','f','public.qb_admin_families'),
+  ('20261083100000','f','public.qb_admin_family_detail')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null

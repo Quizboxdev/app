@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-07, Phase 05 bundled administrator package (institutional aggregation, OFF)
+
+Added migration `20261206030000_league_institutional_aggregation.sql`, rollback and isolated PostgreSQL coverage for a bounded administrator reader over verified school, region and class cohorts. It combines the existing eligible individual preview with an administrator rankings route at `/admin/league/rankings`, using official stored results, verified enrolments as the denominator, participation coverage and provisional labels. The new `flags.league_institutional_aggregation` switch is false by default and depends on the existing ranking-preview chain. No public board, notification, badge, certificate, recomputation or hosted database change is included.
+
 ## 2026-12-06, Phase 04 slice Q (assignment-aware remediation, OFF)
 
 Migration 20261205090000 adds a private append-only history, administrator refresh and counts, and the default-off remediation flag. The owner selected OPEN, ASSIGNED, IMPROVING, RESOLVED and REOPENED. The isolated tests cover the transitions, permissions, disabled flags, assignment targets, event immutability, profile erasure and rollback. See algorithm guide sections 11.2K and 12.6K. Hosted validation is pending.

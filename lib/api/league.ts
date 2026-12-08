@@ -88,3 +88,49 @@ export const policyList = (market: string) => rpc<PolicyEntry[]>("league_policy_
 export const policyCheck = (version: string) => rpc<PolicyCheck>("league_policy_dry_run", { p_version: version });
 export const scoringDryRun = (version: string, period: string, baseline?: string | null, limit?: number | null) =>
   rpc<DryRun>("league_scoring_dry_run", { p_version: version, p_period: period, p_baseline_period: blank(baseline), p_limit: limit && limit > 0 ? Math.floor(limit) : null });
+
+export type InstitutionalScope = "REGION" | "SCHOOL" | "CLASS";
+export type InstitutionalRow = {
+  rank: number;
+  group_id: string;
+  group_name: string;
+  eligible_count: number;
+  participant_count: number;
+  participation_pct: number;
+  average_value: number | null;
+  qualification_status: "QUALIFIED" | "PROVISIONAL";
+  school_count: number;
+};
+export type InstitutionalReport = {
+  market_id: string;
+  period_id: string;
+  policy_version_id: string;
+  index: string;
+  level_code: string;
+  scope: InstitutionalScope;
+  region_id: string | null;
+  minimum_cohort: number;
+  minimum_participation_pct: number;
+  eligible_count: number;
+  groups_available: number;
+  rows_returned: number;
+  rows: InstitutionalRow[];
+};
+export const institutionalPreview = (version: string, period: string, index: string, levelCode: string, scope: InstitutionalScope, region?: string | null, limit = 50) =>
+  rpc<InstitutionalReport>("league_results_institutional_preview", {
+    p_version: version, p_period: period, p_index: index, p_level_code: levelCode, p_scope: scope, p_region: blank(region), p_limit: Math.min(100, Math.max(1, Math.floor(limit))),
+  });
+
+export type EligiblePreview = {
+  market_id: string;
+  period_id: string;
+  policy_version_id: string;
+  index: string;
+  level_code: string;
+  eligible_count: number;
+  rows: Array<{ rank: number; learner_user_id: string; value: number; total_seconds: number | null; completed_at: string | null; shared: boolean; revision_no: number }>;
+  display_identity: "ADMIN_ONLY_ID";
+  publication: "NOT_PUBLISHED";
+};
+export const eligiblePreview = (version: string, period: string, index: string, levelCode: string, limit = 50) =>
+  rpc<EligiblePreview>("league_results_eligible_preview", { p_version: version, p_period: period, p_index: index, p_level_code: levelCode, p_limit: Math.min(100, Math.max(1, Math.floor(limit))) });
