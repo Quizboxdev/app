@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-08, Phase 06 Q-Badge visual foundation (OFF, marked placeholders)
+
+Added the repository design-token source at `design-system/tokens.json`, a pure deterministic Q-Badge presentation contract, and an administrator-only gallery at `/admin/league/badges`. The gallery covers neutral contender/unranked states, 16 material and rank-colour combinations, Elite 10 and championship-star variants, light/dark treatments, and reduced-motion-safe markup. `flags.league_badge_design_v1` is seeded false and does not issue, store, publish or attach a badge to any learner. Final artwork, qualification and issuance remain Phase 06/07 owner review items; no hosted database was changed.
+
 ## 2026-12-07, Phase 05 bundled administrator package (institutional aggregation, OFF)
 
 Added migration `20261206030000_league_institutional_aggregation.sql`, rollback and isolated PostgreSQL coverage for a bounded administrator reader over verified school, region and class cohorts. It combines the existing eligible individual preview with an administrator rankings route at `/admin/league/rankings`, using official stored results, verified enrolments as the denominator, participation coverage and provisional labels. The new `flags.league_institutional_aggregation` switch is false by default and depends on the existing ranking-preview chain. No public board, notification, badge, certificate, recomputation or hosted database change is included.
