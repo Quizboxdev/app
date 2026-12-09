@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-09, Phase 10 slice C academic passport, first part (OFF)
+
+Added migration `20261209020000_league_academic_passport.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_academic_passport_v1` switch is off by default and also needs the hierarchy and badge registry flags. `league_academic_passport` returns a learner's level and school history (from the append-only enrolment ledger) and the highest finalized badge in each scope, to the learner, a consented guardian or an administrator only. Read only: nothing is written; no screen, sharing or verification yet; mastery history, activity, growth, coverage, interventions and historical rankings are later slices. No Preview or Production database was changed by the agent.
+
 ## 2026-12-09, Phase 10 slice A learner trophy cabinet (OFF)
 
 Added migration `20261209010000_league_trophy_cabinet.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_trophy_cabinet_v1` switch is off by default and also needs the hierarchy and badge registry flags. `league_trophy_cabinet` returns a learner's own badge history (learner, consented guardian or administrator only), with active titles kept apart from archived, revoked and superseded awards; promotions and transfers never change it. Read only: nothing is written, no screen, no sharing or verification yet. No Preview or Production database was changed by the agent.
