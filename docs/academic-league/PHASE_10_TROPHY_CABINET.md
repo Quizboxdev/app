@@ -18,6 +18,17 @@ Phase 10 (`MASTER_IMPLEMENTATION_PLAN.md`) is split into small, default-off slic
 
 The list reads only `badge_awards` rows, so a grade promotion, a school transfer or a removed school membership cannot change it. The SQL test proves this by transferring and promoting a learner and comparing the cabinet before and after.
 
+## Slice D: the passport screens
+
+- `/student/passport`: the signed-in learner's own passport. `/parent/passport`: a learner picker limited to children whose link allows viewing progress, then the same view. Both use `AcademicPassportScreen` and the wrapper `academicPassport`; the database still decides who may read.
+- Two sections: **Levels and schools** (newest first, current or past, how it was verified, why it ended) and **Highest badge in each area** (confirmed badges only). Totals sit above them.
+- Behind `flags.league_academic_passport_v1`: with the flag off both pages show a plain "not switched on yet" message and the navigation links are hidden. The database function raises `QB_FEATURE_DISABLED` independently.
+- The screen says it is the first part of the passport; subject history, growth and sharing come later. Badge art is still the design-preview `QBadge`.
+
+### Not verified (slice D)
+
+Static render tests only; the effect paths (flag off, load, error, parent picker) are not exercised by a test and the screens were not opened in a browser, because the passport function is not applied to Preview yet. Phone-width layout is unchecked.
+
 ## What is not in this slice (later Phase 10 slices)
 
 Current milestone targets, the academic passport, the badge education experience, achievement notifications, authorized social sharing, credential verification and the Hall of Fame. Each needs its own flag and consent decisions; none is started. The test "private achievements cannot be shared" and "verification identifiers cannot expose private learner data" belong to the sharing and verification slices.

@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-09, Phase 10 slice D academic passport screens (UI only)
+
+Added `/student/passport` (the learner's own passport) and `/parent/passport` (a learner who has allowed the parent to see progress), reusing the slice C reader `league_academic_passport`. The screens list levels and schools newest first and the highest confirmed badge per scope, and show a plain "not switched on yet" message while `flags.league_academic_passport_v1` is off; the navigation links appear only when it is on. No migration, no new function, no permission change. Also corrected the totals row of the trophy cabinet to use the real grid class `cols-4`.
+
 ## 2026-12-09, Phase 10 slice C academic passport, first part (OFF)
 
 Added migration `20261209020000_league_academic_passport.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_academic_passport_v1` switch is off by default and also needs the hierarchy and badge registry flags. `league_academic_passport` returns a learner's level and school history (from the append-only enrolment ledger) and the highest finalized badge in each scope, to the learner, a consented guardian or an administrator only. Read only: nothing is written; no screen, sharing or verification yet; mastery history, activity, growth, coverage, interventions and historical rankings are later slices. No Preview or Production database was changed by the agent.

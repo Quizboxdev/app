@@ -31,7 +31,7 @@ export function TrophyShelves({ cabinet, who }: { cabinet: Cabinet; who: string 
   const groups = groupByState(cabinet.trophies);
   const counts = cabinet.counts;
   return <div style={{ display: "grid", gap: "1rem" }}>
-    {counts ? <div className="qb-grid qb-grid-4" aria-label="Badge totals">
+    {counts ? <div className="qb-grid cols-4" aria-label="Badge totals">
       <div className="qb-card"><span className="qb-muted">All badges</span><strong style={{ display: "block", fontSize: "1.55rem" }}>{counts.total}</strong></div>
       <div className="qb-card"><span className="qb-muted">Current</span><strong style={{ display: "block", fontSize: "1.55rem" }}>{counts.active}</strong></div>
       <div className="qb-card"><span className="qb-muted">Past terms</span><strong style={{ display: "block", fontSize: "1.55rem" }}>{counts.archived}</strong></div>
