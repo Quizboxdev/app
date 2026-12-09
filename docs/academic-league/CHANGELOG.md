@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-09, Phase 10 slice B trophy cabinet screens (UI only)
+
+Added `/student/trophies` (the learner's own cabinet) and `/parent/trophies` (a learner who has allowed the parent to see progress), reusing the slice A reader `league_trophy_cabinet`. Badges sit on shelves by state (current, past terms, replaced, withdrawn), each with scope, rank, term and award date. The screen is shown and linked only while `flags.league_trophy_cabinet_v1` is on; the navigation links are hidden otherwise. No migration, new RPC or permission is added, and no revocation reason is shown. Badge artwork is still the design-preview `QBadge`. No Preview or Production database was changed by the agent.
+
 ## 2026-12-09, Phase 10 slice A learner trophy cabinet (OFF)
 
 Added migration `20261209010000_league_trophy_cabinet.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_trophy_cabinet_v1` switch is off by default and also needs the hierarchy and badge registry flags. `league_trophy_cabinet` returns a learner's own badge history (learner, consented guardian or administrator only), with active titles kept apart from archived, revoked and superseded awards; promotions and transfers never change it. Read only: nothing is written, no screen, no sharing or verification yet. No Preview or Production database was changed by the agent.
