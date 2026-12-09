@@ -194,7 +194,8 @@ with c(v, k, o) as (values
   ('20261085100000','t','public.family_challenge_invites'),
   ('20261085100000','f','public.qb_family_challenges'),
   ('20261085100000','f','public.qb_family_uninvite_challenge'),
-  ('20261085100000','f','public.qb_family_my_challenges')), r as (
+  ('20261085100000','f','public.qb_family_my_challenges'),
+  ('20261087100000','t','public.parent_profiles')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null
