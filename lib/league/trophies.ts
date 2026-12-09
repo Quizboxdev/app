@@ -20,7 +20,7 @@ const SCOPE_TEXT: Record<string, string> = {
 };
 export const scopeText = (scope: string) => SCOPE_TEXT[scope] ?? scope.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
 
-export const periodText = (period: Trophy["period"]) => (period ? `${period.academic_year} · Term ${period.term}` : "Not tied to a term");
+export const periodText = <P extends { academic_year: string; term: number }>(period: P | null) => (period ? `${period.academic_year} · Term ${period.term}` : "Not tied to a term");
 
 export const dateText = (iso: string) => {
   const t = Date.parse(iso);
