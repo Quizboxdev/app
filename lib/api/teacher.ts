@@ -2,7 +2,7 @@ import { canonicalFilterGrade } from "@/lib/content/grades";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { userFacingError } from "@/lib/errors";
 import { indicatorsFromSummary, summarizeClassLearners, type IndicatorSummaryRow } from "@/lib/learning/analytics";
-import type { ClassWithAnalytics, GradebookRow, IndicatorLearner, IndicatorLearnersPage, NeedsAttentionRow, QuestionBankRow, TeacherAnalytics, TeacherAssignment, TeacherClass, TeacherDashboardData } from "@/lib/api/teacher-types";
+import type { ClassWithAnalytics, GradebookPage, GradebookRow, IndicatorLearner, IndicatorLearnersPage, NeedsAttentionRow, QuestionBankRow, TeacherAnalytics, TeacherAssignment, TeacherClass, TeacherDashboardData } from "@/lib/api/teacher-types";
 
 export async function getTeacherDashboard(teacherId: string, userId: string): Promise<TeacherDashboardData> {
   const supabase = getSupabaseBrowserClient();
@@ -199,8 +199,10 @@ export async function listQuestionBanks(userId: string) {
   return data ?? [];
 }
 
-export async function listGradebook(teacherId: string, filters: { page?: number; classId?: string; assignmentId?: string } = {}) {
+export async function listGradebook(teacherId: string, filters: { page?: number; classId?: string; assignmentId?: string } = {}): Promise<GradebookPage> {
   const supabase = getSupabaseBrowserClient();
+  const page = Math.max(1, Math.floor(filters.page ?? 1));
+  const pageSize = 50;
 
   const { data: classes, error: classError } = await supabase
     .from("classes")
@@ -210,22 +212,23 @@ export async function listGradebook(teacherId: string, filters: { page?: number;
   if (classError) throw new Error(userFacingError(classError));
 
   const ids = (classes ?? []).map((c: { id: string }) => c.id);
-  if (!ids.length) return [];
+  if (!ids.length) return { rows: [], total: 0, page, pageSize, hasMore: false };
 
-  const page = Math.max(1, Math.floor(filters.page ?? 1));
   let query = supabase
     .from("gradebook")
-    .select("*")
+    .select("*", { count: "exact" })
     .in("class_id", ids)
     .order("graded_at", { ascending: false })
     .order("id")
-    .range((page - 1) * 50, page * 50 - 1);
+    .range((page - 1) * pageSize, page * pageSize - 1);
   if (filters.classId) query = query.eq("class_id", filters.classId);
   if (filters.assignmentId) query = query.eq("assignment_id", filters.assignmentId);
-  const { data, error } = await query;
+  const { data, error, count } = await query;
 
   if (error) throw new Error(userFacingError(error));
-  return data ?? [];
+  const rows = (data ?? []) as GradebookRow[];
+  const total = Number(count ?? rows.length);
+  return { rows, total, page, pageSize, hasMore: page * pageSize < total };
 }
 
 export async function getTeacherSubmission(attemptId: string) {
