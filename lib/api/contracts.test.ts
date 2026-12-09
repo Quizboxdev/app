@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mock = vi.hoisted(() => {
-  const result = { data: [], error: null, count: 0 };
+  const result: { data: unknown[]; error: unknown; count: number } = { data: [], error: null, count: 0 };
   const query: any = { then: (resolve: any) => Promise.resolve(result).then(resolve) };
   for (const name of ["select", "insert", "update", "eq", "in", "is", "or", "order", "range", "limit", "single", "ilike"]) query[name] = vi.fn(() => query);
   return { query, result, rpc: vi.fn(async () => ({ data: {}, error: null })), from: vi.fn(() => query) };
