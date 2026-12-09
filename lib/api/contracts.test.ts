@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mock = vi.hoisted(() => {
-  const result = { data: [], error: null, count: 0 };
+  const result: { data: unknown[]; error: unknown; count: number } = { data: [], error: null, count: 0 };
   const query: any = { then: (resolve: any) => Promise.resolve(result).then(resolve) };
   for (const name of ["select", "insert", "update", "eq", "in", "is", "or", "order", "range", "limit", "single", "ilike"]) query[name] = vi.fn(() => query);
-  return { query, rpc: vi.fn(async () => ({ data: {}, error: null })), from: vi.fn(() => query) };
+  return { query, result, rpc: vi.fn(async () => ({ data: {}, error: null })), from: vi.fn(() => query) };
 });
 vi.mock("@/lib/supabase/client", () => ({ getSupabaseBrowserClient: () => mock }));
 import { countActiveLearnersByClass, createClass, publishAssignment, listGradebook, listTeacherClasses, listIndicatorLearners } from "./teacher";
@@ -12,7 +12,7 @@ import { joinClass } from "./student";
 import { listCurriculumNodes, getQuestionAvailability } from "./curriculum";
 import { startAttempt, getAttempt, saveResponse, saveResponsesBatch, submitAttempt, getResult, getAttemptReview, getMyResults, savePracticeResponse } from "./assessment";
 
-beforeEach(() => { vi.clearAllMocks(); });
+beforeEach(() => { vi.clearAllMocks(); mock.result.data = []; mock.result.error = null; mock.result.count = 0; });
 describe("accepted learning-loop API contracts", () => {
   it("creates a class through the existing RLS table", async () => { await createClass({ class_name: "Test", teacher_user_id: "teacher" }); expect(mock.from).toHaveBeenCalledWith("classes"); expect(mock.query.insert).toHaveBeenCalledWith({ class_name: "Test", teacher_user_id: "teacher" }); });
   it("normalizes class joining through its RPC", async () => { await joinClass(" qb123 "); expect(mock.rpc).toHaveBeenCalledWith("qb_join_class", { p_join_code: "QB123" }); });
@@ -52,5 +52,6 @@ describe("accepted learning-loop API contracts", () => {
     await countActiveLearnersByClass(["c1", "c2"]); expect(mock.from).toHaveBeenCalledWith("classes"); expect(mock.query.in).toHaveBeenCalledWith("id", ["c1", "c2"]); expect(mock.query.eq).toHaveBeenCalledWith("class_memberships.status", "active");
   });
   it("does not fetch gradebook without authorized classes", async () => { await listGradebook("t"); expect(mock.from).not.toHaveBeenCalledWith("gradebook"); });
+  it("returns explicit gradebook page metadata", async () => { mock.result.data = [{ id: "c1" }]; mock.result.count = 51; const result = await listGradebook("t", { page: 2 }); expect(result).toMatchObject({ total: 51, page: 2, pageSize: 50, hasMore: false }); expect(mock.query.select).toHaveBeenCalledWith("*", { count: "exact" }); expect(mock.query.range).toHaveBeenCalledWith(50, 99); });
   it("scopes learner drill-down to class and objective", async () => { await listIndicatorLearners("c", "n"); expect(mock.rpc).toHaveBeenCalledWith("qb_indicator_learners_page", { p_class_id: "c", p_node_id: "n", p_page: 1, p_limit: 25 }); });
 });
