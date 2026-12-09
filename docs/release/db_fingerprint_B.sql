@@ -192,7 +192,9 @@ with c(v, k, o) as (values
   ('20261209020000','f','quizbox_league.require_academic_passport_on'),
   ('20261209020000','f','public.league_academic_passport'),
   ('20261209030000','f','quizbox_league.require_passport_mastery_on'),
-  ('20261209030000','f','public.league_passport_mastery')), r as (
+  ('20261209030000','f','public.league_passport_mastery'),
+  ('20261209040000','f','quizbox_league.require_passport_activity_on'),
+  ('20261209040000','f','public.league_passport_activity')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null

@@ -71,3 +71,15 @@ Tested on isolated PostgreSQL with stand-in accounts, schools and badge tables (
 ### Not verified (slice E)
 
 Tested on isolated PostgreSQL with a stand-in `index_results` table; the real table and its append-only trigger were not run in the same database. Static render tests only for the screen, and nothing was opened in a browser. Nothing was applied to Preview or Production.
+
+## Slice F: practice and competition activity
+
+- `public.league_passport_activity(p_learner)`: read only, behind `flags.league_passport_activity_v1` (the database also needs `flags.league_hierarchy` and `flags.league_evidence_ledger`). Same readers as the cabinet and passport.
+- Per term and kind of activity (practice, assignments, competitions, mock exams): answered, correct, incorrect, skipped, accuracy and days active, from the evidence ledger. **A record of activity, not a score**: no policy applied, never used for ranking.
+- Rows an integrity review has flagged or excluded are left out without any mark, so the learner is not shown a review state. This is a default taken here; tell me if you want them shown or counted separately.
+- Shown as a "Practice and competition activity" section of `/student/passport` and `/parent/passport` when the switch is on. If it fails to load, the rest of the passport still shows.
+- Not returned: source, reference, question, response times, review reasons, other learners.
+
+### Not verified (slice F)
+
+Tested on isolated PostgreSQL with stand-in ledger and status tables; the real tables and their append-only triggers were not run in the same database. Static render tests only for the screen, and nothing was opened in a browser. Nothing was applied to Preview or Production.

@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadFlags } from "@/lib/api/core";
-import { academicPassport, passportMastery, LeagueError, type AcademicPassport as Passport, type PassportBest, type PassportLevel, type PassportMastery, type PassportMasteryPeriod } from "@/lib/api/league";
+import { academicPassport, passportActivity, passportMastery, LeagueError, type AcademicPassport as Passport, type PassportBest, type PassportLevel, type PassportActivity, type PassportMastery, type PassportMasteryPeriod } from "@/lib/api/league";
 import { listGuardianChildren, type GuardianChild } from "@/lib/api/scheduled-assignments";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { QbEmptyState, QbPill } from "@/components/ui/QbPrimitives";
 import { QBadge } from "@/components/league/QBadge";
 import { dateText, periodText, rankText, scopeText } from "@/lib/league/trophies";
-import { endReasonText, pctText, spanText, SUBJECT_STATUS_TEXT, verificationText } from "@/lib/league/passport";
+import { endReasonText, pctText, spanText, streamText, SUBJECT_STATUS_TEXT, verificationText } from "@/lib/league/passport";
 
 export function LevelRow({ level }: { level: PassportLevel }) {
   return <li className="qb-card" data-level-current={level.current ? "yes" : "no"} style={{ display: "flex", gap: "1rem", alignItems: "center", listStyle: "none" }}>
@@ -83,6 +83,26 @@ export function MasteryView({ mastery }: { mastery: PassportMastery }) {
   </section>;
 }
 
+/** Pure display of the activity record. It is a record of what was answered, not a score, and it works nothing out. */
+export function ActivityView({ activity }: { activity: PassportActivity }) {
+  return <section aria-labelledby="passport-activity">
+    <h2 id="passport-activity" style={{ marginBottom: "0.2rem" }}>Practice and competition activity</h2>
+    <p className="qb-muted" style={{ marginTop: 0 }}>How much was answered in each term. This is a record of activity, not a ranking score.</p>
+    {!activity.authorized ? <p className="qb-muted">Activity is not available to you.</p>
+      : activity.periods.length === 0 ? <p className="qb-muted">No activity has been recorded yet.</p>
+      : <>
+        {activity.counts ? <p className="qb-muted" aria-label="Activity totals">{activity.counts.answers} answers on {activity.counts.active_days} days in all.</p> : null}
+        <ul style={{ display: "grid", gap: "0.6rem", padding: 0, margin: 0 }}>{activity.periods.map((p) => <li key={p.period ? `${p.period.academic_year}-${p.period.term}` : "none"} className="qb-card" style={{ listStyle: "none" }}>
+          <strong>{periodText(p.period)}</strong>
+          <ul style={{ display: "grid", gap: "0.3rem", padding: 0, margin: "0.5rem 0 0" }}>{p.streams.map((st) => <li key={st.stream} data-activity-stream={st.stream} style={{ listStyle: "none", display: "flex", gap: "0.75rem", flexWrap: "wrap", justifyContent: "space-between" }}>
+            <span><strong>{streamText(st.stream)}</strong> <span className="qb-muted">{st.active_days} {st.active_days === 1 ? "day" : "days"}</span></span>
+            <span>{st.answered} answered · {st.correct} correct{st.unanswered > 0 ? ` · ${st.unanswered} skipped` : ""}{st.accuracy_pct !== null ? ` · ${pctText(st.accuracy_pct)}` : ""}</span>
+          </li>)}</ul>
+        </li>)}</ul>
+      </>}
+  </section>;
+}
+
 type Mode = "learner" | "parent";
 
 export default function AcademicPassportScreen({ mode }: { mode: Mode }) {
@@ -94,13 +114,18 @@ export default function AcademicPassportScreen({ mode }: { mode: Mode }) {
   const [masteryOn, setMasteryOn] = useState(false);
   const [masteryError, setMasteryError] = useState("");
   const masteryFlag = useRef(false);
+  const [activity, setActivity] = useState<PassportActivity | null>(null);
+  const [activityOn, setActivityOn] = useState(false);
+  const [activityError, setActivityError] = useState("");
+  const activityFlag = useRef(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
 
   const load = useCallback(async (learner: string) => {
-    setBusy(true); setError(""); setPassport(null); setMastery(null); setMasteryError("");
+    setBusy(true); setError(""); setPassport(null); setMastery(null); setMasteryError(""); setActivity(null); setActivityError("");
     // The subject history loads on its own: if it fails, the rest of the passport still shows.
     if (masteryFlag.current) passportMastery(learner).then(setMastery).catch((cause) => setMasteryError(cause instanceof Error ? cause.message : "We could not load the subject history."));
+    if (activityFlag.current) passportActivity(learner).then(setActivity).catch((cause) => setActivityError(cause instanceof Error ? cause.message : "We could not load the activity."));
     try { setPassport(await academicPassport(learner)); }
     catch (cause) { setError(cause instanceof LeagueError || cause instanceof Error ? cause.message : "We could not load the academic passport."); }
     finally { setBusy(false); }
@@ -113,7 +138,7 @@ export default function AcademicPassportScreen({ mode }: { mode: Mode }) {
         const flags = await loadFlags();
         if (!alive) return;
         if (flags.league_academic_passport_v1 !== true) { setOn(false); setBusy(false); return; }
-        setOn(true); masteryFlag.current = flags.league_passport_mastery_v1 === true; setMasteryOn(masteryFlag.current);
+        setOn(true); masteryFlag.current = flags.league_passport_mastery_v1 === true; setMasteryOn(masteryFlag.current); activityFlag.current = flags.league_passport_activity_v1 === true; setActivityOn(activityFlag.current);
         if (mode === "learner") {
           const { data } = await getSupabaseBrowserClient().auth.getSession();
           const id = data.session?.user.id ?? "";
@@ -146,6 +171,7 @@ export default function AcademicPassportScreen({ mode }: { mode: Mode }) {
     </div> : null}
     {passport ? <PassportView passport={passport} who={name} /> : null}
     {masteryOn && passport?.authorized ? (masteryError ? <p className="qb-muted" role="alert">We could not load the subject history. {masteryError}</p> : mastery ? <MasteryView mastery={mastery} /> : <p className="qb-muted" role="status">Loading the subject history…</p>) : null}
-    <p className="qb-muted">This is part of the passport: school levels, best badges and, once switched on, subject history. Growth and sharing come later. Badge artwork is still a design preview.</p>
+    {activityOn && passport?.authorized ? (activityError ? <p className="qb-muted" role="alert">We could not load the activity. {activityError}</p> : activity ? <ActivityView activity={activity} /> : <p className="qb-muted" role="status">Loading the activity…</p>) : null}
+    <p className="qb-muted">This is part of the passport: school levels, best badges and, once switched on, subject history and activity. Growth and sharing come later. Badge artwork is still a design preview.</p>
   </div>;
 }
