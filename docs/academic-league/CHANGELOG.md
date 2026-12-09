@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-09, Phase 10 slice A learner trophy cabinet (OFF)
+
+Added migration `20261209010000_league_trophy_cabinet.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_trophy_cabinet_v1` switch is off by default and also needs the hierarchy and badge registry flags. `league_trophy_cabinet` returns a learner's own badge history (learner, consented guardian or administrator only), with active titles kept apart from archived, revoked and superseded awards; promotions and transfers never change it. Read only: nothing is written, no screen, no sharing or verification yet. No Preview or Production database was changed by the agent.
+
 ## 2026-12-08, Phase 09D assigned-class teacher scope (OFF)
 
 Added migration `20261208060000_league_teacher_dashboard.sql`, rollback and contract coverage for teacher-assigned Academic League class insights. The new `flags.league_teacher_dashboard_v1` switch is off by default and depends on the verified school dashboard chain. Teachers can read aggregate metrics only for active classes whose `teacher_user_id` is their signed-in account; the existing school aggregate reader remains the single scoring implementation. No learner IDs, raw answers or public rankings are returned. No Preview or Production database was changed by the agent.

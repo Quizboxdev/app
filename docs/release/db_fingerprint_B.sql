@@ -2,7 +2,6 @@
 -- Run the same part on BOTH projects (Preview fngdtxayfoiffbcbmcum and Production fmgccmqxfjppqydkhaiu) and compare the 'status' column row by row.
 -- ok = every sampled object of that migration exists; PARTIAL = some do; MISSING = none do (the migration was not applied); data-only = it only inserts rows, so look at the notes.
 with c(v, k, o) as (values
-  ('20261087100000','t','public.parent_profiles'),
   ('20261117130000','f','public.qb_family_guardian_requests'),
   ('20261117130000','f','public.qb_family_staff_verifications'),
   ('20261117130000','f','public.qb_family_staff_decide'),
@@ -187,7 +186,9 @@ with c(v, k, o) as (values
   ('20261208060000','f','quizbox_league.require_teacher_dashboard_on'),
   ('20261208060000','f','public.league_teacher_classes'),
   ('20261208060000','f','public.league_teacher_dashboard_for'),
-  ('20261208070000','f','public.challenge_admin_overview')), r as (
+  ('20261208070000','f','public.challenge_admin_overview'),
+  ('20261209010000','f','quizbox_league.require_trophy_cabinet_on'),
+  ('20261209010000','f','public.league_trophy_cabinet')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null
