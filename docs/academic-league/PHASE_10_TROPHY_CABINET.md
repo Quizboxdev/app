@@ -8,6 +8,7 @@ Phase 10 (`MASTER_IMPLEMENTATION_PLAN.md`) is split into small, default-off slic
 - Who can read: the learner, an administrator, or a guardian whose consented link allows viewing progress (the same `quizbox_league.sees_all` rule as the Phase 09 learner insights). Anyone else receives `authorized: false` and an empty list, never an error that reveals the learner exists.
 - The TypeScript wrapper `trophyCabinet` in `lib/api/league.ts`. **No screen is built in this slice.**
 - The learner page `/student/trophies`, behind the same flag. It separates active titles from archived, superseded and revoked history, shows bounded counts, and states the privacy boundary in plain language. The page makes one authenticated bootstrap call and one read-only cabinet call; it never reads badge tables in the browser.
+- The TypeScript wrapper `trophyCabinet` in `lib/api/league.ts`. No screen is built in slice A.
 
 ## The state of a trophy
 
@@ -26,3 +27,20 @@ Current milestone targets, the academic passport, the badge education experience
 ## Not verified
 
 Tested on isolated PostgreSQL with stand-in badge tables (columns only, no foreign keys); the real registry migration is covered by its own contract test, so integration of the two is not proven by a single database run. The page was not looked at in a browser. Nothing was applied to Preview or Production.
+Current milestone targets, the academic passport, the badge education experience, achievement notifications, authorized social sharing, credential verification and the Hall of Fame. Each needs its own flag and consent decisions; none is started. The test "private achievements cannot be shared" and "verification identifiers cannot expose private learner data" belong to the sharing and verification slices.
+
+## Not verified
+
+Tested on isolated PostgreSQL with stand-in badge tables (columns only, no foreign keys); the real registry migration is covered by its own contract test, so integration of the two is not proven by a single database run. No screen exists, so nothing was looked at in a browser. Nothing was applied to Preview or Production.
+
+## Slice B: the screens
+
+- `/student/trophies`: the signed-in learner's own cabinet. `/parent/trophies`: a learner picker limited to children whose link allows viewing progress, then the same shelves. Both use the `TrophyCabinetScreen` component and the wrapper `trophyCabinet`; the database still decides who may read.
+- Shelves, in order: Current, Past terms, Replaced, Withdrawn. Only non-empty shelves show. Badge totals sit above them. A note appears when the 200-badge window is shorter than the full history.
+- Behind `flags.league_trophy_cabinet_v1`: with the flag off both pages show a plain "not switched on yet" message and the navigation links are hidden. The database function raises `QB_FEATURE_DISABLED` independently.
+- The withdrawal reason is never shown (the reader does not return it).
+- Badge art is the existing design-preview `QBadge`, and the screen says so. Final artwork is not part of this slice.
+
+### Not verified (slice B)
+
+Static render tests only; no DOM test environment is installed, so the effect paths (flag off, load, error, learner picker) were not exercised by a test, and the screen was not opened in a browser because the cabinet function is not applied to Preview yet. Phone-width layout is unchecked.

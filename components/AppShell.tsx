@@ -68,6 +68,7 @@ export default function AppShell({
   const [leagueSchoolOn, setLeagueSchoolOn] = useState(false);                                       // verified school League summaries (closed until the owner opens it)
   const [leagueTeacherOn, setLeagueTeacherOn] = useState(false);                                     // assigned-class League summaries (closed until the owner opens it)
   const [leagueTrophyOn, setLeagueTrophyOn] = useState(false);                                       // learner trophy cabinet (closed until the owner opens it)
+  const [trophyOn, setTrophyOn] = useState(false);                                                   // the League trophy cabinet (closed until the owner opens it)
   const [interschoolOn, setInterschoolOn] = useState(false);                                      // the Inter-school flag (closed until the owner opens it)
   const contentRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -88,6 +89,7 @@ export default function AppShell({
   }, [router]);
 
   useEffect(() => { loadFlags().then((f) => { setFamilyOn(f.family_workspace === true); setMockOn(f.mock_exams === true); setInterschoolOn(f.interschool === true); setLeagueOn(f.league_hierarchy === true); setLeagueSchoolOn(f.league_school_dashboard_v1 === true); setLeagueTeacherOn(f.league_teacher_dashboard_v1 === true); setLeagueTrophyOn(f.league_trophy_cabinet_v1 === true); }).catch(() => { setFamilyOn(false); setMockOn(false); setInterschoolOn(false); setLeagueOn(false); setLeagueSchoolOn(false); setLeagueTeacherOn(false); setLeagueTrophyOn(false); }); }, []);
+  useEffect(() => { loadFlags().then((f) => { setFamilyOn(f.family_workspace === true); setMockOn(f.mock_exams === true); setInterschoolOn(f.interschool === true); setLeagueOn(f.league_hierarchy === true); setLeagueSchoolOn(f.league_school_dashboard_v1 === true); setLeagueTeacherOn(f.league_teacher_dashboard_v1 === true); setTrophyOn(f.league_trophy_cabinet_v1 === true); }).catch(() => { setFamilyOn(false); setMockOn(false); setInterschoolOn(false); setLeagueOn(false); setLeagueSchoolOn(false); setLeagueTeacherOn(false); setTrophyOn(false); }); }, []);
 
   // Whether this person may see the current address. Null until their role and staff access have been read, so nobody is sent away early.
   const routeCheck = useMemo<{ allowed: boolean; home: string } | null>(() => {
@@ -209,6 +211,7 @@ export default function AppShell({
       add("Parent", [
         ["/parent", "Learning summary"],
         ["/parent/schedule", "Learning plan"],
+        ...when(trophyOn, [["/parent/trophies", "Trophy cabinet"]]),
       ]);
       add("Me", [["/notifications", "Notifications"], ["/subscribe", "Subscribe"], ["/account", "Account"]]);
       return groups;
@@ -270,6 +273,7 @@ export default function AppShell({
     add("My learning", [
       ["/student/results", "Progress"],
       ...when(leagueTrophyOn, [["/student/trophies", "Trophy cabinet"]]),
+      ...when(trophyOn, [["/student/trophies", "My trophy cabinet"]]),
       ["/student/assessments", "Tests & Practice"],
       ["/marketplace", "Marketplace"],
       ["/marketplace/mine", "My question sets"],
@@ -279,6 +283,7 @@ export default function AppShell({
     add("Administration", administration);
     return groups;
   }, [ctx, inSchool, pathname, sme, staff, sponsorEngine, familyOn, mockOn, interschoolOn, leagueOn, leagueSchoolOn, leagueTeacherOn, leagueTrophyOn]);
+  }, [ctx, inSchool, pathname, sme, staff, sponsorEngine, familyOn, mockOn, interschoolOn, leagueOn, leagueSchoolOn, leagueTeacherOn, trophyOn]);
 
   const nav = useMemo(() => groups.flatMap((group) => group.items), [groups]);
   // The most specific matching link is the current page (so /admin is not active on /admin/content).
