@@ -37,3 +37,6 @@ export const spanText = (l: Pick<PassportLevel, "valid_from" | "valid_to" | "cur
 /** A percentage the database sent, or a dash when it sent none. */
 export const pctText = (n: number | null | undefined) => (typeof n === "number" ? `${Math.round(n * 10) / 10}%` : "–");
 export const SUBJECT_STATUS_TEXT: Record<"OFFICIAL" | "PROVISIONAL", string> = { OFFICIAL: "Official", PROVISIONAL: "Not enough evidence yet" };
+
+export const STREAM_TEXT: Record<"PRACTICE" | "ASSIGNMENT" | "COMPETITION" | "MOCK", string> = { PRACTICE: "Practice", ASSIGNMENT: "Assignments", COMPETITION: "Competitions", MOCK: "Mock exams" };
+export const streamText = (s: string) => STREAM_TEXT[s as keyof typeof STREAM_TEXT] ?? s;

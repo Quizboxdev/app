@@ -4,11 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("next/link", () => ({ default: ({ children, href, className }: { children: React.ReactNode; href: string; className?: string }) => <a href={href} className={className}>{children}</a> }));
 vi.mock("@/lib/supabase/client", () => ({ getSupabaseBrowserClient: () => ({}) }));
 
-import AcademicPassportScreen, { MasteryView, PassportView } from "./AcademicPassport";
+import AcademicPassportScreen, { ActivityView, MasteryView, PassportView } from "./AcademicPassport";
 import StudentPassportPage from "@/app/(app)/student/passport/page";
 import ParentPassportPage from "@/app/(app)/parent/passport/page";
 import { endReasonText, pctText, spanText, verificationText } from "@/lib/league/passport";
-import type { AcademicPassport, PassportBest, PassportLevel, PassportMastery } from "@/lib/api/league";
+import type { AcademicPassport, PassportActivity, PassportBest, PassportLevel, PassportMastery } from "@/lib/api/league";
 
 const html = (el: React.ReactElement) => renderToStaticMarkup(el);
 const level = (over: Partial<PassportLevel>): PassportLevel => ({ id: "l1", level_code: "B8", section: "A", school: "Accra Academy", valid_from: "2026-09-01T00:00:00Z", valid_to: null, current: true, verification: "VERIFIED", end_reason: null, ...over });
@@ -66,6 +66,29 @@ describe("subject history view", () => {
     expect(denied).toContain("not available to you"); expect(denied).not.toContain("Overall mastery");
   });
   it("writes percentages simply", () => { expect(pctText(72.46)).toBe("72.5%"); expect(pctText(100)).toBe("100%"); expect(pctText(null)).toBe("–"); });
+});
+
+const activity = (over: Partial<PassportActivity>): PassportActivity => ({ authorized: true, counts: { answers: 12, active_days: 5 }, periods: [
+  { period: { academic_year: "2026/2027", term: 1 }, streams: [{ stream: "PRACTICE", answered: 8, correct: 6, incorrect: 2, unanswered: 1, accuracy_pct: 75, active_days: 3 }, { stream: "COMPETITION", answered: 4, correct: 2, incorrect: 2, unanswered: 0, accuracy_pct: null, active_days: 1 }] },
+  { period: null, streams: [{ stream: "PRACTICE", answered: 1, correct: 1, incorrect: 0, unanswered: 0, accuracy_pct: 100, active_days: 1 }] }], ...over });
+
+describe("activity view", () => {
+  it("shows each term and stream in plain words, with a skipped note only when there are some", () => {
+    const h = html(<ActivityView activity={activity({})} />);
+    expect(h).toContain("Practice and competition activity"); expect(h).toContain("12 answers on 5 days in all"); expect(h).toContain("2026/2027 · Term 1");
+    expect(h).toContain("Practice"); expect(h).toContain("Competitions"); expect(h).toContain("8 answered · 6 correct · 1 skipped · 75%");
+    expect(h).toContain("4 answered · 2 correct"); expect(h.match(/skipped/g)).toHaveLength(1); expect(h).toContain("1 day"); expect(h).toContain("3 days");
+    expect(h).toContain("Not tied to a term"); expect(h).toContain('data-activity-stream="COMPETITION"');
+  });
+  it("calls itself a record of activity and never a score or rank", () => {
+    const h = html(<ActivityView activity={activity({})} />);
+    expect(h).toContain("not a ranking score"); expect(h).not.toMatch(/rank \d/i);
+  });
+  it("says so when there is nothing, or when it is not available", () => {
+    expect(html(<ActivityView activity={activity({ periods: [] })} />)).toContain("No activity has been recorded yet");
+    const denied = html(<ActivityView activity={{ authorized: false, counts: null, periods: [] }} />);
+    expect(denied).toContain("not available to you"); expect(denied).not.toContain("answers on");
+  });
 });
 
 describe("the two passport pages", () => {

@@ -47,6 +47,8 @@ export const FEATURE_FLAGS = [
   "league_academic_passport_v1",
   // Subject mastery history in the passport, from stored official results of closed periods. The database also requires the hierarchy and stored-results flags.
   "league_passport_mastery_v1",
+  // Practice, assignment, competition and mock exam activity in the passport, from the evidence ledger. The database also requires the hierarchy and evidence ledger flags.
+  "league_passport_activity_v1",
 ] as const;
 export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
 export type FlagMap = Record<FeatureFlag, boolean>;
@@ -56,7 +58,7 @@ export const DEFAULT_FLAGS: FlagMap = {
   student_self_pay: false, paid_challenges: false, offline_learning: false, guardian_consent_required: false, sponsor_consent_required: true, buy_coins_enabled: false,
   q_insignia_subject_cards_v02: false, q_insignia_concept_photos: false,
   design_v02_help: false, repeat_assignments: false, teacher_profile_edit: false, family_workspace: false, mock_exams: false,
-  interschool: false, interschool_public: false, interschool_sponsorship: false, interschool_certificates: false, league_hierarchy: false, league_curriculum_console: false, league_ranking_contract: false, league_eligible_ranking_preview: false, league_institutional_aggregation: false, league_badge_design_v1: false, league_badge_issuance: false, league_public_leaderboard_v1: false, league_dashboard_insights_v1: false, league_school_dashboard_v1: false, league_teacher_dashboard_v1: false, league_trophy_cabinet_v1: false, league_academic_passport_v1: false, league_passport_mastery_v1: false,
+  interschool: false, interschool_public: false, interschool_sponsorship: false, interschool_certificates: false, league_hierarchy: false, league_curriculum_console: false, league_ranking_contract: false, league_eligible_ranking_preview: false, league_institutional_aggregation: false, league_badge_design_v1: false, league_badge_issuance: false, league_public_leaderboard_v1: false, league_dashboard_insights_v1: false, league_school_dashboard_v1: false, league_teacher_dashboard_v1: false, league_trophy_cabinet_v1: false, league_academic_passport_v1: false, league_passport_mastery_v1: false, league_passport_activity_v1: false,
 };
 
 export function flagsFromSettings(rows: Array<{ key: string; value: unknown }>): FlagMap {

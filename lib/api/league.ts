@@ -220,6 +220,11 @@ export type PassportMasteryPeriod = { period: { academic_year: string; term: num
 export type PassportMastery = { authorized: boolean; learner_user_id?: string; counts: { periods: number; subjects: number } | null; periods: PassportMasteryPeriod[] };
 export const passportMastery = (learner: string) => rpc<PassportMastery>("league_passport_mastery", { p_learner: learner });
 
+export type ActivityStream = "PRACTICE" | "ASSIGNMENT" | "COMPETITION" | "MOCK";
+export type PassportActivityStream = { stream: ActivityStream; answered: number; correct: number; incorrect: number; unanswered: number; accuracy_pct: number | null; active_days: number };
+export type PassportActivity = { authorized: boolean; learner_user_id?: string; counts: { answers: number; active_days: number } | null; periods: Array<{ period: { academic_year: string; term: number } | null; streams: PassportActivityStream[] }> };
+export const passportActivity = (learner: string) => rpc<PassportActivity>("league_passport_activity", { p_learner: learner });
+
 export type SchoolDashboard = {
   authorized: boolean;
   school: { id: string; name: string };
