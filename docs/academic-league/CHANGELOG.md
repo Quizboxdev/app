@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-09, Phase 10 slice G passport growth section (OFF)
+
+Added migration `20261209050000_league_passport_growth.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_passport_growth_v1` switch is off by default and also needs the hierarchy and stored-results flags. `league_passport_growth` reads the stored official growth results (the change in overall mastery between two finished terms) and the two figures they came from; nothing is computed or written. The two passport screens gain a "Growth between terms" section when the switch is on. Turning it on lets learners and consented guardians see stored official results, so it follows the owner's decision on releasing results.
+
 ## 2026-12-09, Phase 10 slice F passport practice and competition activity (OFF)
 
 Added migration `20261209040000_league_passport_activity.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_passport_activity_v1` switch is off by default and also needs the hierarchy and evidence ledger flags. `league_passport_activity` counts, per term, what the learner answered in practice, assignments, competitions and mock exams, from the evidence ledger. It is a record of activity, not a score, and rows under integrity review are left out without a mark. The passport screens gain a "Practice and competition activity" section when the switch is on.
