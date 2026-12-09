@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-09, migration register brought up to date (docs only)
+
+The owner ran the migration fingerprint on Preview and Production: every League migration, M1 to M17, reports `ok`. The register's "not yet applied anywhere" notes were stale and now say so (new section 2A). Applying a migration does not switch a feature on; every League switch is still off until the owner sets it. No code, migration or flag changed.
+
 ## 2026-12-09, Phase 10 slice G passport growth section (OFF)
 
 Added migration `20261209050000_league_passport_growth.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_passport_growth_v1` switch is off by default and also needs the hierarchy and stored-results flags. `league_passport_growth` reads the stored official growth results (the change in overall mastery between two finished terms) and the two figures they came from; nothing is computed or written. The two passport screens gain a "Growth between terms" section when the switch is on. Turning it on lets learners and consented guardians see stored official results, so it follows the owner's decision on releasing results.
