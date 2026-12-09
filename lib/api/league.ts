@@ -203,6 +203,18 @@ export type TrophyCabinet = {
 export const trophyCabinet = (learner: string, limit = 200) =>
   rpc<TrophyCabinet>("league_trophy_cabinet", { p_learner: learner, p_limit: limit });
 
+// Phase 10 slice C: the academic passport, first part (level and school history, highest finalized badge per scope). Read only.
+export type PassportLevel = { id: string; level_code: string; section: string | null; school: string | null; valid_from: string; valid_to: string | null; current: boolean; verification: "VERIFIED" | "SELF_DECLARED" | "RECONSTRUCTED"; end_reason: "TRANSFER" | "PROMOTION" | "WITHDRAWN" | "CORRECTION" | null };
+export type PassportBest = { scope: string; label: string; material: "BRONZE" | "SILVER" | "GOLD" | "DIAMOND"; rank: number; eligible_cohort: number; level_code: string; subject_code: string | null; awarded_at: string; period: { academic_year: string; term: number } | null };
+export type AcademicPassport = {
+  authorized: boolean;
+  learner_user_id?: string;
+  counts: { enrolments: number; schools: number; finalized_badges: number } | null;
+  levels: PassportLevel[];
+  highest_by_scope: PassportBest[];
+};
+export const academicPassport = (learner: string) => rpc<AcademicPassport>("league_academic_passport", { p_learner: learner });
+
 export type SchoolDashboard = {
   authorized: boolean;
   school: { id: string; name: string };

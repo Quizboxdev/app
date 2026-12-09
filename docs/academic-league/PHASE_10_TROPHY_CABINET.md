@@ -37,3 +37,14 @@ Tested on isolated PostgreSQL with stand-in badge tables (columns only, no forei
 ### Not verified (slice B)
 
 Static render tests only; no DOM test environment is installed, so the effect paths (flag off, load, error, learner picker) were not exercised by a test, and the screen was not opened in a browser because the cabinet function is not applied to Preview yet. Phone-width layout is unchecked.
+## Slice C: the academic passport, first part
+
+- `public.league_academic_passport(p_learner)`: read only, behind `flags.league_academic_passport_v1` (the database also needs `flags.league_hierarchy` and `flags.league_badge_issuance`). Same readers as the cabinet: the learner, an administrator, or a consented guardian.
+- **Levels**: the learner's enrolment ledger rows, newest first (level, section, school name, dates, current or ended, verification, end reason). **Highest by scope**: the best finalized badge in each scope; revoked and superseded awards never count.
+- Not returned: who made a change, how an enrolment was created, class or market internals, any revocation reason, other learners.
+- The TypeScript wrapper is `academicPassport` in `lib/api/league.ts`. No screen in this slice.
+- Still to come for the passport: subject mastery history, practice and competition activity, academic growth, curriculum coverage, completed interventions and historical rankings; then sharing and verification.
+
+### Not verified (slice C)
+
+Tested on isolated PostgreSQL with stand-in accounts, schools and badge tables (the enrolment ledger is the real one from the hierarchy migration). The real badge registry migration was not run in the same database. No screen exists, nothing was looked at in a browser and nothing was applied to Preview or Production.
