@@ -215,6 +215,11 @@ export type AcademicPassport = {
 };
 export const academicPassport = (learner: string) => rpc<AcademicPassport>("league_academic_passport", { p_learner: learner });
 
+export type PassportMasterySubject = { title: string; weight: number | null; status: "OFFICIAL" | "PROVISIONAL"; mastery: number | null; accuracy_pct: number | null; coverage_pct: number | null; counted_questions: number | null; required_questions: number | null };
+export type PassportMasteryPeriod = { period: { academic_year: string; term: number }; qmi: { value: number; computed_at: string }; subjects: PassportMasterySubject[] };
+export type PassportMastery = { authorized: boolean; learner_user_id?: string; counts: { periods: number; subjects: number } | null; periods: PassportMasteryPeriod[] };
+export const passportMastery = (learner: string) => rpc<PassportMastery>("league_passport_mastery", { p_learner: learner });
+
 export type SchoolDashboard = {
   authorized: boolean;
   school: { id: string; name: string };

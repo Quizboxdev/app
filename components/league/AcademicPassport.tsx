@@ -1,14 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadFlags } from "@/lib/api/core";
-import { academicPassport, LeagueError, type AcademicPassport as Passport, type PassportBest, type PassportLevel } from "@/lib/api/league";
+import { academicPassport, passportMastery, LeagueError, type AcademicPassport as Passport, type PassportBest, type PassportLevel, type PassportMastery, type PassportMasteryPeriod } from "@/lib/api/league";
 import { listGuardianChildren, type GuardianChild } from "@/lib/api/scheduled-assignments";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { QbEmptyState, QbPill } from "@/components/ui/QbPrimitives";
 import { QBadge } from "@/components/league/QBadge";
 import { dateText, periodText, rankText, scopeText } from "@/lib/league/trophies";
-import { endReasonText, spanText, verificationText } from "@/lib/league/passport";
+import { endReasonText, pctText, spanText, SUBJECT_STATUS_TEXT, verificationText } from "@/lib/league/passport";
 
 export function LevelRow({ level }: { level: PassportLevel }) {
   return <li className="qb-card" data-level-current={level.current ? "yes" : "no"} style={{ display: "flex", gap: "1rem", alignItems: "center", listStyle: "none" }}>
@@ -57,6 +57,32 @@ export function PassportView({ passport, who }: { passport: Passport; who: strin
   </div>;
 }
 
+export function MasteryTerm({ term }: { term: PassportMasteryPeriod }) {
+  return <li className="qb-card" style={{ listStyle: "none" }}>
+    <div style={{ display: "flex", gap: "1rem", alignItems: "baseline", flexWrap: "wrap" }}>
+      <strong>{periodText(term.period)}</strong>
+      <span className="qb-muted">Overall mastery {pctText(term.qmi.value)}</span>
+    </div>
+    {term.subjects.length === 0 ? <p className="qb-muted">No subject detail was kept for this term.</p> : <ul style={{ display: "grid", gap: "0.4rem", padding: 0, margin: "0.6rem 0 0" }}>
+      {term.subjects.map((s) => <li key={s.title} data-subject-status={s.status} style={{ listStyle: "none", display: "flex", gap: "0.75rem", flexWrap: "wrap", justifyContent: "space-between" }}>
+        <span><strong>{s.title}</strong> <span className="qb-muted">{s.counted_questions ?? "–"} of {s.required_questions ?? "–"} questions counted · coverage {pctText(s.coverage_pct)}</span></span>
+        <span>{s.status === "OFFICIAL" ? `Mastery ${pctText(s.mastery)}` : <span className="qb-muted">{SUBJECT_STATUS_TEXT[s.status] ?? "Not stated"} · accuracy so far {pctText(s.accuracy_pct)}</span>}</span>
+      </li>)}
+    </ul>}
+  </li>;
+}
+
+/** Pure display of the subject history. It shows what the database returned and works nothing out. */
+export function MasteryView({ mastery }: { mastery: PassportMastery }) {
+  return <section aria-labelledby="passport-mastery">
+    <h2 id="passport-mastery" style={{ marginBottom: "0.2rem" }}>Subject history</h2>
+    <p className="qb-muted" style={{ marginTop: 0 }}>Official results of finished terms, newest first. A term appears here only after QuizBox has confirmed its result.</p>
+    {!mastery.authorized ? <p className="qb-muted">Subject history is not available to you.</p>
+      : mastery.periods.length === 0 ? <p className="qb-muted">No finished term has an official result yet.</p>
+      : <ul style={{ display: "grid", gap: "0.6rem", padding: 0, margin: 0 }}>{mastery.periods.map((t) => <MasteryTerm key={`${t.period.academic_year}-${t.period.term}`} term={t} />)}</ul>}
+  </section>;
+}
+
 type Mode = "learner" | "parent";
 
 export default function AcademicPassportScreen({ mode }: { mode: Mode }) {
@@ -64,11 +90,17 @@ export default function AcademicPassportScreen({ mode }: { mode: Mode }) {
   const [children, setChildren] = useState<GuardianChild[]>([]);
   const [learnerId, setLearnerId] = useState("");
   const [passport, setPassport] = useState<Passport | null>(null);
+  const [mastery, setMastery] = useState<PassportMastery | null>(null);
+  const [masteryOn, setMasteryOn] = useState(false);
+  const [masteryError, setMasteryError] = useState("");
+  const masteryFlag = useRef(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
 
   const load = useCallback(async (learner: string) => {
-    setBusy(true); setError(""); setPassport(null);
+    setBusy(true); setError(""); setPassport(null); setMastery(null); setMasteryError("");
+    // The subject history loads on its own: if it fails, the rest of the passport still shows.
+    if (masteryFlag.current) passportMastery(learner).then(setMastery).catch((cause) => setMasteryError(cause instanceof Error ? cause.message : "We could not load the subject history."));
     try { setPassport(await academicPassport(learner)); }
     catch (cause) { setError(cause instanceof LeagueError || cause instanceof Error ? cause.message : "We could not load the academic passport."); }
     finally { setBusy(false); }
@@ -81,7 +113,7 @@ export default function AcademicPassportScreen({ mode }: { mode: Mode }) {
         const flags = await loadFlags();
         if (!alive) return;
         if (flags.league_academic_passport_v1 !== true) { setOn(false); setBusy(false); return; }
-        setOn(true);
+        setOn(true); masteryFlag.current = flags.league_passport_mastery_v1 === true; setMasteryOn(masteryFlag.current);
         if (mode === "learner") {
           const { data } = await getSupabaseBrowserClient().auth.getSession();
           const id = data.session?.user.id ?? "";
@@ -113,6 +145,7 @@ export default function AcademicPassportScreen({ mode }: { mode: Mode }) {
       <QbPill tone="info">Authorized progress view</QbPill>
     </div> : null}
     {passport ? <PassportView passport={passport} who={name} /> : null}
-    <p className="qb-muted">This is the first part of the passport: school levels and best badges. Subject history, growth and sharing come later. Badge artwork is still a design preview.</p>
+    {masteryOn && passport?.authorized ? (masteryError ? <p className="qb-muted" role="alert">We could not load the subject history. {masteryError}</p> : mastery ? <MasteryView mastery={mastery} /> : <p className="qb-muted" role="status">Loading the subject history…</p>) : null}
+    <p className="qb-muted">This is part of the passport: school levels, best badges and, once switched on, subject history. Growth and sharing come later. Badge artwork is still a design preview.</p>
   </div>;
 }

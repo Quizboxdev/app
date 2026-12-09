@@ -59,3 +59,15 @@ Static render tests only; no DOM test environment is installed, so the effect pa
 ### Not verified (slice C)
 
 Tested on isolated PostgreSQL with stand-in accounts, schools and badge tables (the enrolment ledger is the real one from the hierarchy migration). The real badge registry migration was not run in the same database. No screen exists, nothing was looked at in a browser and nothing was applied to Preview or Production.
+
+## Slice E: subject mastery history
+
+- `public.league_passport_mastery(p_learner)`: read only, behind `flags.league_passport_mastery_v1` (the database also needs `flags.league_hierarchy` and `flags.league_scoring_results`). Same readers as the cabinet and passport.
+- For each **finished** term: the latest stored overall mastery result, shown only if it is OFFICIAL, and each subject's mastery, accuracy, coverage and counted/required questions. A subject without enough evidence shows no mastery, only its accuracy so far.
+- Shown as a "Subject history" section of `/student/passport` and `/parent/passport` when the switch is on. If it fails to load, the rest of the passport still shows.
+- **Owner decision**: turning this on lets learners and consented guardians see official results of finished terms. Stored results (M6) are created by administrators only, so nothing appears until an administrator has stored an official result.
+- Not returned: policy version, hash, fingerprint, who worked it out, revision reasons, per-topic detail, time figures, other learners.
+
+### Not verified (slice E)
+
+Tested on isolated PostgreSQL with a stand-in `index_results` table; the real table and its append-only trigger were not run in the same database. Static render tests only for the screen, and nothing was opened in a browser. Nothing was applied to Preview or Production.
