@@ -33,3 +33,7 @@ export const spanText = (l: Pick<PassportLevel, "valid_from" | "valid_to" | "cur
   const to = l.current || !l.valid_to ? "now" : monthDay(l.valid_to);
   return from ? `${from} to ${to}` : "Dates not recorded";
 };
+
+/** A percentage the database sent, or a dash when it sent none. */
+export const pctText = (n: number | null | undefined) => (typeof n === "number" ? `${Math.round(n * 10) / 10}%` : "–");
+export const SUBJECT_STATUS_TEXT: Record<"OFFICIAL" | "PROVISIONAL", string> = { OFFICIAL: "Official", PROVISIONAL: "Not enough evidence yet" };

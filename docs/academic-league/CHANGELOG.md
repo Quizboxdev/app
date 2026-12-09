@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-09, Phase 10 slice E passport subject mastery history (OFF)
+
+Added migration `20261209030000_league_passport_mastery.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_passport_mastery_v1` switch is off by default and also needs the hierarchy and stored-results flags. `league_passport_mastery` reads the stored official overall result of each finished term and the per-subject figures kept with it; nothing is computed or written. The two passport screens gain a "Subject history" section, shown only when the switch is on. Turning it on lets learners and consented guardians see official results, so it follows the owner's decision on releasing results.
+
 ## 2026-12-09, Phase 10 slice D academic passport screens (UI only)
 
 Added `/student/passport` (the learner's own passport) and `/parent/passport` (a learner who has allowed the parent to see progress), reusing the slice C reader `league_academic_passport`. The screens list levels and schools newest first and the highest confirmed badge per scope, and show a plain "not switched on yet" message while `flags.league_academic_passport_v1` is off; the navigation links appear only when it is on. No migration, no new function, no permission change. Also corrected the totals row of the trophy cabinet to use the real grid class `cols-4`.

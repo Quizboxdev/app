@@ -4,11 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("next/link", () => ({ default: ({ children, href, className }: { children: React.ReactNode; href: string; className?: string }) => <a href={href} className={className}>{children}</a> }));
 vi.mock("@/lib/supabase/client", () => ({ getSupabaseBrowserClient: () => ({}) }));
 
-import AcademicPassportScreen, { PassportView } from "./AcademicPassport";
+import AcademicPassportScreen, { MasteryView, PassportView } from "./AcademicPassport";
 import StudentPassportPage from "@/app/(app)/student/passport/page";
 import ParentPassportPage from "@/app/(app)/parent/passport/page";
-import { endReasonText, spanText, verificationText } from "@/lib/league/passport";
-import type { AcademicPassport, PassportBest, PassportLevel } from "@/lib/api/league";
+import { endReasonText, pctText, spanText, verificationText } from "@/lib/league/passport";
+import type { AcademicPassport, PassportBest, PassportLevel, PassportMastery } from "@/lib/api/league";
 
 const html = (el: React.ReactElement) => renderToStaticMarkup(el);
 const level = (over: Partial<PassportLevel>): PassportLevel => ({ id: "l1", level_code: "B8", section: "A", school: "Accra Academy", valid_from: "2026-09-01T00:00:00Z", valid_to: null, current: true, verification: "VERIFIED", end_reason: null, ...over });
@@ -44,6 +44,28 @@ describe("academic passport view", () => {
     const h = html(<PassportView who="Ama" passport={{ authorized: false, counts: null, levels: [], highest_by_scope: [] }} />);
     expect(h).toContain("not available to you"); expect(h).not.toContain("Passport totals"); expect(h).not.toContain("Level ");
   });
+});
+
+const mastery = (over: Partial<PassportMastery>): PassportMastery => ({ authorized: true, counts: { periods: 1, subjects: 2 }, periods: [{ period: { academic_year: "2025/2026", term: 3 }, qmi: { value: 72.5, computed_at: "2026-07-20T10:00:00Z" },
+  subjects: [{ title: "Mathematics", weight: 40, status: "OFFICIAL", mastery: 80, accuracy_pct: 80, coverage_pct: 100, counted_questions: 20, required_questions: 20 }, { title: "English", weight: 30, status: "PROVISIONAL", mastery: null, accuracy_pct: 70, coverage_pct: 60, counted_questions: 9, required_questions: 15 }] }], ...over });
+
+describe("subject history view", () => {
+  it("shows each finished term with its overall result and each subject as the database gave it", () => {
+    const h = html(<MasteryView mastery={mastery({})} />);
+    expect(h).toContain("Subject history"); expect(h).toContain("2025/2026 · Term 3"); expect(h).toContain("Overall mastery 72.5%");
+    expect(h).toContain("Mathematics"); expect(h).toContain("Mastery 80%"); expect(h).toContain("20 of 20 questions counted");
+    expect(h).toContain('data-subject-status="PROVISIONAL"'); expect(h).toContain("Not enough evidence yet"); expect(h).toContain("accuracy so far 70%");
+  });
+  it("never shows a mastery figure for a subject without enough evidence", () => {
+    const h = html(<MasteryView mastery={mastery({})} />);
+    expect(h.match(/Mastery \d/g)).toHaveLength(1);
+  });
+  it("says so when there is nothing yet, or when it is not available", () => {
+    expect(html(<MasteryView mastery={mastery({ periods: [] })} />)).toContain("No finished term has an official result yet");
+    const denied = html(<MasteryView mastery={{ authorized: false, counts: null, periods: [] }} />);
+    expect(denied).toContain("not available to you"); expect(denied).not.toContain("Overall mastery");
+  });
+  it("writes percentages simply", () => { expect(pctText(72.46)).toBe("72.5%"); expect(pctText(100)).toBe("100%"); expect(pctText(null)).toBe("–"); });
 });
 
 describe("the two passport pages", () => {
