@@ -4,11 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("next/link", () => ({ default: ({ children, href, className }: { children: React.ReactNode; href: string; className?: string }) => <a href={href} className={className}>{children}</a> }));
 vi.mock("@/lib/supabase/client", () => ({ getSupabaseBrowserClient: () => ({}) }));
 
-import AcademicPassportScreen, { ActivityView, MasteryView, PassportView } from "./AcademicPassport";
+import AcademicPassportScreen, { ActivityView, GrowthView, MasteryView, PassportView } from "./AcademicPassport";
 import StudentPassportPage from "@/app/(app)/student/passport/page";
 import ParentPassportPage from "@/app/(app)/parent/passport/page";
-import { endReasonText, pctText, spanText, verificationText } from "@/lib/league/passport";
-import type { AcademicPassport, PassportActivity, PassportBest, PassportLevel, PassportMastery } from "@/lib/api/league";
+import { changeText, endReasonText, pctText, spanText, verificationText } from "@/lib/league/passport";
+import type { AcademicPassport, PassportActivity, PassportBest, PassportGrowth, PassportLevel, PassportMastery } from "@/lib/api/league";
 
 const html = (el: React.ReactElement) => renderToStaticMarkup(el);
 const level = (over: Partial<PassportLevel>): PassportLevel => ({ id: "l1", level_code: "B8", section: "A", school: "Accra Academy", valid_from: "2026-09-01T00:00:00Z", valid_to: null, current: true, verification: "VERIFIED", end_reason: null, ...over });
@@ -88,6 +88,26 @@ describe("activity view", () => {
     expect(html(<ActivityView activity={activity({ periods: [] })} />)).toContain("No activity has been recorded yet");
     const denied = html(<ActivityView activity={{ authorized: false, counts: null, periods: [] }} />);
     expect(denied).toContain("not available to you"); expect(denied).not.toContain("answers on");
+  });
+});
+
+const growthOf = (over: Partial<PassportGrowth>): PassportGrowth => ({ authorized: true, counts: { comparisons: 2 }, growth: [
+  { period: { academic_year: "2025/2026", term: 2 }, baseline_period: { academic_year: "2025/2026", term: 1 }, change: -3, baseline_value: 68, current_value: 65, computed_at: "2026-02-01T10:00:00Z" },
+  { period: { academic_year: "2025/2026", term: 1 }, baseline_period: { academic_year: "2024/2025", term: 1 }, change: 8, baseline_value: 60, current_value: 68, computed_at: "2026-01-05T10:00:00Z" }], ...over });
+
+describe("growth view", () => {
+  it("writes the change in plain words, with a plain sign and a singular point", () => {
+    expect(changeText(8)).toBe("+8 points"); expect(changeText(-3)).toBe("−3 points"); expect(changeText(1)).toBe("+1 point"); expect(changeText(0)).toBe("No change"); expect(changeText(2.46)).toBe("+2.5 points");
+  });
+  it("shows each comparison with both terms, both overall figures and the change", () => {
+    const h = html(<GrowthView growth={growthOf({})} />);
+    expect(h).toContain("Growth between terms"); expect(h).toContain("2025/2026 · Term 1"); expect(h).toContain("2025/2026 · Term 2"); expect(h).toContain("68% to 65%");
+    expect(h).toContain("−3 points"); expect(h).toContain("+8 points"); expect(h).toContain('data-growth-direction="down"'); expect(h).toContain('data-growth-direction="up"');
+  });
+  it("says so when there is nothing, or when it is not available", () => {
+    expect(html(<GrowthView growth={growthOf({ growth: [] })} />)).toContain("No growth result has been confirmed yet");
+    const denied = html(<GrowthView growth={{ authorized: false, counts: null, growth: [] }} />);
+    expect(denied).toContain("not available to you"); expect(denied).not.toContain("data-growth-direction");
   });
 });
 

@@ -225,6 +225,11 @@ export type PassportActivityStream = { stream: ActivityStream; answered: number;
 export type PassportActivity = { authorized: boolean; learner_user_id?: string; counts: { answers: number; active_days: number } | null; periods: Array<{ period: { academic_year: string; term: number } | null; streams: PassportActivityStream[] }> };
 export const passportActivity = (learner: string) => rpc<PassportActivity>("league_passport_activity", { p_learner: learner });
 
+export type PassportGrowthTerm = { academic_year: string; term: number };
+export type PassportGrowthRow = { period: PassportGrowthTerm; baseline_period: PassportGrowthTerm; change: number; baseline_value: number | null; current_value: number | null; computed_at: string };
+export type PassportGrowth = { authorized: boolean; learner_user_id?: string; counts: { comparisons: number } | null; growth: PassportGrowthRow[] };
+export const passportGrowth = (learner: string) => rpc<PassportGrowth>("league_passport_growth", { p_learner: learner });
+
 export type SchoolDashboard = {
   authorized: boolean;
   school: { id: string; name: string };

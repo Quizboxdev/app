@@ -83,3 +83,15 @@ Tested on isolated PostgreSQL with a stand-in `index_results` table; the real ta
 ### Not verified (slice F)
 
 Tested on isolated PostgreSQL with stand-in ledger and status tables; the real tables and their append-only triggers were not run in the same database. Static render tests only for the screen, and nothing was opened in a browser. Nothing was applied to Preview or Production.
+
+## Slice G: growth between terms
+
+- `public.league_passport_growth(p_learner)`: read only, behind `flags.league_passport_growth_v1` (the database also needs `flags.league_hierarchy` and `flags.league_scoring_results`). Same readers as the cabinet and passport.
+- For each pair of finished terms with a stored official growth result: the later term, the earlier baseline, the two overall mastery figures and the change in percentage points, exactly as stored. A fall is shown as a negative change.
+- Shown as a "Growth between terms" section of `/student/passport` and `/parent/passport` when the switch is on. If it fails to load, the rest of the passport still shows.
+- **Owner decision**: as for slice E, turning this on lets learners and consented guardians see stored official results. Nothing appears until an administrator has stored a growth result.
+- Not returned: policy version, hash, fingerprint, who worked it out, revision reasons, per-subject detail, other learners.
+
+### Not verified (slice G)
+
+Tested on isolated PostgreSQL with a stand-in `index_results` table; the real table and its append-only trigger were not run in the same database. Static render tests only for the screen, and nothing was opened in a browser. Nothing was applied to Preview or Production.

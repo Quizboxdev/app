@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadFlags } from "@/lib/api/core";
-import { academicPassport, passportActivity, passportMastery, LeagueError, type AcademicPassport as Passport, type PassportBest, type PassportLevel, type PassportActivity, type PassportMastery, type PassportMasteryPeriod } from "@/lib/api/league";
+import { academicPassport, passportActivity, passportGrowth, passportMastery, LeagueError, type AcademicPassport as Passport, type PassportBest, type PassportLevel, type PassportActivity, type PassportGrowth, type PassportMastery, type PassportMasteryPeriod } from "@/lib/api/league";
 import { listGuardianChildren, type GuardianChild } from "@/lib/api/scheduled-assignments";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { QbEmptyState, QbPill } from "@/components/ui/QbPrimitives";
 import { QBadge } from "@/components/league/QBadge";
 import { dateText, periodText, rankText, scopeText } from "@/lib/league/trophies";
-import { endReasonText, pctText, spanText, streamText, SUBJECT_STATUS_TEXT, verificationText } from "@/lib/league/passport";
+import { changeText, endReasonText, pctText, spanText, streamText, SUBJECT_STATUS_TEXT, verificationText } from "@/lib/league/passport";
 
 export function LevelRow({ level }: { level: PassportLevel }) {
   return <li className="qb-card" data-level-current={level.current ? "yes" : "no"} style={{ display: "flex", gap: "1rem", alignItems: "center", listStyle: "none" }}>
@@ -103,6 +103,20 @@ export function ActivityView({ activity }: { activity: PassportActivity }) {
   </section>;
 }
 
+/** Pure display of the stored growth results. The change is shown as the database stored it; nothing is worked out here. */
+export function GrowthView({ growth }: { growth: PassportGrowth }) {
+  return <section aria-labelledby="passport-growth">
+    <h2 id="passport-growth" style={{ marginBottom: "0.2rem" }}>Growth between terms</h2>
+    <p className="qb-muted" style={{ marginTop: 0 }}>The change in official overall mastery from an earlier finished term to a later one, in percentage points. Shown only once QuizBox has confirmed it.</p>
+    {!growth.authorized ? <p className="qb-muted">Growth is not available to you.</p>
+      : growth.growth.length === 0 ? <p className="qb-muted">No growth result has been confirmed yet.</p>
+      : <ul style={{ display: "grid", gap: "0.6rem", padding: 0, margin: 0 }}>{growth.growth.map((g) => <li key={`${g.baseline_period.academic_year}-${g.baseline_period.term}-${g.period.academic_year}-${g.period.term}`} className="qb-card" data-growth-direction={g.change > 0 ? "up" : g.change < 0 ? "down" : "same"} style={{ listStyle: "none", display: "flex", gap: "1rem", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline" }}>
+        <span><strong>{periodText(g.baseline_period)}</strong> to <strong>{periodText(g.period)}</strong><span className="qb-muted"> · {pctText(g.baseline_value)} to {pctText(g.current_value)}</span></span>
+        <strong>{changeText(g.change)}</strong>
+      </li>)}</ul>}
+  </section>;
+}
+
 type Mode = "learner" | "parent";
 
 export default function AcademicPassportScreen({ mode }: { mode: Mode }) {
@@ -118,14 +132,19 @@ export default function AcademicPassportScreen({ mode }: { mode: Mode }) {
   const [activityOn, setActivityOn] = useState(false);
   const [activityError, setActivityError] = useState("");
   const activityFlag = useRef(false);
+  const [growth, setGrowth] = useState<PassportGrowth | null>(null);
+  const [growthOn, setGrowthOn] = useState(false);
+  const [growthError, setGrowthError] = useState("");
+  const growthFlag = useRef(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
 
   const load = useCallback(async (learner: string) => {
-    setBusy(true); setError(""); setPassport(null); setMastery(null); setMasteryError(""); setActivity(null); setActivityError("");
+    setBusy(true); setError(""); setPassport(null); setMastery(null); setMasteryError(""); setActivity(null); setActivityError(""); setGrowth(null); setGrowthError("");
     // The subject history loads on its own: if it fails, the rest of the passport still shows.
     if (masteryFlag.current) passportMastery(learner).then(setMastery).catch((cause) => setMasteryError(cause instanceof Error ? cause.message : "We could not load the subject history."));
     if (activityFlag.current) passportActivity(learner).then(setActivity).catch((cause) => setActivityError(cause instanceof Error ? cause.message : "We could not load the activity."));
+    if (growthFlag.current) passportGrowth(learner).then(setGrowth).catch((cause) => setGrowthError(cause instanceof Error ? cause.message : "We could not load the growth."));
     try { setPassport(await academicPassport(learner)); }
     catch (cause) { setError(cause instanceof LeagueError || cause instanceof Error ? cause.message : "We could not load the academic passport."); }
     finally { setBusy(false); }
@@ -138,7 +157,7 @@ export default function AcademicPassportScreen({ mode }: { mode: Mode }) {
         const flags = await loadFlags();
         if (!alive) return;
         if (flags.league_academic_passport_v1 !== true) { setOn(false); setBusy(false); return; }
-        setOn(true); masteryFlag.current = flags.league_passport_mastery_v1 === true; setMasteryOn(masteryFlag.current); activityFlag.current = flags.league_passport_activity_v1 === true; setActivityOn(activityFlag.current);
+        setOn(true); masteryFlag.current = flags.league_passport_mastery_v1 === true; setMasteryOn(masteryFlag.current); activityFlag.current = flags.league_passport_activity_v1 === true; setActivityOn(activityFlag.current); growthFlag.current = flags.league_passport_growth_v1 === true; setGrowthOn(growthFlag.current);
         if (mode === "learner") {
           const { data } = await getSupabaseBrowserClient().auth.getSession();
           const id = data.session?.user.id ?? "";
@@ -172,6 +191,7 @@ export default function AcademicPassportScreen({ mode }: { mode: Mode }) {
     {passport ? <PassportView passport={passport} who={name} /> : null}
     {masteryOn && passport?.authorized ? (masteryError ? <p className="qb-muted" role="alert">We could not load the subject history. {masteryError}</p> : mastery ? <MasteryView mastery={mastery} /> : <p className="qb-muted" role="status">Loading the subject history…</p>) : null}
     {activityOn && passport?.authorized ? (activityError ? <p className="qb-muted" role="alert">We could not load the activity. {activityError}</p> : activity ? <ActivityView activity={activity} /> : <p className="qb-muted" role="status">Loading the activity…</p>) : null}
-    <p className="qb-muted">This is part of the passport: school levels, best badges and, once switched on, subject history and activity. Growth and sharing come later. Badge artwork is still a design preview.</p>
+    {growthOn && passport?.authorized ? (growthError ? <p className="qb-muted" role="alert">We could not load the growth. {growthError}</p> : growth ? <GrowthView growth={growth} /> : <p className="qb-muted" role="status">Loading the growth…</p>) : null}
+    <p className="qb-muted">This is part of the passport: school levels, best badges and, once switched on, subject history, activity and growth. Sharing comes later. Badge artwork is still a design preview.</p>
   </div>;
 }

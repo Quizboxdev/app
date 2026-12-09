@@ -40,3 +40,10 @@ export const SUBJECT_STATUS_TEXT: Record<"OFFICIAL" | "PROVISIONAL", string> = {
 
 export const STREAM_TEXT: Record<"PRACTICE" | "ASSIGNMENT" | "COMPETITION" | "MOCK", string> = { PRACTICE: "Practice", ASSIGNMENT: "Assignments", COMPETITION: "Competitions", MOCK: "Mock exams" };
 export const streamText = (s: string) => STREAM_TEXT[s as keyof typeof STREAM_TEXT] ?? s;
+
+/** "+8 points", "-3 points", "no change": the change between two finished terms, as the database stored it. */
+export const changeText = (n: number) => {
+  const v = Math.round(n * 10) / 10;
+  if (v === 0) return "No change";
+  return `${v > 0 ? "+" : "−"}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`;
+};
