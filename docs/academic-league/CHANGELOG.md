@@ -3,6 +3,9 @@
 ## 2026-12-09, Phase 10 slice C academic passport, first part (OFF)
 
 Added migration `20261209020000_league_academic_passport.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_academic_passport_v1` switch is off by default and also needs the hierarchy and badge registry flags. `league_academic_passport` returns a learner's level and school history (from the append-only enrolment ledger) and the highest finalized badge in each scope, to the learner, a consented guardian or an administrator only. Read only: nothing is written; no screen, sharing or verification yet; mastery history, activity, growth, coverage, interventions and historical rankings are later slices. No Preview or Production database was changed by the agent.
+## 2026-12-09, Phase 10 slice B trophy cabinet screens (UI only)
+
+Added `/student/trophies` (the learner's own cabinet) and `/parent/trophies` (a learner who has allowed the parent to see progress), reusing the slice A reader `league_trophy_cabinet`. Badges sit on shelves by state (current, past terms, replaced, withdrawn), each with scope, rank, term and award date. The screen is shown and linked only while `flags.league_trophy_cabinet_v1` is on; the navigation links are hidden otherwise. No migration, new RPC or permission is added, and no revocation reason is shown. Badge artwork is still the design-preview `QBadge`. No Preview or Production database was changed by the agent.
 
 ## 2026-12-09, Phase 10 slice A learner trophy cabinet (OFF)
 
