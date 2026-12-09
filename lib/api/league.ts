@@ -173,6 +173,36 @@ export const dashboardPeriods = (learner: string) =>
 export const dashboardFor = (learner: string, period: string, policyCode?: string | null) =>
   rpc<LeagueDashboard>("league_dashboard_for", { p_learner: learner, p_period: period, p_policy_code: policyCode ?? null });
 
+// Phase 10 slice A: the learner's own badge history. Read only; the database decides who may read it.
+export type TrophyState = "ACTIVE" | "ARCHIVED" | "REVOKED" | "SUPERSEDED";
+export type Trophy = {
+  id: string;
+  credential_id: string;
+  definition_key: string;
+  label: string;
+  scope: string;
+  material: "BRONZE" | "SILVER" | "GOLD" | "DIAMOND";
+  rank_band: string;
+  rank: number;
+  rank_colours: string[];
+  championship_stars: number;
+  achievement_category: string;
+  level_code: string;
+  subject_code: string | null;
+  eligible_cohort: number;
+  awarded_at: string;
+  state: TrophyState;
+  period: { id: string; academic_year: string; term: number } | null;
+};
+export type TrophyCabinet = {
+  authorized: boolean;
+  learner_user_id?: string;
+  counts: { total: number; active: number; archived: number; revoked: number; superseded: number } | null;
+  trophies: Trophy[];
+};
+export const trophyCabinet = (learner: string, limit = 200) =>
+  rpc<TrophyCabinet>("league_trophy_cabinet", { p_learner: learner, p_limit: limit });
+
 export type SchoolDashboard = {
   authorized: boolean;
   school: { id: string; name: string };
