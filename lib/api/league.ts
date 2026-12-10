@@ -243,6 +243,16 @@ export type PassportGrowthRow = { period: PassportGrowthTerm; baseline_period: P
 export type PassportGrowth = { authorized: boolean; learner_user_id?: string; counts: { comparisons: number } | null; growth: PassportGrowthRow[] };
 export const passportGrowth = (learner: string) => rpc<PassportGrowth>("league_passport_growth", { p_learner: learner });
 
+// Phase 10 slice H: locked and achievable badges and the next milestones. Read only; the database decides all of it.
+export type LeagueBadgeProgress = { definition_key: string; label: string; scope: string; material: "BRONZE" | "SILVER" | "GOLD" | "DIAMOND"; state: "EARNED" | "ACHIEVABLE" | "LOCKED"; reason: string | null; best_rank: number | null; minimum_cohort: number; maximum_rank: number };
+export type LeagueMilestone = {
+  code: "FIRST_OFFICIAL_RANKING" | "FIRST_BADGE" | "ENTER_TOP_40" | "UNLOCK_YELLOW" | "UNLOCK_GREEN" | "UNLOCK_BLUE" | "REACH_TOP_3" | "REACH_FIRST" | "IMPROVE_TOPIC" | "PERSONAL_BEST";
+  definition_key?: string; label?: string; scope?: string; material?: LeagueBadgeProgress["material"]; target_rank?: number; best_rank?: number | null; minimum_cohort?: number;
+  topic?: string; value?: number; period?: { academic_year: string; term: number };
+};
+export type LeagueMilestones = { authorized: boolean; learner_user_id?: string; level_code?: string | null; counts: { earned: number; achievable: number; locked: number } | null; badges: LeagueBadgeProgress[]; milestones: LeagueMilestone[]; next: LeagueMilestone | null };
+export const leagueMilestones = (learner: string) => rpc<LeagueMilestones>("league_milestones", { p_learner: learner });
+
 export type SchoolDashboard = {
   authorized: boolean;
   school: { id: string; name: string };

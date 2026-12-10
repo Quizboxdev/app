@@ -197,6 +197,8 @@ with c(v, k, o) as (values
   ('20261209040000','f','public.league_passport_activity'),
   ('20261209050000','f','quizbox_league.require_passport_growth_on'),
   ('20261209050000','f','public.league_passport_growth'),
+  ('20261210110000','f','quizbox_league.require_milestones_on'),
+  ('20261210110000','f','public.league_milestones'),
   ('20261211020000','f','public.league_publication_list'),
   ('20261211020000','f','public.league_publication_rows')), r as (
   select v, k, o, case k
@@ -211,7 +213,6 @@ select * from (select v as version, count(*) as checks, count(*) filter (where o
   case when bool_and(ok) then 'ok' when not bool_or(ok) then 'MISSING' else 'PARTIAL' end as status,
   coalesce(string_agg(o, ', ') filter (where not ok), '') as missing
 from r group by v) x
-union all select '20261117120000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261117140000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261119110000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261120110000', 0::bigint, 0::bigint, 'data-only', ''

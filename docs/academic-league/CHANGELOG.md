@@ -1,8 +1,13 @@
 # Academic League programme changelog
 
+## 2026-12-10, Phase 10 slice H next milestones (OFF)
+
+Added migration `20261210110000_league_milestones.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_milestones_v1` switch is off by default and also needs the hierarchy, badge registry and stored-results flags. `league_milestones` says which badges are earned, achievable or locked and what to aim for next, from the learner's own confirmed badges and official results; it shows no live rank. The trophy cabinet gains "Next milestones" and "Locked and achievable" sections when the switch is on. The migration has not been applied to Preview or Production. Assumptions are recorded as OD-31.
+
 ## 2026-12-10, leaderboard publication screen (OFF)
 
 Added `/admin/league/publication` to prepare, check, approve and publish public leaderboard snapshots, and migration `20261211020000_league_publication_admin_reads.sql` (two administrator-only reads, rollback and isolated-PostgreSQL test that also runs the real lifecycle for the first time). Everything stays behind the existing `flags.league_public_leaderboard_v1`, which is off. The link on the setup page appears only when it is on. The migration has not been applied anywhere.
+
 
 ## 2026-12-09, migration register brought up to date (docs only)
 
