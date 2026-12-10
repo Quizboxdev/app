@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-10, Phase 10 slice I badge guide page (OFF, screens only)
+
+Added the "How Q-Badges work" page at `/student/badges-guide` and `/parent/badges-guide`, with a link from each trophy cabinet, behind the new `flags.league_badge_guide_v1` switch (off by default). The text is fixed and reads no learner data. No database change.
+
 ## 2026-12-09, migration register brought up to date (docs only)
 
 The owner ran the migration fingerprint on Preview and Production: every League migration, M1 to M17, reports `ok`. The register's "not yet applied anywhere" notes were stale and now say so (new section 2A). Applying a migration does not switch a feature on; every League switch is still off until the owner sets it. No code, migration or flag changed.
