@@ -61,7 +61,8 @@ export default function AdminLeaguePublicationPage() {
             <SnapshotCard key={item.snapshot_id} item={item} preview={previews[item.snapshot_id]} busy={act.busy}
               onPreview={() => void act.run(async () => { const rows = await league.publicationRows(item.snapshot_id); setPreviews((all) => ({ ...all, [item.snapshot_id]: rows })); })}
               onApprove={() => void act.run(() => league.publicationApprove(item.snapshot_id), "Approved. It is still not public.")}
-              onPublish={() => void act.run(() => league.publicationPublish(item.snapshot_id), "Published. The board is now public.")} />
+              onPublish={() => void act.run(() => league.publicationPublish(item.snapshot_id), "Published. The board is now public.")}
+              onRetire={(reason) => void act.run(() => league.publicationRetire(item.snapshot_id, reason), "Taken down. It is not public.")} />
           ))}
         </>
       )}

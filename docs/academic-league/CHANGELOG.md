@@ -1,5 +1,21 @@
 # Academic League programme changelog
 
+## 2026-12-10, badge sharing and checking (OFF)
+
+Migration `20261217010000_league_badge_verification.sql` and the screens: share one badge, check it at `/verify-badge` without signing in, no name shown. Behind `flags.league_badge_verification_v1`. Not applied anywhere.
+
+## 2026-12-10, badge notices (OFF)
+
+Migration `20261216010000_league_badge_notices.sql`: one notification to the learner per badge issued, behind `flags.league_badge_notices_v1`. Not applied anywhere.
+
+## 2026-12-10, short tour for learners (OFF)
+
+`/student/league-start`: the six-step introduction, behind `flags.league_onboarding_v1`. Screens only, no migration.
+
+## 2026-12-10, publication safeguards and revoke
+
+Migration `20261215010000_league_publication_safeguards.sql`: published boards show a first name and initial for everyone, are re-checked for consent and erasure when read, and can be taken down. The badge registry can revoke an award (with the issuing switch on). Not applied anywhere.
+
 ## 2026-12-10, issue badges from stored results (OFF)
 
 Added `/admin/league/badges/issue` and migration `20261214010000_league_badge_issue_run.sql`: the database ranks a class, school, region or the market from official results of a finished term and issues through the registry. Behind `flags.league_badge_issuing_v1`, default off. Not applied anywhere.

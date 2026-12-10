@@ -198,7 +198,11 @@ with c(v, k, o) as (values
   ('20261087100000','t','public.parent_profiles'),
   ('20261117130000','f','public.qb_family_guardian_requests'),
   ('20261117130000','f','public.qb_family_staff_verifications'),
-  ('20261117130000','f','public.qb_family_staff_decide')), r as (
+  ('20261117130000','f','public.qb_family_staff_decide'),
+  ('20261117150000','t','public.sponsor_family_applications'),
+  ('20261117150000','f','quizbox_core.family_creation_allowed'),
+  ('20261117150000','f','public.qb_family_my_application'),
+  ('20261117150000','f','public.qb_family_application_decide')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null
@@ -227,4 +231,5 @@ union all select '20261086100000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261117100000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261117110000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261117120000', 0::bigint, 0::bigint, 'data-only', ''
+union all select '20261117140000', 0::bigint, 0::bigint, 'data-only', ''
 order by 1;
