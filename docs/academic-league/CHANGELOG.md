@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-10, short tour for learners (OFF)
+
+`/student/league-start`: the six-step introduction, behind `flags.league_onboarding_v1`. Screens only, no migration.
+
 ## 2026-12-10, publication safeguards and revoke
 
 Migration `20261215010000_league_publication_safeguards.sql`: published boards show a first name and initial for everyone, are re-checked for consent and erasure when read, and can be taken down. The badge registry can revoke an award (with the issuing switch on). Not applied anywhere.

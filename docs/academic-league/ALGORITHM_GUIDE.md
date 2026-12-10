@@ -783,6 +783,10 @@ Migration `20261214010000`. The administrator screen `/admin/league/badges/issue
 
 The preview returns names, ranks and credential identifiers, no learner or school identifier. One administrator issues; no second person is required. Issuing writes one `league.badge_run_issued` audit row besides the registry's own record per award.
 
+### 11.2Z The short tour for learners (BUILT, Phase 10, flag `flags.league_onboarding_v1`)
+
+`/student/league-start` is the six-step introduction of plan section 18.1, linked from the trophy cabinet. Fixed text and badge artwork: it reads no learner data, saves nothing, decides nothing and has no animation. Steps 4 to 6 link to the learner's progress, trophy cabinet and practice pages. It does not remember that a learner has seen it and is not shown automatically.
+
 ## 12. Worked example with real records (sample data, produced by the SQL)
 
 Two invented learners in one school and one term. **Ama** (B7, School A) does a teacher assignment worth 5 marks: question 1 right (2 marks), question 2 wrong, question 3 left blank, question 4 never reached. **Kofi** (B7, School A) does a self practice: question 1 right, then changed after the feedback; question 2 right; questions 3 and 4 never reached. Questions 2 and 3 are copies of each other in the bank. Capture of changed answers was switched on after Ama's answers were given and before Kofi's. All names, ids and times below are labels for the sample.
@@ -1287,6 +1291,7 @@ All flags are in `platform_settings` (key `flags.<name>`, default `false`), show
 | 26 | `flags.league_integrity_v1` | the review queue, holds, review requests and the integrity trail (section 11.2V). It writes only integrity records, but **holds start stopping badge issue and leaderboard approval and publication**, and learners and consented guardians can ask for a review | 1 and 4 |
 | 27 | `flags.league_badge_guide_v1` | the "How Q-Badges work" page and its link from the trophy cabinet (section 11.2W). Screens only; no data is read, so turning it on changes no figure | none (the link appears on the cabinet, so 19 to be reachable from there) |
 | 28 | `flags.league_badge_issuing_v1` | issuing badges from stored results (section 11.2Y); needs `flags.league_badge_issuance` and the switches before it |
+| 29 | `flags.league_onboarding_v1` | the six-step tour and its link on the trophy cabinet (section 11.2Z); screens only |
 
 Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of these has been switched on in Preview or Production at the time of writing.**
 
@@ -1365,3 +1370,4 @@ A new slice that adds a table must list it with its columns, constraints, who wr
 | 2026-12-10 | Badge issue fix (migration `20261213010000`) | `league_badge_qualify_preview` could not run (a variable named like a column); only the variable is renamed. Section 15 updated. No rule, table, flag or figure changed; sample records of section 12 unchanged |
 | 2026-12-10 | Badge issuing screen (migration `20261214010000`) | New section 11.2Y BUILT; flag row 28; section 15 updated. No figure or ranking key changed; sample records of section 12 unchanged |
 | 2026-12-10 | Publication safeguards (migration `20261215010000`) | Sections 11.2U, 11.2X and 15: shortened names for everyone, re-check at read time, take-down, revoke from the registry. No figure or ranking key changed; sample records of section 12 unchanged |
+| 2026-12-10 | Learner tour | New section 11.2Z BUILT; flag row 29. No rule, figure or data changed |
