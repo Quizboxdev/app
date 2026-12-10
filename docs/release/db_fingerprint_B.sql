@@ -211,7 +211,10 @@ with c(v, k, o) as (values
   ('20261217010000','t','quizbox_league.badge_share_events'),
   ('20261217010000','f','quizbox_league.require_badge_verification_on'),
   ('20261217010000','f','public.league_badge_sharing'),
-  ('20261217010000','f','public.league_badge_verify')), r as (
+  ('20261217010000','f','public.league_badge_verify'),
+  ('20261218010000','f','quizbox_league.require_results_console_admin'),
+  ('20261218010000','f','quizbox_league.question_impact'),
+  ('20261218010000','f','public.league_question_withdraw')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null

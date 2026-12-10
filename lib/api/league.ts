@@ -173,6 +173,15 @@ export const badgeSharing = (learner: string) => rpc<BadgeSharing>("league_badge
 export const badgeShare = (award: string, shared: boolean) => rpc<{ shared: boolean }>("league_badge_share", { p_award: award, p_shared: shared });
 export const badgeVerify = (credential: string) => rpc<BadgeCheck>("league_badge_verify", { p_credential: credential });
 
+// Administrators only: work stored results out a few learners at a time, and withdraw a faulty question from the evidence.
+export type ResultsRun = { version_id: string; period_id: string; market: string; policy: string; version_no: number; academic_year: string; term: number; finished: boolean; learners: number; learners_with_results: number; last_worked_out: string | null };
+export type ResultsBatch = { learners: number; inserted: number; unchanged: number; next: string | null };
+export type QuestionImpact = { answers: number; to_withdraw: number; learners: number; terms: Array<{ period_id: string; academic_year: string; term: number; answers: number }> };
+export const resultsRuns = () => rpc<ResultsRun[]>("league_results_runs");
+export const resultsComputeBatch = (version: string, period: string, after: string | null, reason: string) => rpc<ResultsBatch>("league_results_compute_batch", { p_version: version, p_period: period, p_after: after, p_reason: blank(reason) });
+export const questionImpact = (question: string) => rpc<QuestionImpact>("league_question_impact", { p_question: question });
+export const questionWithdraw = (question: string, reason: string, expected: number) => rpc<{ withdrawn: number }>("league_question_withdraw", { p_question: question, p_reason: reason, p_expected: expected });
+
 // Phase 07, administrators only: issue badges from stored results. The database ranks; the browser only names the term and group.
 export type BadgeRunScope = "CLASS" | "SCHOOL" | "REGION" | "NATIONAL_OVERALL";
 export type BadgeRunOption = { version_id: string; period_id: string; index: string; level_code: string; market: string; academic_year: string; term: number; policy: string; version_no: number };

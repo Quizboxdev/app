@@ -46,6 +46,7 @@ export default function AdminLeaguePage() {
       {flags?.league_institutional_aggregation ? <p><Link className="qb-link" href="/admin/league/rankings">Ranking and institutional aggregation</Link></p> : null}
       {flags?.league_badge_design_v1 ? <p><Link className="qb-link" href="/admin/league/badges">Q-Badge design fixtures</Link></p> : null}
       {flags?.league_badge_issuance ? <p><Link className="qb-link" href="/admin/league/badges/registry">Q-Badge registry review</Link></p> : null}
+      {flags?.league_results_console_v1 ? <p><Link className="qb-link" href="/admin/league/results">Results and corrections</Link></p> : null}
       {flags?.league_badge_issuing_v1 ? <p><Link className="qb-link" href="/admin/league/badges/issue">Issue Q-Badges</Link></p> : null}
       {flags?.league_integrity_v1 ? <p><Link className="qb-link" href="/admin/league/integrity">Integrity review and review requests</Link></p> : null}
       {flags?.league_public_leaderboard_v1 ? <p><Link className="qb-link" href="/admin/league/publication">Leaderboard publication</Link></p> : null}
