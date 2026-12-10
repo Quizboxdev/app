@@ -992,5 +992,12 @@
   "chars": 4728,
   "parts": 1,
   "note": ""
+ },
+ {
+  "version": "20261211020000",
+  "name": "league_publication_admin_reads",
+  "chars": 3050,
+  "parts": 1,
+  "note": ""
  }
 ]

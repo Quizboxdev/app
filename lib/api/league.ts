@@ -150,6 +150,19 @@ export const publicLeaderboard = (market: string, levelCode: string, category: s
 export const publicMyRank = (market: string, levelCode: string, category: string) =>
   rpc<PublicMyRank>("league_public_my_rank", { p_market: market, p_level_code: levelCode, p_category: category });
 
+// Phase 08, administrators only: the snapshot lifecycle and the two reads the publication screen needs.
+export type PublicationItem = {
+  snapshot_id: string; status: "DRAFT" | "APPROVED" | "PUBLISHED" | "RETIRED"; category: string; level_code: string; academic_year: string; term: number; policy_version_no: number;
+  eligible_count: number; row_count: number; notes: string | null; created_at: string; approved_at: string | null; published_at: string | null; created_by_me: boolean; approved_by_creator: boolean | null;
+};
+export type PublicationRows = { snapshot_id: string; status: string; rows: Array<Omit<PublicLeaderboardRow, "badge_code">> };
+export const publicationList = (market: string) => rpc<PublicationItem[]>("league_publication_list", { p_market: market });
+export const publicationRows = (snapshot: string) => rpc<PublicationRows>("league_publication_rows", { p_snapshot: snapshot });
+export const publicationPrepare = (version: string, period: string, levelCode: string, category: string, notes: string) =>
+  rpc<{ snapshot_id: string }>("league_publication_prepare", { p_version: version, p_period: period, p_level_code: levelCode, p_category: category, p_notes: blank(notes) });
+export const publicationApprove = (snapshot: string) => rpc<{ snapshot_id: string }>("league_publication_approve", { p_snapshot: snapshot });
+export const publicationPublish = (snapshot: string) => rpc<{ snapshot_id: string }>("league_publication_publish", { p_snapshot: snapshot });
+
 // Phase 09: one authorized, aggregate learner/guardian insights contract. The
 // browser never reads the League evidence or result tables directly.
 export type DashboardPeriod = Period & { market_id: string };

@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-10, leaderboard publication screen (OFF)
+
+Added `/admin/league/publication` to prepare, check, approve and publish public leaderboard snapshots, and migration `20261211020000_league_publication_admin_reads.sql` (two administrator-only reads, rollback and isolated-PostgreSQL test that also runs the real lifecycle for the first time). Everything stays behind the existing `flags.league_public_leaderboard_v1`, which is off. The link on the setup page appears only when it is on. The migration has not been applied anywhere.
+
 ## 2026-12-09, migration register brought up to date (docs only)
 
 The owner ran the migration fingerprint on Preview and Production: every League migration, M1 to M17, reports `ok`. The register's "not yet applied anywhere" notes were stale and now say so (new section 2A). Applying a migration does not switch a feature on; every League switch is still off until the owner sets it. No code, migration or flag changed.

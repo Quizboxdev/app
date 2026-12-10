@@ -15,3 +15,9 @@ The `flags.league_public_leaderboard_v1` switch is seeded false and the public r
 ## Deliberate limits
 
 The stored results currently contain aggregate indices, so categories map to QMI, QPI, QCI and QCOI. Rising Stars/growth and subject-specific boards are not fabricated by this package; they remain later work once a comparable-baseline and subject-result contract exists. A learner absent from the previous snapshot has no invented movement value.
+
+## The publication screen (2026-12-10)
+
+`/admin/league/publication` prepares, previews, approves and publishes. It needs migration `20261211020000_league_publication_admin_reads` (apply Preview first, then compare fingerprints). It adds no refusal of its own beyond a confirmation tick before publishing.
+
+**Owner decisions open:** whether approval needs a second administrator; how a published board is taken down or re-checked; and whether minors may appear publicly at all.
