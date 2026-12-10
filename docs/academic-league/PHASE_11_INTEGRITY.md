@@ -1,6 +1,6 @@
 # Phase 11: integrity and disputes (migration M9, OFF)
 
-Plan sections 19, 19.2 and Phase 11; risk R-16. The rules are in `ALGORITHM_GUIDE.md` section 11.2U; the defaults below are decision **OD-32** and await the owner.
+Plan sections 19, 19.2 and Phase 11; risk R-16. The rules are in `ALGORITHM_GUIDE.md` section 11.2V; the defaults below are decision **OD-32** and await the owner.
 
 ## What ships
 
