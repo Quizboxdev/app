@@ -9,7 +9,7 @@ Plan sections 19, 19.2 and Phase 11; risk R-16. The rules are in `ALGORITHM_GUID
 - Administrator functions: `league_integrity_queue`, `_dispute`, `_trail`, `_flag_result`, `_hold_place`, `_hold_release`, `_dispute_decide`.
 - Learner and consented guardian functions: `league_review_targets`, `league_review_status`, `league_review_open`.
 - Triggers on four existing tables (holds on badge issue and on leaderboard approval and publication; the trail of ledger status, badge and publication decisions). They do nothing while the switch is off.
-- Screens come in a second pull request.
+- Screens (second pull request): `/admin/league/integrity`, linked from Academic League setup; `/student/review` and `/parent/review`, in the side menu only while the switch is on. The parent screen lists the linked learners who allow progress viewing; the database still refuses a link that is not a consented guardian one.
 
 It extends and does not replace: a ledger row is still flagged and decided only with `league_ledger_set_status`, a badge is still revoked only with `league_badge_revoke`, a result is still corrected only by a new revision with a reason.
 

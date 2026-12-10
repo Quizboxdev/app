@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-12, Phase 11 screens (OFF)
+
+Added the administrator integrity review page and the learner and parent "Ask for a review" pages, behind `flags.league_integrity_v1`. No migration, rule or flag changed. Static-render tests only; not opened in a browser.
+
 ## 2026-12-12, Phase 11 integrity and disputes (OFF)
 
 Added migration `20261212010000_league_integrity.sql` (M9), its rollback and an isolated-PostgreSQL test. The new `flags.league_integrity_v1` switch is off by default and also needs the hierarchy and evidence ledger flags. Administrators get a review queue, holds that stop badge issue and leaderboard approval and publication, and an append-only trail; a learner or consented guardian can ask for a review. No screen yet, nothing applied. Defaults are OD-31. Found, not fixed: badge issue fails on default PostgreSQL (`PHASE_11_INTEGRITY.md`).
