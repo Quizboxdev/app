@@ -795,6 +795,10 @@ Migration `20261216010000`. A trigger on the registry's `ISSUED` event writes on
 
 Migration `20261217010000`. **Nothing can be looked up until sharing is turned on for that one award.** A guardian with the learner's progress permission may turn it on; the learner may for their own award unless recorded as a minor; either may turn it off. Choices are kept as events in `quizbox_league.badge_share_events`. `league_badge_verify(code)` needs no sign-in and returns only: badge, material, exact rank, group size, academic year and term, market, award date and whether it is valid, revoked or replaced. **No name, identifier, school, class or level.** An unshared or unknown code, an erased learner and withdrawn consent all answer "not found". Screens: `/student/badge-sharing`, `/parent/badge-sharing`, public `/verify-badge`. The code is derived from the learner, badge and ranking (it is not random), so someone who already holds all three could compute it; it still shows nothing unless shared. No certificate image or QR code is produced.
 
+### 11.2AC Working results out and withdrawing a question (BUILT, flag `flags.league_results_console_v1`)
+
+Migration `20261218010000`, screen `/admin/league/results`. Until now nothing in the application called `league_results_compute`. The screen lists approved policy versions and terms that have evidence and calls `league_results_compute_batch`, which runs the existing computation for 20 learners at a time until none are left; revisions and reasons work exactly as in section 11.9. **A faulty question** is withdrawn by recording the existing integrity status `EXCLUDED` on every ledger row of that question, which the eligibility rules already refuse (section 8). The administrator first sees how many answers, learners and terms are touched, and the withdrawal is refused if that number has changed. Nothing is edited or deleted, and **nobody is credited with a different answer** (re-marking is not built). Results and badges do not change by themselves: work the terms out again, then check the badges (section 11.2Y). Evidence written for the question after the withdrawal is not covered.
+
 ## 12. Worked example with real records (sample data, produced by the SQL)
 
 Two invented learners in one school and one term. **Ama** (B7, School A) does a teacher assignment worth 5 marks: question 1 right (2 marks), question 2 wrong, question 3 left blank, question 4 never reached. **Kofi** (B7, School A) does a self practice: question 1 right, then changed after the feedback; question 2 right; questions 3 and 4 never reached. Questions 2 and 3 are copies of each other in the bank. Capture of changed answers was switched on after Ama's answers were given and before Kofi's. All names, ids and times below are labels for the sample.
@@ -1302,6 +1306,7 @@ All flags are in `platform_settings` (key `flags.<name>`, default `false`), show
 | 29 | `flags.league_onboarding_v1` | the six-step tour and its link on the trophy cabinet (section 11.2Z); screens only |
 | 30 | `flags.league_badge_notices_v1` | one notification to the learner per badge issued (section 11.2AA); needs the registry and trophy cabinet switches |
 | 31 | `flags.league_badge_verification_v1` | sharing single badges and the public credential check (section 11.2AB); needs the registry and integrity migrations |
+| 32 | `flags.league_results_console_v1` | working results out and withdrawing a faulty question from the application (section 11.2AC); needs the scoring results switches |
 
 Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of these has been switched on in Preview or Production at the time of writing.**
 
@@ -1383,3 +1388,4 @@ A new slice that adds a table must list it with its columns, constraints, who wr
 | 2026-12-10 | Learner tour | New section 11.2Z BUILT; flag row 29. No rule, figure or data changed |
 | 2026-12-10 | Badge notices (migration `20261216010000`) | New section 11.2AA BUILT; flag row 30. No figure or ranking rule changed |
 | 2026-12-10 | Badge sharing and checking (migration `20261217010000`) | New section 11.2AB BUILT; flag row 31. No figure or ranking rule changed |
+| 2026-12-10 | Results console (migration `20261218010000`) | New section 11.2AC BUILT; flag row 32. No scoring rule changed; sample records of section 12 unchanged |

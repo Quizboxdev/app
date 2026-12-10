@@ -100,6 +100,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "A learner gets one notification for each Q-Badge issued to them. Nothing is sent about ranks or removed badges.", off: "No new badge notifications. Ones already sent are kept." },
   { key: "flags.league_badge_verification_v1", name: "Academic League: share and check badges", area: "Teachers and classes", kind: "feature", requires: ["flags.league_badge_issuance", "flags.league_integrity_v1"],
     on: "A guardian, or an adult learner, can share a single badge. Anyone with the link can then check it without signing in. The check never shows a name.", off: "Sharing and checking are closed. Sharing choices are kept." },
+  { key: "flags.league_results_console_v1", name: "Academic League: work out results", area: "Teachers and classes", kind: "feature", requires: ["flags.league_scoring_results"],
+    on: "Platform administrators can work out a term's stored results and withdraw a faulty question so it stops counting.", off: "The results console is closed. Stored results and withdrawals are kept." },
   { key: "flags.league_enrolment_sync", name: "Academic League: keep enrolments in step", area: "Teachers and classes", kind: "feature", requires: ["flags.league_hierarchy"],
     on: "When a learner joins a class, changes level or changes school, their League enrolment is updated automatically and the old one is kept as history.", off: "League enrolments are changed only by people. Existing ones are kept." },
   { key: "flags.league_evidence_ledger", name: "Academic League: evidence ledger", area: "Teachers and classes", kind: "feature", requires: ["flags.league_hierarchy"],

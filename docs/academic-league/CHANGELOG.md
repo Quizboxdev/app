@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-10, results console (OFF)
+
+Migration `20261218010000_league_results_console.sql` and `/admin/league/results`: work stored results out from the application, and withdraw a faulty question so it stops counting. Behind `flags.league_results_console_v1`. Not applied anywhere.
+
 ## 2026-12-10, badge sharing and checking (OFF)
 
 Migration `20261217010000_league_badge_verification.sql` and the screens: share one badge, check it at `/verify-badge` without signing in, no name shown. Behind `flags.league_badge_verification_v1`. Not applied anywhere.
