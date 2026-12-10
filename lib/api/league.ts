@@ -273,3 +273,41 @@ export const teacherClasses = (institution: string) =>
   rpc<TeacherClassChoice[]>("league_teacher_classes", { p_institution: institution });
 export const teacherDashboardFor = (classId: string, period: string) =>
   rpc<SchoolDashboard>("league_teacher_dashboard_for", { p_class: classId, p_period: period });
+
+// Phase 11: integrity review and review requests. The database decides who may read or decide; a learner is never given a review reason.
+export type ReviewSubject = { index: string | null; label: string | null; period: { academic_year: string; term: number } | null };
+export type ReviewTargetType = "RESULT" | "BADGE";
+export type ReviewStatus = "OPEN" | "UPHELD" | "REJECTED";
+export type ReviewTargets = { authorized: boolean; targets: Array<{ target_type: ReviewTargetType; target_id: string; subject: ReviewSubject }> };
+export type ReviewRequest = { dispute_id: string; target_type: ReviewTargetType; subject: ReviewSubject; opened_as: "LEARNER" | "GUARDIAN"; opened_at: string; statement: string; status: ReviewStatus; message: string | null; decided_at: string | null };
+export type ReviewRequests = { authorized: boolean; requests: ReviewRequest[] };
+export const reviewTargets = (learner: string) => rpc<ReviewTargets>("league_review_targets", { p_learner: learner });
+export const reviewStatus = (learner: string) => rpc<ReviewRequests>("league_review_status", { p_learner: learner });
+export const openReview = (learner: string, type: ReviewTargetType, target: string, statement: string) =>
+  rpc<{ dispute_id: string; status: ReviewStatus }>("league_review_open", { p_learner: learner, p_target_type: type, p_target: target, p_statement: statement });
+
+export type IntegrityQueue = {
+  counts: { evidence: number; results: number; holds: number; disputes: number };
+  evidence: Array<{ ledger_id: string; learner_user_id: string; learner_name: string | null; source: string; occurred_at: string; outcome: string; eligibility: "PENDING" | "ELIGIBLE" | "INELIGIBLE"; reason: string; flagged_at: string }>;
+  results: Array<{ result_id: string; learner_user_id: string; learner_name: string | null; index: string; period: ReviewSubject["period"]; reason: string; flagged_at: string }>;
+  holds: Array<{ hold_id: string; kind: "LEARNER" | "RESULT" | "BADGE"; learner_user_id: string; learner_name: string | null; index: string | null; period: ReviewSubject["period"]; result_id: string | null; award_id: string | null; reason: string; placed_at: string }>;
+  disputes: Array<{ dispute_id: string; learner_user_id: string; learner_name: string | null; opened_as: "LEARNER" | "GUARDIAN"; target_type: ReviewTargetType; subject: ReviewSubject; opened_at: string }>;
+};
+export type IntegrityDispute = IntegrityQueue["disputes"][number] & {
+  statement: string; status: ReviewStatus; active_holds: number;
+  facts: Record<string, string | number | null> | null;
+  decisions: Array<{ outcome: Exclude<ReviewStatus, "OPEN">; reason: string; learner_message: string | null; decided_by: string; decided_at: string }>;
+};
+export type IntegrityTrailEntry = { seq: number; at: string; actor_user_id: string | null; action: string; learner_user_id: string | null; ref_type: string; ref_id: string; details: Record<string, unknown> };
+export const integrityQueue = (limit = 100) => rpc<IntegrityQueue>("league_integrity_queue", { p_limit: limit });
+export const integrityDispute = (dispute: string) => rpc<IntegrityDispute>("league_integrity_dispute", { p_dispute: dispute });
+export const integrityTrail = (learner: string | null = null, limit = 100) => rpc<IntegrityTrailEntry[]>("league_integrity_trail", { p_learner: learner, p_limit: limit });
+export const flagResult = (result: string, status: "FLAGGED" | "CLEARED" | "CONFIRMED", reason: string) =>
+  rpc<{ result_id: string; status: string }>("league_integrity_flag_result", { p_result: result, p_status: status, p_reason: reason });
+export const placeHold = (kind: "LEARNER" | "RESULT" | "BADGE", ref: string, reason: string) => rpc<{ hold_id: string }>("league_integrity_hold_place", { p_kind: kind, p_ref: ref, p_reason: reason });
+export const releaseHold = (hold: string, reason: string) => rpc<{ hold_id: string; released: boolean }>("league_integrity_hold_release", { p_hold: hold, p_reason: reason });
+export const decideDispute = (dispute: string, outcome: "UPHELD" | "REJECTED", reason: string, message: string | null = null) =>
+  rpc<{ dispute_id: string; status: ReviewStatus }>("league_integrity_dispute_decide", { p_dispute: dispute, p_outcome: outcome, p_reason: reason, p_message: blank(message) });
+// A flagged ledger row is decided by the ledger's own function (slice A); the integrity trail records it.
+export const setEvidenceStatus = (ledger: string, integrity: "CLEAR" | "FLAGGED" | "EXCLUDED", eligibility: "PENDING" | "ELIGIBLE" | "INELIGIBLE", reason: string) =>
+  rpc<{ ledger_id: string }>("league_ledger_set_status", { p_ledger: ledger, p_integrity: integrity, p_eligibility: eligibility, p_reason: reason });

@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-12, Phase 11 integrity and disputes (OFF)
+
+Added migration `20261212010000_league_integrity.sql` (M9), its rollback and an isolated-PostgreSQL test. The new `flags.league_integrity_v1` switch is off by default and also needs the hierarchy and evidence ledger flags. Administrators get a review queue, holds that stop badge issue and leaderboard approval and publication, and an append-only trail; a learner or consented guardian can ask for a review. No screen yet, nothing applied. Defaults are OD-32. Found, not fixed: badge issue fails on default PostgreSQL (`PHASE_11_INTEGRITY.md`).
+
 ## 2026-12-10, Phase 10 slice H next milestones (OFF)
 
 Added migration `20261210110000_league_milestones.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_milestones_v1` switch is off by default and also needs the hierarchy, badge registry and stored-results flags. `league_milestones` says which badges are earned, achievable or locked and what to aim for next, from the learner's own confirmed badges and official results; it shows no live rank. The trophy cabinet gains "Next milestones" and "Locked and achievable" sections when the switch is on. The migration has not been applied to Preview or Production. Assumptions are recorded as OD-31.
