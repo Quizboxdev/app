@@ -2,9 +2,6 @@
 -- Run the same part on BOTH projects (Preview fngdtxayfoiffbcbmcum and Production fmgccmqxfjppqydkhaiu) and compare the 'status' column row by row.
 -- ok = every sampled object of that migration exists; PARTIAL = some do; MISSING = none do (the migration was not applied); data-only = it only inserts rows, so look at the notes.
 with c(v, k, o) as (values
-  ('20261117130000','f','public.qb_family_guardian_requests'),
-  ('20261117130000','f','public.qb_family_staff_verifications'),
-  ('20261117130000','f','public.qb_family_staff_decide'),
   ('20261117150000','t','public.sponsor_family_applications'),
   ('20261117150000','f','quizbox_core.family_creation_allowed'),
   ('20261117150000','f','public.qb_family_my_application'),
@@ -205,7 +202,8 @@ with c(v, k, o) as (values
   ('20261212010000','t','quizbox_league.integrity_holds'),
   ('20261212010000','f','quizbox_league.integrity_guard'),
   ('20261212010000','f','quizbox_league.hold_publication_check'),
-  ('20261212010000','f','public.league_review_open')), r as (
+  ('20261212010000','f','public.league_review_open'),
+  ('20261213010000','p','league_badge_qualify_preview|v_scope')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null

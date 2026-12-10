@@ -1013,5 +1013,12 @@
   "chars": 41816,
   "parts": 6,
   "note": ""
+ },
+ {
+  "version": "20261213010000",
+  "name": "league_badge_qualify_fix",
+  "chars": 3232,
+  "parts": 1,
+  "note": ""
  }
 ]

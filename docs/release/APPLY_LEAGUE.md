@@ -358,3 +358,7 @@ Migration 20261205090000 adds a private status history, an administrator refresh
 ## Phase 10 slice H: next milestones (one read-only function; OFF behind its own flag)
 
 Apply `20261210110000_league_milestones.sql` to **Preview first** (parts in `sql-parts/20261210110000/`), run the fingerprint, then Production. It needs the hierarchy (`20261204100000`), badge registry (`20261208020000`) and stored results (`20261205040000`) migrations. Applying it changes nothing: `flags.league_milestones_v1` is seeded off. Before turning it on, read OD-31 in `docs/academic-league/DECISION_REGISTER.md`: it shows learners and consented guardians their own best official result and, while the remediation switch is on, topics found weak. Undo: `supabase/rollback/league_milestones.sql`.
+
+## Badge issue fix (replaces one function)
+
+Apply `20261213010000_league_badge_qualify_fix.sql` to **Preview first** (`docs/release/sql-parts/20261213010000/p1.sql`), run the fingerprint, then Production. It needs the badge registry (`20261208020000`). It switches nothing on and is safe to run again. The fingerprint shows `ok` only when the new function body is there. Undo: `supabase/rollback/league_badge_qualify_fix.sql`, which brings back the version that cannot issue badges.

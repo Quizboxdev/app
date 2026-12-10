@@ -46,6 +46,6 @@ It extends and does not replace: a ledger row is still flagged and decided only 
 
 Only isolated PostgreSQL with stand-in application tables; nothing applied to Preview or Production; no browser check. Concurrent placing of a hold and issuing of a badge for the same learner was not tested and is not locked on the issue side. The queue's cost with many rows is unmeasured.
 
-## Defect found on the way (not fixed here)
+## Defect found on the way (fixed later)
 
-`league_badge_qualify_preview` (migration `20261208020000`) declares a variable named like the column `scope`. Under PostgreSQL's default setting every call fails with `column reference "scope" is ambiguous`, so `league_badge_issue`, which calls it, cannot issue a badge. The test of this migration relaxes the setting for that one call, with a comment. It needs its own fix.
+`league_badge_qualify_preview` (migration `20261208020000`) declares a variable named like the column `scope`. Under PostgreSQL's default setting every call fails with `column reference "scope" is ambiguous`, so `league_badge_issue`, which calls it, cannot issue a badge. Fixed by `20261213010000_league_badge_qualify_fix`, which the test of this migration now applies.
