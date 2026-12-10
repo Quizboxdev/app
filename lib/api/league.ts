@@ -166,6 +166,13 @@ export const publicationPublish = (snapshot: string) => rpc<{ snapshot_id: strin
 export const publicationRetire = (snapshot: string, reason: string) => rpc<{ snapshot_id: string }>("league_publication_retire", { p_snapshot: snapshot, p_reason: reason });
 export const badgeRevoke = (award: string, reason: string) => rpc<{ id: string }>("league_badge_revoke", { p_award: award, p_reason: reason });
 
+// Phase 10: sharing single badges, and the public check of a shared credential (it never says whose it is).
+export type BadgeSharing = { may_share: boolean; awards: Array<{ award_id: string; credential_id: string; badge: string; rank: number; status: string; shared: boolean }> };
+export type BadgeCheck = { found: false } | { found: true; status: "VALID" | "REVOKED" | "REPLACED"; credential_id: string; badge: string; material: string; rank: number; group_size: number; academic_year: string | null; term: number | null; market: string; awarded_on: string };
+export const badgeSharing = (learner: string) => rpc<BadgeSharing>("league_badge_sharing", { p_learner: learner });
+export const badgeShare = (award: string, shared: boolean) => rpc<{ shared: boolean }>("league_badge_share", { p_award: award, p_shared: shared });
+export const badgeVerify = (credential: string) => rpc<BadgeCheck>("league_badge_verify", { p_credential: credential });
+
 // Phase 07, administrators only: issue badges from stored results. The database ranks; the browser only names the term and group.
 export type BadgeRunScope = "CLASS" | "SCHOOL" | "REGION" | "NATIONAL_OVERALL";
 export type BadgeRunOption = { version_id: string; period_id: string; index: string; level_code: string; market: string; academic_year: string; term: number; policy: string; version_no: number };
