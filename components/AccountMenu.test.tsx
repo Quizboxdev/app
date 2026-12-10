@@ -11,7 +11,7 @@ import { FEATURE_SWITCHES } from "@/lib/admin/feature-switches";
 
 const noop = () => undefined;
 const links: [string, string][] = [["/student/trophies", "My trophy cabinet"], ["/league", "Leaderboard"]];
-const panel = (over: Partial<Parameters<typeof AccountPanel>[0]> = {}) => renderToStaticMarkup(<AccountPanel leagueLinks={links} leagueOpen={false} onToggleLeague={noop} onClose={noop} onSignOut={noop} {...over} />);
+const panel = (over: Partial<Parameters<typeof AccountPanel>[0]> = {}) => renderToStaticMarkup(<AccountPanel leagueLinks={links} leagueOpen={false} onToggleLeague={noop} helpOpen={false} onToggleHelp={noop} onClose={noop} onSignOut={noop} {...over} />);
 const groups = [
   { label: "My learning", items: [["/student/results", "Progress"], ["/student/trophies", "My trophy cabinet"], ["/student/review", "Ask for a review"]] as [string, string][] },
   { label: "SME", items: [["/review", "SME Reviews"]] as [string, string][] },
@@ -46,7 +46,10 @@ describe("account menu", () => {
 
   it("keeps the League links folded until asked, with Account, Help, Support and Sign out always there", () => {
     const folded = panel();
-    for (const text of ["Academic League", 'href="/account"', 'href="/guides"', 'href="/support"', "Sign out"]) expect(folded).toContain(text);
+    for (const text of ["Academic League", 'href="/account"', "Help", "Sign out"]) expect(folded).toContain(text);
+    expect(folded).not.toContain("/guides");
+    const help = panel({ helpOpen: true, accountLinks: [["/drafts", "Unfinished work"]] });
+    for (const text of ["How-to guides", 'href="/guides"', "Contact support", 'href="/support"', 'href="/drafts"']) expect(help).toContain(text);
     expect(folded).not.toContain("/student/trophies");
     const open = panel({ leagueOpen: true, activeHref: "/student/trophies" });
     expect(open).toContain('href="/student/trophies"');

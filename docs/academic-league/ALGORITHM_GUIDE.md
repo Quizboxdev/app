@@ -1307,7 +1307,7 @@ All flags are in `platform_settings` (key `flags.<name>`, default `false`), show
 | 30 | `flags.league_badge_notices_v1` | one notification to the learner per badge issued (section 11.2AA); needs the registry and trophy cabinet switches |
 | 31 | `flags.league_badge_verification_v1` | sharing single badges and the public credential check (section 11.2AB); needs the registry and integrity migrations |
 | 32 | `flags.league_results_console_v1` | working results out and withdrawing a faulty question from the application (section 11.2AC); needs the scoring results switches |
-| 33 | `flags.account_menu_v1` | screens only: League links move from the side menu into a dropdown behind the person's initials, with Account, Help, Support and Sign out; adds links to parent learner insights and the published leaderboard (each only while its own switch is on). Changes no rule and no permission |
+| 33 | `flags.account_menu_v1` | screens only ("Clean menus"): the side menu groups its links under headings that open and close; League links move into a dropdown behind the person's initials, with Account, Unfinished work, Subscribe, Help (guides and support) and Sign out; adds links to parent learner insights and the published leaderboard (each only while its own switch is on). Changes no rule and no permission |
 
 Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of these has been switched on in Preview or Production at the time of writing.**
 
@@ -1390,4 +1390,4 @@ A new slice that adds a table must list it with its columns, constraints, who wr
 | 2026-12-10 | Badge notices (migration `20261216010000`) | New section 11.2AA BUILT; flag row 30. No figure or ranking rule changed |
 | 2026-12-10 | Badge sharing and checking (migration `20261217010000`) | New section 11.2AB BUILT; flag row 31. No figure or ranking rule changed |
 | 2026-12-10 | Results console (migration `20261218010000`) | New section 11.2AC BUILT; flag row 32. No scoring rule changed; sample records of section 12 unchanged |
-| 2026-12-10 | Account menu (screens only, no migration) | Flag row 33. No scoring rule changed; sample records of section 12 unchanged |
+| 2026-12-10 | Clean menus: grouped side menu and account menu (screens only, no migration) | Flag row 33. No scoring rule changed; sample records of section 12 unchanged |

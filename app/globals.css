@@ -355,6 +355,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 }
 /* The search list drops below the connection banner (z-index 40), so the top bar rises above it while search has focus. */
 .qb-topbar:focus-within { z-index: 50; }
+/* Grouped side menu (flags.account_menu_v1): headings that open and close. */
+.qb-nav-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--qb-text-primary); font: inherit; font-size: 14px; font-weight: 600; text-align: start; cursor: pointer; }
+.qb-nav-toggle:hover { background: var(--qb-surface-hover); }
+.qb-nav-toggle[data-current] { color: var(--blue-strong); }
+.qb-nav-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.qb-nav-sub { display: flex; flex-direction: column; gap: 1px; padding-inline-start: 10px; }
+.qb-more-panel .qb-nav-toggle { min-height: 44px; }
 /* Account menu (flags.account_menu_v1): one dropdown behind the person's initials. */
 .qb-account-menu { position: relative; min-width: 0; }
 .qb-account-trigger { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 6px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); cursor: pointer; }

@@ -57,7 +57,7 @@ export const FEATURE_FLAGS = [
   "league_integrity_v1",
   // The static "How Q-Badges work" page and its link from the trophy cabinet. Screens only: no database part.
   "league_badge_guide_v1",
-  // One dropdown at the top right for the Academic League links, Account, Help, Support and Sign out. Screens only: no database part.
+  // Clean menus: a grouped side menu and one dropdown at the top right for account, Academic League and help links. Screens only: no database part.
   "account_menu_v1",
   // Administrators issue badges from stored results. The database also requires the badge registry switches.
   "league_badge_issuing_v1",

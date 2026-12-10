@@ -27,6 +27,8 @@ import { baseRoutePrefixes, isBaseRoute } from "@/lib/nav/role-routes";
 import { captureReferralIfAny } from "@/lib/referral/capture";
 import AccountMenu from "@/components/AccountMenu";
 import { splitLeagueLinks } from "@/lib/nav/league-menu";
+import CleanMenu from "@/components/CleanMenu";
+import { cleanMenu, menuView, tabLinks } from "@/lib/nav/clean-menu";
 
 type NavItem = [string, string];
 type NavGroup = { label: string; items: NavItem[] };
@@ -73,7 +75,7 @@ export default function AppShell({
   const [reviewOn, setReviewOn] = useState(false);                                                   // asking for a League review (closed until the owner opens it)
   const [trophyOn, setTrophyOn] = useState(false);                                                   // the League trophy cabinet (closed until the owner opens it)
   const [interschoolOn, setInterschoolOn] = useState(false);                                      // the Inter-school flag (closed until the owner opens it)
-  const [accountMenuOn, setAccountMenuOn] = useState(false);                                          // League links and account actions in one dropdown (closed until the owner opens it)
+  const [accountMenuOn, setAccountMenuOn] = useState(false);                                          // grouped menus and the account dropdown (closed until the owner opens it)
   const [insightsOn, setInsightsOn] = useState(false);                                                // League learner insights, listed for parents in the account menu
   const [boardOn, setBoardOn] = useState(false);                                                      // the published League leaderboard, listed in the account menu
   const contentRef = useRef<HTMLDivElement>(null);
@@ -296,8 +298,9 @@ export default function AppShell({
     ...(insightsOn && pathname.startsWith("/parent") ? [["/parent/league", "Learner insights"] as NavItem] : []),
     ...(boardOn ? [["/league", "Leaderboard"] as NavItem] : []),
   ]), [groups, accountMenuOn, insightsOn, boardOn, pathname]);
-  const sideNav = useMemo(() => sidebar.flatMap((group) => group.items), [sidebar]);
-  const nav = useMemo(() => [...sideNav, ...league], [sideNav, league]);
+  const clean = useMemo(() => (accountMenuOn && ctx ? cleanMenu(sidebar, menuView(String(ctx.role).toUpperCase(), pathname)) : null), [accountMenuOn, ctx, sidebar, pathname]);
+  const sideNav = useMemo(() => (clean ? clean.sections.flatMap((s) => s.items) : sidebar.flatMap((group) => group.items)), [clean, sidebar]);
+  const nav = useMemo(() => [...sideNav, ...league, ...(clean?.account ?? []), ...(clean?.hidden ?? [])], [sideNav, league, clean]);
   // The most specific matching link is the current page (so /admin is not active on /admin/content).
   const activeHref = useMemo(
     () => nav.map(([href]) => href).filter((href) => pathname === href || pathname.startsWith(`${href}/`)).sort((a, b) => b.length - a.length)[0],
@@ -361,7 +364,7 @@ export default function AppShell({
       <Icon size={18} aria-hidden="true" /><span>{label}</span>
     </Link>;
   });
-  const navGroups = sidebar.map((group, index) => (
+  const navGroups = clean ? <CleanMenu sections={clean.sections} activeHref={activeHref} pathname={pathname} renderLinks={navLinks} /> : sidebar.map((group, index) => (
     <div key={group.label || index} role="group" aria-label={group.label || undefined}>
       {group.label && <div className="qb-nav-group" aria-hidden="true">{group.label}</div>}
       {navLinks(group.items)}
@@ -371,7 +374,7 @@ export default function AppShell({
   const roleKey = pathname.startsWith("/review") ? "sme" : pathname.startsWith("/school") ? "school"
     : ["ADMIN", "OWNER"].includes(role) ? "admin" : role === "TEACHER" ? "teacher" : role === "SPONSOR" ? "sponsor" : "student";
   // Phones get four primary destinations plus "More", which opens the full navigation.
-  const primary = sideNav.slice(0, roleKey === "student" ? 5 : 4);
+  const primary = clean ? tabLinks(clean.sections) : sideNav.slice(0, roleKey === "student" ? 5 : 4);
   const activeLabel = nav.find(([href]) => href === activeHref)?.[1];
   const pageTitle = pathname === "/review" ? "SME Dashboard"
     : pathname === "/school" ? "School Dashboard"
@@ -408,7 +411,7 @@ export default function AppShell({
           <NotificationBell/>
 
           <div className="qb-topbar-user">
-            {accountMenuOn ? <AccountMenu initials={initials} name={name} role={role} leagueLinks={league} activeHref={activeHref} pathname={pathname} onSignOut={leave} /> : <>
+            {accountMenuOn ? <AccountMenu initials={initials} name={name} role={role} leagueLinks={league} accountLinks={clean?.account ?? []} activeHref={activeHref} pathname={pathname} onSignOut={leave} /> : <>
               <Link className="qb-avatar" href="/account" aria-label="Your profile" title="Your profile">{initials}</Link>
               <div className="qb-topbar-who">
                 <strong>{name}</strong>
