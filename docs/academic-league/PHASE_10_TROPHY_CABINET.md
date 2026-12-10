@@ -106,3 +106,14 @@ Tested on isolated PostgreSQL with a stand-in `index_results` table; the real ta
 ### Not verified (slice H)
 
 Real hierarchy and badge registry migrations, but stand-in stored results, curriculum and remediation tables. Static render tests only; nothing was opened in a browser. The migration was not applied to Preview or Production.
+
+## Slice I: the "How Q-Badges work" page
+
+- `/student/badges-guide`, and the same page at `/parent/badges-guide` because sponsor and administrator guardians cannot open student pages. Linked from both trophy cabinets.
+- Behind `flags.league_badge_guide_v1` (screens only, no migration): off means no link and a plain "not switched on yet" message.
+- Fixed text from plan sections 15 to 18; reuses the design-preview `QBadge`.
+- Not built: the six-screen onboarding sequence of plan 18.1, a link from the public leaderboard (another batch's screen), achievement notifications.
+
+### Not verified (slice I)
+
+Static render tests only; not opened in a browser, phone width unchecked, wording not reviewed by the owner, a teacher or a child.
