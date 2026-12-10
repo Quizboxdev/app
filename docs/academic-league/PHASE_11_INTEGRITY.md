@@ -1,6 +1,6 @@
 # Phase 11: integrity and disputes (migration M9, OFF)
 
-Plan sections 19, 19.2 and Phase 11; risk R-16. The rules are in `ALGORITHM_GUIDE.md` section 11.2U; the defaults below are decision **OD-31** and await the owner.
+Plan sections 19, 19.2 and Phase 11; risk R-16. The rules are in `ALGORITHM_GUIDE.md` section 11.2U; the defaults below are decision **OD-32** and await the owner.
 
 ## What ships
 
@@ -13,7 +13,7 @@ Plan sections 19, 19.2 and Phase 11; risk R-16. The rules are in `ALGORITHM_GUID
 
 It extends and does not replace: a ledger row is still flagged and decided only with `league_ledger_set_status`, a badge is still revoked only with `league_badge_revoke`, a result is still corrected only by a new revision with a reason.
 
-## Defaults chosen (OD-31)
+## Defaults chosen (OD-32)
 
 | Question | Default taken |
 |---|---|

@@ -1,4 +1,4 @@
--- QuizBox Academic League, Phase 11 (migration M9 in docs/academic-league/MIGRATION_REGISTER.md): integrity and disputes. The defaults are decision OD-31.
+-- QuizBox Academic League, Phase 11 (migration M9 in docs/academic-league/MIGRATION_REGISTER.md): integrity and disputes. The defaults are decision OD-32.
 -- Adds, in the private schema quizbox_league (no browser can read a table), all append-only:
 --   * result_flag_events     the review history of a stored result (FLAGGED, CLEARED, CONFIRMED); the latest event is its current state;
 --   * integrity_holds, integrity_hold_releases   a hold on a learner (all terms, or the term and index of one result or badge) and, separately, its release;
