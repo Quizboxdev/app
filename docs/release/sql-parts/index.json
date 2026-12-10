@@ -1020,5 +1020,33 @@
   "chars": 3232,
   "parts": 1,
   "note": ""
+ },
+ {
+  "version": "20261214010000",
+  "name": "league_badge_issue_run",
+  "chars": 17053,
+  "parts": 3,
+  "note": ""
+ },
+ {
+  "version": "20261215010000",
+  "name": "league_publication_safeguards",
+  "chars": 7573,
+  "parts": 1,
+  "note": ""
+ },
+ {
+  "version": "20261216010000",
+  "name": "league_badge_notices",
+  "chars": 2896,
+  "parts": 1,
+  "note": ""
+ },
+ {
+  "version": "20261217010000",
+  "name": "league_badge_verification",
+  "chars": 7236,
+  "parts": 1,
+  "note": ""
  }
 ]
