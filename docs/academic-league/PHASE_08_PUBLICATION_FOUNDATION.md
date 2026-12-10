@@ -23,3 +23,9 @@ The stored results currently contain aggregate indices, so categories map to QMI
 **Not offered, because the readers do not return or accept it** (owner decisions, nothing was widened): region, district, school, class and subject filters; the period's name; school or region beside a name; questions answered, previous best rank, achievement band and eligibility status (plan 14.2); Rising Stars; a private rank for learners outside the Top 40.
 
 **Open before the switch is turned on:** whether minors may appear publicly at all, and risk R-41. Also: an adult is listed with the full name; approval does not require a second administrator.
+
+## The publication screen (2026-12-10)
+
+`/admin/league/publication` prepares, previews, approves and publishes. It needs migration `20261211020000_league_publication_admin_reads` (apply Preview first, then compare fingerprints). It adds no refusal of its own beyond a confirmation tick before publishing.
+
+**Owner decisions open:** whether approval needs a second administrator; how a published board is taken down or re-checked; and whether minors may appear publicly at all.

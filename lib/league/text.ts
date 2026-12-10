@@ -46,6 +46,12 @@ export const LEAGUE_MESSAGES: Record<string, string> = {
   LG_STATEMENT_INVALID: "Say what you think is wrong, in 10 to 1000 characters.",
   LG_SELF_DECISION: "Another administrator must decide this one, because it concerns you or your child.",
   LG_ARGUMENT_INVALID: "The number of learners to look at must be 1 or more, or left empty for all.",
+  LG_PUBLIC_COHORT_TOO_SMALL: "Fewer than ten eligible learners have an official result, so no board can be prepared.",
+  LG_PUBLIC_SNAPSHOT_NOT_FOUND: "That snapshot was not found. Refresh the page.",
+  LG_PUBLIC_SNAPSHOT_STATE: "Only a draft can be approved. Refresh the page.",
+  LG_PUBLIC_SNAPSHOT_NOT_APPROVED: "Approve the snapshot before publishing it.",
+  LG_PUBLIC_CATEGORY_UNAVAILABLE: "That category is not available for publication.",
+  LG_LEVEL_REQUIRED: "Choose an academic level.",
 };
 
 // Postgres messages that reach the browser unchanged: turn the ones an administrator can cause into a sentence.

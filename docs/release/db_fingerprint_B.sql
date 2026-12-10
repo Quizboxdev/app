@@ -199,6 +199,8 @@ with c(v, k, o) as (values
   ('20261209050000','f','public.league_passport_growth'),
   ('20261210110000','f','quizbox_league.require_milestones_on'),
   ('20261210110000','f','public.league_milestones'),
+  ('20261211020000','f','public.league_publication_list'),
+  ('20261211020000','f','public.league_publication_rows'),
   ('20261212010000','t','quizbox_league.result_flag_events'),
   ('20261212010000','t','quizbox_league.integrity_holds'),
   ('20261212010000','f','quizbox_league.integrity_guard'),

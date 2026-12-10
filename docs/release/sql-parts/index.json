@@ -1001,6 +1001,13 @@
   "note": ""
  },
  {
+  "version": "20261211020000",
+  "name": "league_publication_admin_reads",
+  "chars": 3050,
+  "parts": 1,
+  "note": ""
+ },
+ {
   "version": "20261212010000",
   "name": "league_integrity",
   "chars": 41816,

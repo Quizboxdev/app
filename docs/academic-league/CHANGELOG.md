@@ -20,6 +20,11 @@ Added migration `20261210110000_league_milestones.sql`, its rollback and an isol
 
 Reworked `/league`, the page over the Phase 08 readers: the public site header and footer, market, level and category filters kept in the address (back button included), a table of exactly what the reader returns, a signed-in learner's own rank or a plain "you are not listed", and a market claim that does not present participants as a national sample. While the switch is off the page shows only "not available yet" (before, it still drew the filters). The page now asks search engines not to index it. No migration, function, flag or permission changed. Region, district and school filters are not offered because the readers do not support them. Risk R-41 records three points to settle before the switch is turned on.
 
+## 2026-12-10, leaderboard publication screen (OFF)
+
+Added `/admin/league/publication` to prepare, check, approve and publish public leaderboard snapshots, and migration `20261211020000_league_publication_admin_reads.sql` (two administrator-only reads, rollback and isolated-PostgreSQL test that also runs the real lifecycle for the first time). Everything stays behind the existing `flags.league_public_leaderboard_v1`, which is off. The link on the setup page appears only when it is on. The migration has not been applied anywhere.
+
+
 
 ## 2026-12-09, migration register brought up to date (docs only)
 
