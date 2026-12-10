@@ -3,6 +3,9 @@
 ## 2026-12-10, public leaderboard page (OFF)
 
 Reworked `/league`, the page over the Phase 08 readers: the public site header and footer, market, level and category filters kept in the address (back button included), a table of exactly what the reader returns, a signed-in learner's own rank or a plain "you are not listed", and a market claim that does not present participants as a national sample. While the switch is off the page shows only "not available yet" (before, it still drew the filters). The page now asks search engines not to index it. No migration, function, flag or permission changed. Region, district and school filters are not offered because the readers do not support them. Risk R-41 records three points to settle before the switch is turned on.
+## 2026-12-10, Phase 10 slice H next milestones (OFF)
+
+Added migration `20261210110000_league_milestones.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_milestones_v1` switch is off by default and also needs the hierarchy, badge registry and stored-results flags. `league_milestones` says which badges are earned, achievable or locked and what to aim for next, from the learner's own confirmed badges and official results; it shows no live rank. The trophy cabinet gains "Next milestones" and "Locked and achievable" sections when the switch is on. The migration has not been applied to Preview or Production. Assumptions are recorded as OD-31.
 
 ## 2026-12-09, migration register brought up to date (docs only)
 
