@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-10, account menu (OFF)
+
+Behind `flags.account_menu_v1` ("Clean menus"): the side menu is grouped under headings that open and close; Academic League links move into a dropdown at the top right, with Account, Help (guides and support) and Sign out; parent learner insights and the published leaderboard get a link. Screens only, no migration.
+
 ## 2026-12-10, results console (OFF)
 
 Migration `20261218010000_league_results_console.sql` and `/admin/league/results`: work stored results out from the application, and withdraw a faulty question so it stops counting. Behind `flags.league_results_console_v1`. Not applied anywhere.

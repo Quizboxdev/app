@@ -94,6 +94,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "The trophy cabinet also shows learners and consented guardians which badges are locked or achievable and what to aim for next, using the learner's own confirmed badges and results.", off: "The trophy cabinet shows badges only. Nothing is deleted." },
   { key: "flags.league_badge_guide_v1", name: "Academic League: How Q-Badges work page", area: "Teachers and classes", kind: "look", screenOnly: true,
     on: "Learners and parents can read a plain explanation of Q-Badges, linked from the trophy cabinet. It reads no learner data.", off: "The badge guide and its link are hidden." },
+  { key: "flags.account_menu_v1", name: "Clean menus", area: "Look and presentation", kind: "look", screenOnly: true,
+    on: "The side menu shows a few headings that open and close. Your initials open one menu with Account, Academic League, Help (guides and support) and Sign out.", off: "The side menu and the separate top bar buttons stay as before." },
   { key: "flags.league_onboarding_v1", name: "Academic League: short tour for learners", area: "Teachers and classes", kind: "look", screenOnly: true,
     on: "Learners can take a six-step introduction to the League, linked from the trophy cabinet. It reads no learner data.", off: "The tour and its link are hidden." },
   { key: "flags.league_badge_notices_v1", name: "Academic League: tell learners about new badges", area: "Teachers and classes", kind: "feature", requires: ["flags.league_badge_issuance", "flags.league_trophy_cabinet_v1"],
