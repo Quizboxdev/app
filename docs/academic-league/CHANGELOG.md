@@ -1,5 +1,29 @@
 # Academic League programme changelog
 
+## 2026-12-10, badge sharing and checking (OFF)
+
+Migration `20261217010000_league_badge_verification.sql` and the screens: share one badge, check it at `/verify-badge` without signing in, no name shown. Behind `flags.league_badge_verification_v1`. Not applied anywhere.
+
+## 2026-12-10, badge notices (OFF)
+
+Migration `20261216010000_league_badge_notices.sql`: one notification to the learner per badge issued, behind `flags.league_badge_notices_v1`. Not applied anywhere.
+
+## 2026-12-10, short tour for learners (OFF)
+
+`/student/league-start`: the six-step introduction, behind `flags.league_onboarding_v1`. Screens only, no migration.
+
+## 2026-12-10, publication safeguards and revoke
+
+Migration `20261215010000_league_publication_safeguards.sql`: published boards show a first name and initial for everyone, are re-checked for consent and erasure when read, and can be taken down. The badge registry can revoke an award (with the issuing switch on). Not applied anywhere.
+
+## 2026-12-10, issue badges from stored results (OFF)
+
+Added `/admin/league/badges/issue` and migration `20261214010000_league_badge_issue_run.sql`: the database ranks a class, school, region or the market from official results of a finished term and issues through the registry. Behind `flags.league_badge_issuing_v1`, default off. Not applied anywhere.
+
+## 2026-12-10, badge issue fix
+
+No badge could be issued: `league_badge_qualify_preview`, which `league_badge_issue` calls, failed with `column reference "scope" is ambiguous`. Migration `20261213010000_league_badge_qualify_fix.sql` renames the variable, with a rollback and an isolated-PostgreSQL test that issues a badge. No rule, flag or permission changed. Not applied anywhere yet. No screen issues badges yet.
+
 ## 2026-12-12, Phase 11 screens (OFF)
 
 Added the administrator integrity review page and the learner and parent "Ask for a review" pages, behind `flags.league_integrity_v1`. No migration, rule or flag changed. Static-render tests only; not opened in a browser.

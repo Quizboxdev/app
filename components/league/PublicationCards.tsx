@@ -13,7 +13,7 @@ export const PUBLICATION_CATEGORIES = [
   { key: "CURRICULUM", label: "Curriculum coverage" },
 ] as const;
 
-const STATUS: Record<PublicationItem["status"], string> = { DRAFT: "Draft", APPROVED: "Approved, not public", PUBLISHED: "Public now", RETIRED: "Replaced" };
+const STATUS: Record<PublicationItem["status"], string> = { DRAFT: "Draft", APPROVED: "Approved, not public", PUBLISHED: "Public now", RETIRED: "Replaced or taken down" };
 const category = (key: string) => PUBLICATION_CATEGORIES.find((c) => c.key === key)?.label ?? key;
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "—");
 
@@ -51,10 +51,10 @@ export function PreviewTable({ preview }: { preview: PublicationRows }) {
   );
 }
 
-export function SnapshotCard({ item, preview, busy, onPreview, onApprove, onPublish }: {
-  item: PublicationItem; preview?: PublicationRows; busy: boolean; onPreview: () => void; onApprove: () => void; onPublish: () => void;
+export function SnapshotCard({ item, preview, busy, onPreview, onApprove, onPublish, onRetire }: {
+  item: PublicationItem; preview?: PublicationRows; busy: boolean; onPreview: () => void; onApprove: () => void; onPublish: () => void; onRetire?: (reason: string) => void;
 }) {
-  const [sure, setSure] = useState(false);
+  const [sure, setSure] = useState(false), [reason, setReason] = useState("");
   return (
     <section className="qb-card">
       <h2>{category(item.category)} · {item.level_code} · {item.academic_year} term {item.term}</h2>
@@ -67,7 +67,14 @@ export function SnapshotCard({ item, preview, busy, onPreview, onApprove, onPubl
         {item.status === "DRAFT" && <button type="button" className="qb-btn" disabled={busy} onClick={onApprove}>Approve</button>}
         {item.status === "APPROVED" && <button type="button" className="qb-btn" disabled={busy || !sure} onClick={onPublish}>Publish</button>}
       </div>
-      {item.status === "APPROVED" && <label className="qb-small"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> I understand that publishing shows these names to anyone, without signing in. It cannot be taken down from this screen.</label>}
+      {item.status === "APPROVED" && <label className="qb-small"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> I understand that publishing shows these names to anyone, without signing in.</label>}
+      {onRetire && (item.status === "APPROVED" || item.status === "PUBLISHED") && (
+        <details>
+          <summary>{item.status === "PUBLISHED" ? "Take this board off the public page" : "Withdraw this approved board"}</summary>
+          <div className="qb-field"><label htmlFor={`pb-retire-${item.snapshot_id}`}>Why (at least 10 characters, administrators only)</label><input id={`pb-retire-${item.snapshot_id}`} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} /></div>
+          <button type="button" className="qb-btn secondary" disabled={busy || reason.trim().length < 10} onClick={() => onRetire(reason.trim())}>Take down</button>
+        </details>
+      )}
       {preview && <PreviewTable preview={preview} />}
     </section>
   );
