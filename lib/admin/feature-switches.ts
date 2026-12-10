@@ -98,6 +98,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "Learners can take a six-step introduction to the League, linked from the trophy cabinet. It reads no learner data.", off: "The tour and its link are hidden." },
   { key: "flags.league_badge_notices_v1", name: "Academic League: tell learners about new badges", area: "Teachers and classes", kind: "feature", requires: ["flags.league_badge_issuance", "flags.league_trophy_cabinet_v1"],
     on: "A learner gets one notification for each Q-Badge issued to them. Nothing is sent about ranks or removed badges.", off: "No new badge notifications. Ones already sent are kept." },
+  { key: "flags.league_badge_verification_v1", name: "Academic League: share and check badges", area: "Teachers and classes", kind: "feature", requires: ["flags.league_badge_issuance", "flags.league_integrity_v1"],
+    on: "A guardian, or an adult learner, can share a single badge. Anyone with the link can then check it without signing in. The check never shows a name.", off: "Sharing and checking are closed. Sharing choices are kept." },
   { key: "flags.league_enrolment_sync", name: "Academic League: keep enrolments in step", area: "Teachers and classes", kind: "feature", requires: ["flags.league_hierarchy"],
     on: "When a learner joins a class, changes level or changes school, their League enrolment is updated automatically and the old one is kept as history.", off: "League enrolments are changed only by people. Existing ones are kept." },
   { key: "flags.league_evidence_ledger", name: "Academic League: evidence ledger", area: "Teachers and classes", kind: "feature", requires: ["flags.league_hierarchy"],
