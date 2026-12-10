@@ -61,6 +61,7 @@ Three rules hold everywhere:
 | A subject history shows only confirmed results of finished terms | `league_passport_mastery` reads the append-only stored results; it shows a term only after it has ended and only if the latest stored overall result is OFFICIAL, and a subject without enough evidence never carries a mastery figure | section 11.2Q, `league-passport-mastery-sql.test.ts` |
 | Passport activity is a record, not a score, and hides review state | `league_passport_activity` counts what the evidence ledger holds per term and kind of activity; it applies no policy, never feeds a ranking, and silently leaves out rows an integrity review has flagged or excluded | section 11.2R, `league-passport-activity-sql.test.ts` |
 | Passport growth shows only stored official results of finished terms | `league_passport_growth` reads the append-only stored growth results; it shows a comparison only when both terms have ended, and returns the change and the two overall figures exactly as stored, never recomputed | section 11.2S, `league-passport-growth-sql.test.ts` |
+| A milestone never reveals a live position or another learner | `league_milestones` is `STABLE`, writes nothing, ranks nobody and returns only the learner's own confirmed badge ranks, official result and open topics | section 11.2T, `league-milestones-sql.test.ts` |
 | No browser can read the tables | `revoke all` on the schema and every table; row-level security on; tests check the grants | tests on every migration |
 
 ## 3. Layer 1: the hierarchy (BUILT, Phase 01)
@@ -614,6 +615,43 @@ Only the new history is written. The publisher, scoring rules and evidence remai
 
 `league_passport_growth(learner)` returns the stored growth results (QGI, section 11.2E and 11.2F) of the learner: for each pair of a later period and an earlier baseline period, the **change** in official overall mastery in percentage points and the two overall figures it was worked out from. It computes nothing: the change, and the baseline and current values, are exactly what the stored result kept in its `document`. **Which result counts**: of all stored QGI rows for a pair, under any policy version, the one worked out most recently (latest `computed_at`, then latest revision) is the current one. Only an OFFICIAL stored growth is ever kept (a provisional or refused growth is not stored, section 11.2F rule 4), and the status is checked again. **Closed terms only**: both the later and the baseline period must have ended. Newest later period first, then newest baseline. A fall is a negative change and is shown as one. Not returned: the policy version, hash, input fingerprint, who worked it out, revision reasons, per-subject or per-topic detail, or any other learner. Readers are the same as the cabinet and the passport (`sees_all`). Worked example from the test: the second term of 2025/2026 against the first, 68 down to 65, reads minus 3; the first term of 2025/2026 against 2024/2025, first stored as plus 5 and then corrected to plus 8 (60 up to 68), reads plus 8 under the later revision; the term still running is not shown. Shown as a "Growth between terms" section of `/student/passport` and `/parent/passport` behind the same flag. The sample records of section 12 are unchanged: no ledger, scoring or ranking rule moved. **Turning the flag on lets learners and consented guardians see stored official results**, as for slice E, so it follows the owner's decision on releasing results.
 
+### 11.2T Next milestones and locked or achievable badges (BUILT, Phase 10 slice H, flag `flags.league_milestones_v1`)
+
+`league_milestones(learner)` answers two questions: which badges can this learner work towards, and what should they aim for next. It is `STABLE`, writes nothing and adds no audit entry. Readers are the same as the cabinet (`sees_all`). It also needs `flags.league_hierarchy`, `flags.league_badge_issuance` and `flags.league_scoring_results`.
+
+**No live rank.** The ordering of 11.2M and 11.2N is administrator-only and unpublished, so a learner is not told a current position. The function uses the eligibility rule of 11.2N (an OFFICIAL stored result with a VERIFIED enrolment overlapping the term) only to say whether the learner has had a first official ranking. The only ranks returned are the learner's own FINALIZED badge ranks.
+
+**Badge state**, for every APPROVED definition of the registry:
+
+| State | Rule |
+|---|---|
+| `EARNED` | A FINALIZED award of this definition at the learner's current level (any level if the learner has no current enrolment). Revoked and superseded awards never count |
+| `LOCKED` | Otherwise, with the first reason that applies: `NOT_OFFERED_YET` (national subject: no subject ranking exists), `NEEDS_VERIFIED_ENROLMENT`, `NEEDS_CLASS` (class badge), `NEEDS_REGION` (regional badge: the school is not placed in a region) |
+| `ACHIEVABLE` | Otherwise |
+
+The class size and the cohort of others are not looked at: the minimum cohort of the definition is stated, and issuance still decides (section 16.3 of the plan).
+
+**Milestones**, in this order; `next` is the first:
+
+1. `FIRST_OFFICIAL_RANKING`, while no finished term has an official overall result (QMI; the latest stored one for the term, as in 11.2Q) with a verified enrolment.
+2. `FIRST_BADGE`, while the learner holds no finalized award at all.
+3. For each definition that is not blocked, one step from the best finalized rank `r` at the current level (class, school, region, national):
+
+| Best rank `r` | Milestone | Target |
+|---|---|---|
+| none | `ENTER_TOP_40` | the lower of 40 and the definition's `maximum_rank` |
+| 31 to 40 | `UNLOCK_YELLOW` | 30 |
+| 21 to 30 | `UNLOCK_GREEN` | 20 |
+| 11 to 20 | `UNLOCK_BLUE` | 10 |
+| 4 to 10 | `REACH_TOP_3` | 3 |
+| 2 or 3 | `REACH_FIRST` | 1 |
+| 1 | none | |
+
+4. `IMPROVE_TOPIC`, up to three topics whose latest remediation status (11.2K) is not RESOLVED, newest first, title only. Only while `flags.league_curriculum_remediation` is on.
+5. `PERSONAL_BEST`, the highest official overall mastery of a finished term at the learner's current level, when it is below 100.
+
+Worked example from the test: a learner at B8 holds a class badge at rank 35, a school badge at 25 and a regional badge at 12, so the steps read unlock yellow (Top 30), unlock green (Top 20) and unlock blue (Top 10); a revoked national badge at rank 2 and a national badge earned at B7 are ignored, so the national overall step is still "enter the Top 40". The screen shows the first five milestones and every badge on the trophy cabinet, and chooses words only. No formula, score or rank is computed; the sample records of section 12 are unchanged. Defaults taken are OD-31.
+
 ### 11.2U The "How Q-Badges work" page (BUILT, Phase 10 slice I, flag `flags.league_badge_guide_v1`)
 
 `/student/badges-guide` and `/parent/badges-guide` are a fixed explanation in plain words, linked from the two trophy cabinets. They read no learner data and decide nothing, and there is no database part (the switch is screen only). The text restates rules held elsewhere: the Q material by competitive scope and the cumulative colour bands (`Q_BADGE_DESIGN_CONTRACT.md`, plan 15), issuance only from a finalized ranking, ranks 1 to 40 and a normal minimum cohort of 10 (the defaults of the badge registry), independent badges, and the Replaced and Withdrawn states of 11.2O. **Because the text is fixed, a change to a badge definition (its minimum cohort or lowest rank) must be copied into this page.** A test checks that the colours named for each band are the ones the badge artwork draws.
@@ -1152,6 +1190,7 @@ How to read it: Esi's topic now has enough evidence (seven questions over three 
 | OD-28 | **Defaults taken for the scoring dry run and the methodology page** (slice M): the dry run is for administrators only, works on any version and writes nothing, returns counts only (no learner and no learner's figure) and may look at a fixed sample of learners; the methodology page is written from the policy version itself and is shown to administrators only; showing it to learners, teachers and parents, and the wording they see, wait for Phase 05 | As stated; awaiting confirmation | 11.2G |
 | OD-29 | **What "enough evidence" and "verified" mean** (slice O, proposed in `PHASE_04_SCOPE.md` 4 and built as proposed): at least 3 distinct questions on at least 2 days, an accuracy of at least 80 per cent, and no required independent share; a deficiency below 50 per cent (slice P) | A single correct answer must never verify, and the numbers decide who is called verified | Phase 04 (O) | **Built as proposed, awaiting the owner.** The numbers are stored as a versioned setting, so changing them needs no code change; run `league_curriculum_shape` on Preview first (R-38) |
 | OD-30 | **Indicators that share a question** (slice N, proposed in `PHASE_04_SCOPE.md` 5 and built as proposed): the answer stays on its question's own node for every total; an empty additive link table may list further indicators, where the answer is listed as shared and adds nothing to a total | The plan names a test for double counting | Phase 04 (N) | **Built as proposed, awaiting the owner.** OD-29 (the thresholds for sufficient evidence) is not built: it belongs to slice O |
+| OD-31 | **Defaults taken for milestones** (Phase 10 slice H): no live rank is shown to a learner; progression is from confirmed badge ranks at the current level; after the Top 10 the next steps are the Top 3 and first place; a verified deficiency is an open remediation topic (title only, only while remediation is on); the personal best is the highest official overall mastery of a finished term at the current level, even if the policy version differed; the national subject badge is locked until a subject ranking exists; "achievable" does not check the size of the learner's class | As stated; awaiting confirmation | 11.2T |
 | Decided | OD-17 unanswered is graded 0; OD-19 the system generates blueprints from topics and quantity only (built in slice J, 11.2D); C-14 learners under 18 appear as first name plus initial with parent or teacher consent | built (OD-17) / specified | 5.2, 11.2 |
 
 ## 14. Switches and the order to turn them on
@@ -1183,6 +1222,7 @@ All flags are in `platform_settings` (key `flags.<name>`, default `false`), show
 | 21 | `flags.league_passport_mastery_v1` | the passport's subject mastery history, official results of finished terms and how each subject went (section 11.2Q). Read only; it reads stored results and writes nothing, but turning it on lets learners and consented guardians see their official results | 1 and 13 (with the flags those need) |
 | 22 | `flags.league_passport_activity_v1` | the passport's practice, assignment, competition and mock exam activity per term (section 11.2R). Read only; it shows the learner's own ledger counts, not a score, so turning it on changes no ranking figure | 1 and 4 (with the flags those need) |
 | 23 | `flags.league_passport_growth_v1` | the passport's growth section, the stored change in official overall mastery between finished terms (section 11.2S). Read only; it reads stored results and writes nothing, but turning it on lets learners and consented guardians see them | 1 and 13 (with the flags those need) |
+| 24 | `flags.league_milestones_v1` | next milestones and locked or achievable badges on the trophy cabinet (section 11.2T). Read only; no ranking figure moves, but turning it on lets learners and consented guardians see their own best official result and, while 18 is on, their open topics | 1, 13 and `flags.league_badge_issuance`; shown on the cabinet screen, so 19 |
 | 25 | `flags.league_badge_guide_v1` | the "How Q-Badges work" page and its link from the trophy cabinet (section 11.2U). Screens only; no data is read, so turning it on changes no figure | none (the link appears on the cabinet, so 19 to be reachable from there) |
 
 Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of these has been switched on in Preview or Production at the time of writing.**
@@ -1209,6 +1249,7 @@ Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of th
 - The subject mastery history (section 11.2Q) was tested with a stand-in `index_results` table (the columns it reads, no append-only trigger); the real table has its own test, but the two were not run together in one database, and the screen was not opened in a browser. Whether results should be released to learners at the end of a term is an owner decision this slice does not make: the flag is the switch.
 - The passport activity (section 11.2R) was tested with stand-in ledger and status tables (the columns it reads, no append-only triggers); the real ledger and its adapters have their own tests, and the screen was not opened in a browser. Leaving flagged and excluded rows out silently is a default taken here, not an owner decision.
 - The passport growth section (section 11.2S) was tested with a stand-in `index_results` table (the columns it reads, no append-only trigger); the real table has its own test, but the two were not run together in one database, and the screen was not opened in a browser. Releasing results to learners is an owner decision this slice does not make: the flag is the switch.
+- Milestones (section 11.2T) were tested with the real hierarchy and badge registry migrations but stand-in stored results, curriculum nodes and remediation events; the screen was statically rendered only and not opened in a browser. A personal best compares official results that may come from different policy versions, and a learner may be told a badge is achievable although their class is too small for one to be issued.
 - The badge guide (section 11.2U) was statically rendered in tests only and not opened in a browser; its wording was written by the builder and has not been read by the owner, a teacher or a child. The artwork is still the design preview, which draws the Elite stars but not the exact rank number.
 - No published score, cohort ranking, badge or learner screen exists yet. Cohorts and publication are Phase 05.
 
@@ -1247,4 +1288,5 @@ A new slice that adds a table must list it with its columns, constraints, who wr
 | 2026-12-09 | Phase 10 slice F (passport practice and competition activity) | New section 11.2R BUILT (streams, per-term counts, accuracy as a record, review state hidden, a worked example); flag 22 in section 14; one guarantee in section 2; section 15 updated. Sample records of section 12 unchanged: no ledger, scoring or ranking rule moved |
 | 2026-12-09 | Phase 10 slice G (passport growth section) | New section 11.2S BUILT (which stored result counts, closed terms only, the change and both figures as stored, a worked example); flag 23 in section 14; one guarantee in section 2; section 15 updated. Sample records of section 12 unchanged: no ledger, scoring or ranking rule moved |
 | 2026-12-09 | Migration status (docs only) | No rule, table, flag or figure changed. The migration register now records that every League migration is applied on Preview and Production (fingerprint ok); sample records of section 12 unchanged |
+| 2026-12-10 | Phase 10 slice H (next milestones) | New section 11.2T BUILT (badge states and lock reasons, milestone order and bands, no live rank, a worked example); OD-31 in section 13; flag 24 in section 14; one guarantee in section 2; section 15 updated. Sample records of section 12 unchanged: no ledger, scoring or ranking rule moved |
 | 2026-12-10 | Phase 10 slice I (badge guide page) | New section 11.2U BUILT (a fixed explainer, no rule or data); flag 25 in section 14; section 15 updated. No rule, table or figure changed; sample records of section 12 unchanged |
