@@ -55,6 +55,8 @@ export const LEAGUE_MESSAGES: Record<string, string> = {
   LG_BADGE_INELIGIBLE: "That learner does not qualify for this badge.",
   LG_PUBLIC_REASON_REQUIRED: "Say why, in at least 10 characters.",
   LG_BADGE_REVOCATION_REASON_REQUIRED: "Say why this badge is revoked, in at least 10 characters.",
+  LG_BADGE_SHARE_NEEDS_GUARDIAN: "A parent or guardian has to turn sharing on for this badge.",
+  LG_BADGE_NOT_SHAREABLE: "This badge no longer stands, so it cannot be shared.",
   LG_PUBLIC_COHORT_TOO_SMALL: "Fewer than ten eligible learners have an official result, so no board can be prepared.",
   LG_PUBLIC_SNAPSHOT_NOT_FOUND: "That snapshot was not found. Refresh the page.",
   LG_PUBLIC_SNAPSHOT_STATE: "Only a draft can be approved. Refresh the page.",
