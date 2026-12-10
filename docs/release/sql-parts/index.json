@@ -957,5 +957,103 @@
   "chars": 1992,
   "parts": 1,
   "note": ""
+ },
+ {
+  "version": "20261209010000",
+  "name": "league_trophy_cabinet",
+  "chars": 4886,
+  "parts": 1,
+  "note": ""
+ },
+ {
+  "version": "20261209020000",
+  "name": "league_academic_passport",
+  "chars": 5035,
+  "parts": 1,
+  "note": ""
+ },
+ {
+  "version": "20261209030000",
+  "name": "league_passport_mastery",
+  "chars": 4904,
+  "parts": 1,
+  "note": ""
+ },
+ {
+  "version": "20261209040000",
+  "name": "league_passport_activity",
+  "chars": 5721,
+  "parts": 1,
+  "note": ""
+ },
+ {
+  "version": "20261209050000",
+  "name": "league_passport_growth",
+  "chars": 4728,
+  "parts": 1,
+  "note": ""
+ },
+ {
+  "version": "20261210110000",
+  "name": "league_milestones",
+  "chars": 10323,
+  "parts": 2,
+  "note": ""
+ },
+ {
+  "version": "20261211020000",
+  "name": "league_publication_admin_reads",
+  "chars": 3050,
+  "parts": 1,
+  "note": ""
+ },
+ {
+  "version": "20261212010000",
+  "name": "league_integrity",
+  "chars": 41816,
+  "parts": 6,
+  "note": ""
+ },
+ {
+  "version": "20261213010000",
+  "name": "league_badge_qualify_fix",
+  "chars": 3232,
+  "parts": 1,
+  "note": ""
+ },
+ {
+  "version": "20261214010000",
+  "name": "league_badge_issue_run",
+  "chars": 17053,
+  "parts": 3,
+  "note": ""
+ },
+ {
+  "version": "20261215010000",
+  "name": "league_publication_safeguards",
+  "chars": 7573,
+  "parts": 1,
+  "note": ""
+ },
+ {
+  "version": "20261216010000",
+  "name": "league_badge_notices",
+  "chars": 2896,
+  "parts": 1,
+  "note": ""
+ },
+ {
+  "version": "20261217010000",
+  "name": "league_badge_verification",
+  "chars": 7236,
+  "parts": 1,
+  "note": ""
+ },
+ {
+  "version": "20261218010000",
+  "name": "league_results_console",
+  "chars": 8945,
+  "parts": 2,
+  "note": ""
  }
 ]

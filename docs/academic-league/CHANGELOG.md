@@ -1,5 +1,90 @@
 # Academic League programme changelog
 
+## 2026-12-10, results console (OFF)
+
+Migration `20261218010000_league_results_console.sql` and `/admin/league/results`: work stored results out from the application, and withdraw a faulty question so it stops counting. Behind `flags.league_results_console_v1`. Not applied anywhere.
+
+## 2026-12-10, badge sharing and checking (OFF)
+
+Migration `20261217010000_league_badge_verification.sql` and the screens: share one badge, check it at `/verify-badge` without signing in, no name shown. Behind `flags.league_badge_verification_v1`. Not applied anywhere.
+
+## 2026-12-10, badge notices (OFF)
+
+Migration `20261216010000_league_badge_notices.sql`: one notification to the learner per badge issued, behind `flags.league_badge_notices_v1`. Not applied anywhere.
+
+## 2026-12-10, short tour for learners (OFF)
+
+`/student/league-start`: the six-step introduction, behind `flags.league_onboarding_v1`. Screens only, no migration.
+
+## 2026-12-10, publication safeguards and revoke
+
+Migration `20261215010000_league_publication_safeguards.sql`: published boards show a first name and initial for everyone, are re-checked for consent and erasure when read, and can be taken down. The badge registry can revoke an award (with the issuing switch on). Not applied anywhere.
+
+## 2026-12-10, issue badges from stored results (OFF)
+
+Added `/admin/league/badges/issue` and migration `20261214010000_league_badge_issue_run.sql`: the database ranks a class, school, region or the market from official results of a finished term and issues through the registry. Behind `flags.league_badge_issuing_v1`, default off. Not applied anywhere.
+
+## 2026-12-10, badge issue fix
+
+No badge could be issued: `league_badge_qualify_preview`, which `league_badge_issue` calls, failed with `column reference "scope" is ambiguous`. Migration `20261213010000_league_badge_qualify_fix.sql` renames the variable, with a rollback and an isolated-PostgreSQL test that issues a badge. No rule, flag or permission changed. Not applied anywhere yet. No screen issues badges yet.
+
+## 2026-12-12, Phase 11 screens (OFF)
+
+Added the administrator integrity review page and the learner and parent "Ask for a review" pages, behind `flags.league_integrity_v1`. No migration, rule or flag changed. Static-render tests only; not opened in a browser.
+
+## 2026-12-12, Phase 11 integrity and disputes (OFF)
+
+Added migration `20261212010000_league_integrity.sql` (M9), its rollback and an isolated-PostgreSQL test. The new `flags.league_integrity_v1` switch is off by default and also needs the hierarchy and evidence ledger flags. Administrators get a review queue, holds that stop badge issue and leaderboard approval and publication, and an append-only trail; a learner or consented guardian can ask for a review. No screen yet, nothing applied. Defaults are OD-32. Found, not fixed: badge issue fails on default PostgreSQL (`PHASE_11_INTEGRITY.md`).
+
+## 2026-12-10, Phase 10 slice I badge guide page (OFF, screens only)
+
+Added the "How Q-Badges work" page at `/student/badges-guide` and `/parent/badges-guide`, with a link from each trophy cabinet, behind the new `flags.league_badge_guide_v1` switch (off by default). The text is fixed and reads no learner data. No database change.
+
+## 2026-12-10, Phase 10 slice H next milestones (OFF)
+
+Added migration `20261210110000_league_milestones.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_milestones_v1` switch is off by default and also needs the hierarchy, badge registry and stored-results flags. `league_milestones` says which badges are earned, achievable or locked and what to aim for next, from the learner's own confirmed badges and official results; it shows no live rank. The trophy cabinet gains "Next milestones" and "Locked and achievable" sections when the switch is on. The migration has not been applied to Preview or Production. Assumptions are recorded as OD-31.
+
+## 2026-12-10, public leaderboard page (OFF)
+
+Reworked `/league`, the page over the Phase 08 readers: the public site header and footer, market, level and category filters kept in the address (back button included), a table of exactly what the reader returns, a signed-in learner's own rank or a plain "you are not listed", and a market claim that does not present participants as a national sample. While the switch is off the page shows only "not available yet" (before, it still drew the filters). The page now asks search engines not to index it. No migration, function, flag or permission changed. Region, district and school filters are not offered because the readers do not support them. Risk R-41 records three points to settle before the switch is turned on.
+
+## 2026-12-10, leaderboard publication screen (OFF)
+
+Added `/admin/league/publication` to prepare, check, approve and publish public leaderboard snapshots, and migration `20261211020000_league_publication_admin_reads.sql` (two administrator-only reads, rollback and isolated-PostgreSQL test that also runs the real lifecycle for the first time). Everything stays behind the existing `flags.league_public_leaderboard_v1`, which is off. The link on the setup page appears only when it is on. The migration has not been applied anywhere.
+
+
+
+## 2026-12-09, migration register brought up to date (docs only)
+
+The owner ran the migration fingerprint on Preview and Production: every League migration, M1 to M17, reports `ok`. The register's "not yet applied anywhere" notes were stale and now say so (new section 2A). Applying a migration does not switch a feature on; every League switch is still off until the owner sets it. No code, migration or flag changed.
+
+## 2026-12-09, Phase 10 slice G passport growth section (OFF)
+
+Added migration `20261209050000_league_passport_growth.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_passport_growth_v1` switch is off by default and also needs the hierarchy and stored-results flags. `league_passport_growth` reads the stored official growth results (the change in overall mastery between two finished terms) and the two figures they came from; nothing is computed or written. The two passport screens gain a "Growth between terms" section when the switch is on. Turning it on lets learners and consented guardians see stored official results, so it follows the owner's decision on releasing results.
+
+## 2026-12-09, Phase 10 slice F passport practice and competition activity (OFF)
+
+Added migration `20261209040000_league_passport_activity.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_passport_activity_v1` switch is off by default and also needs the hierarchy and evidence ledger flags. `league_passport_activity` counts, per term, what the learner answered in practice, assignments, competitions and mock exams, from the evidence ledger. It is a record of activity, not a score, and rows under integrity review are left out without a mark. The passport screens gain a "Practice and competition activity" section when the switch is on.
+
+## 2026-12-09, Phase 10 slice E passport subject mastery history (OFF)
+
+Added migration `20261209030000_league_passport_mastery.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_passport_mastery_v1` switch is off by default and also needs the hierarchy and stored-results flags. `league_passport_mastery` reads the stored official overall result of each finished term and the per-subject figures kept with it; nothing is computed or written. The two passport screens gain a "Subject history" section, shown only when the switch is on. Turning it on lets learners and consented guardians see official results, so it follows the owner's decision on releasing results.
+
+## 2026-12-09, Phase 10 slice D academic passport screens (UI only)
+
+Added `/student/passport` (the learner's own passport) and `/parent/passport` (a learner who has allowed the parent to see progress), reusing the slice C reader `league_academic_passport`. The screens list levels and schools newest first and the highest confirmed badge per scope, and show a plain "not switched on yet" message while `flags.league_academic_passport_v1` is off; the navigation links appear only when it is on. No migration, no new function, no permission change. Also corrected the totals row of the trophy cabinet to use the real grid class `cols-4`.
+
+## 2026-12-09, Phase 10 slice C academic passport, first part (OFF)
+
+Added migration `20261209020000_league_academic_passport.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_academic_passport_v1` switch is off by default and also needs the hierarchy and badge registry flags. `league_academic_passport` returns a learner's level and school history (from the append-only enrolment ledger) and the highest finalized badge in each scope, to the learner, a consented guardian or an administrator only. Read only: nothing is written; no screen, sharing or verification yet; mastery history, activity, growth, coverage, interventions and historical rankings are later slices. No Preview or Production database was changed by the agent.
+## 2026-12-09, Phase 10 slice B trophy cabinet screens (UI only)
+
+Added `/student/trophies` (the learner's own cabinet) and `/parent/trophies` (a learner who has allowed the parent to see progress), reusing the slice A reader `league_trophy_cabinet`. Badges sit on shelves by state (current, past terms, replaced, withdrawn), each with scope, rank, term and award date. The screen is shown and linked only while `flags.league_trophy_cabinet_v1` is on; the navigation links are hidden otherwise. No migration, new RPC or permission is added, and no revocation reason is shown. Badge artwork is still the design-preview `QBadge`. No Preview or Production database was changed by the agent.
+
+## 2026-12-09, Phase 10 slice A learner trophy cabinet (OFF)
+
+Added migration `20261209010000_league_trophy_cabinet.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_trophy_cabinet_v1` switch is off by default and also needs the hierarchy and badge registry flags. `league_trophy_cabinet` returns a learner's own badge history (learner, consented guardian or administrator only), with active titles kept apart from archived, revoked and superseded awards; promotions and transfers never change it. Read only: nothing is written, no screen, no sharing or verification yet. No Preview or Production database was changed by the agent.
+
 ## 2026-12-08, Phase 09D assigned-class teacher scope (OFF)
 
 Added migration `20261208060000_league_teacher_dashboard.sql`, rollback and contract coverage for teacher-assigned Academic League class insights. The new `flags.league_teacher_dashboard_v1` switch is off by default and depends on the verified school dashboard chain. Teachers can read aggregate metrics only for active classes whose `teacher_user_id` is their signed-in account; the existing school aggregate reader remains the single scoring implementation. No learner IDs, raw answers or public rankings are returned. No Preview or Production database was changed by the agent.

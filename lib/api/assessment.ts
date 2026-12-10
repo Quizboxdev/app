@@ -109,6 +109,12 @@ export type BatchedResponse = {
   responseSeconds?: number;
 };
 
+// The batch function itself is unusable: not found by the API (PGRST202, PGRST203) or a fault in the database's own definitions or grants
+// (SQLSTATE class 42, for example a missing function, column or permission). A refusal such as "time expired" and a lost connection are not this.
+function batchSaveUnusable(error: unknown) {
+  return /^(PGRST20[23]|42[0-9A-Z]{3})$/.test(String((error as { code?: unknown } | null)?.code ?? ""));
+}
+
 // Competition/assessment answer saves are batched to reduce request fan-out.
 // Practice continues to use savePracticeResponse because it must return feedback
 // for the answer being checked.
@@ -122,6 +128,14 @@ export async function saveResponsesBatch(args: { attemptId: string; answers: Bat
       response_seconds: answer.responseSeconds ?? 0,
     })),
   });
+  if (error) {
+    logSaveFailure(error);
+    // A database that does not have a working batch function must not cost a learner their answers: save them one at a time instead.
+    if (batchSaveUnusable(error)) {
+      for (const answer of args.answers) await saveResponse({ attemptId: args.attemptId, ...answer });
+      return { status: "PASS", attempt_id: args.attemptId, saved_count: args.answers.length, saved_at: new Date().toISOString() };
+    }
+  }
   return unwrapRpc<{ status: string; attempt_id: string; saved_count: number; saved_at: string }>(data, error);
 }
 

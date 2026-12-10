@@ -2,14 +2,6 @@
 -- Run the same part on BOTH projects (Preview fngdtxayfoiffbcbmcum and Production fmgccmqxfjppqydkhaiu) and compare the 'status' column row by row.
 -- ok = every sampled object of that migration exists; PARTIAL = some do; MISSING = none do (the migration was not applied); data-only = it only inserts rows, so look at the notes.
 with c(v, k, o) as (values
-  ('20261087100000','t','public.parent_profiles'),
-  ('20261117130000','f','public.qb_family_guardian_requests'),
-  ('20261117130000','f','public.qb_family_staff_verifications'),
-  ('20261117130000','f','public.qb_family_staff_decide'),
-  ('20261117150000','t','public.sponsor_family_applications'),
-  ('20261117150000','f','quizbox_core.family_creation_allowed'),
-  ('20261117150000','f','public.qb_family_my_application'),
-  ('20261117150000','f','public.qb_family_application_decide'),
   ('20261118100000','c','public.question_batch_approvals.basis'),
   ('20261118110000','f','quizbox_private.catch_up_assignment_targets'),
   ('20261119100000','f','quizbox_market.question_doc_pairs'),
@@ -187,7 +179,42 @@ with c(v, k, o) as (values
   ('20261208060000','f','quizbox_league.require_teacher_dashboard_on'),
   ('20261208060000','f','public.league_teacher_classes'),
   ('20261208060000','f','public.league_teacher_dashboard_for'),
-  ('20261208070000','f','public.challenge_admin_overview')), r as (
+  ('20261208070000','f','public.challenge_admin_overview'),
+  ('20261209010000','f','quizbox_league.require_trophy_cabinet_on'),
+  ('20261209010000','f','public.league_trophy_cabinet'),
+  ('20261209020000','f','quizbox_league.require_academic_passport_on'),
+  ('20261209020000','f','public.league_academic_passport'),
+  ('20261209030000','f','quizbox_league.require_passport_mastery_on'),
+  ('20261209030000','f','public.league_passport_mastery'),
+  ('20261209040000','f','quizbox_league.require_passport_activity_on'),
+  ('20261209040000','f','public.league_passport_activity'),
+  ('20261209050000','f','quizbox_league.require_passport_growth_on'),
+  ('20261209050000','f','public.league_passport_growth'),
+  ('20261210110000','f','quizbox_league.require_milestones_on'),
+  ('20261210110000','f','public.league_milestones'),
+  ('20261211020000','f','public.league_publication_list'),
+  ('20261211020000','f','public.league_publication_rows'),
+  ('20261212010000','t','quizbox_league.result_flag_events'),
+  ('20261212010000','t','quizbox_league.integrity_holds'),
+  ('20261212010000','f','quizbox_league.integrity_guard'),
+  ('20261212010000','f','quizbox_league.hold_publication_check'),
+  ('20261212010000','f','public.league_review_open'),
+  ('20261213010000','p','league_badge_qualify_preview|v_scope'),
+  ('20261214010000','f','quizbox_league.require_badge_issuing_admin'),
+  ('20261214010000','f','public.league_badge_run_groups'),
+  ('20261214010000','f','public.league_badge_run_issue'),
+  ('20261215010000','f','quizbox_league.public_name'),
+  ('20261215010000','f','quizbox_league.public_row_name'),
+  ('20261215010000','f','public.league_publication_retire'),
+  ('20261215010000','p','league_public_leaderboard|publicly_listable'),
+  ('20261216010000','f','quizbox_league.badge_notice'),
+  ('20261217010000','t','quizbox_league.badge_share_events'),
+  ('20261217010000','f','quizbox_league.require_badge_verification_on'),
+  ('20261217010000','f','public.league_badge_sharing'),
+  ('20261217010000','f','public.league_badge_verify'),
+  ('20261218010000','f','quizbox_league.require_results_console_admin'),
+  ('20261218010000','f','quizbox_league.question_impact'),
+  ('20261218010000','f','public.league_question_withdraw')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null
@@ -200,10 +227,6 @@ select * from (select v as version, count(*) as checks, count(*) filter (where o
   case when bool_and(ok) then 'ok' when not bool_or(ok) then 'MISSING' else 'PARTIAL' end as status,
   coalesce(string_agg(o, ', ') filter (where not ok), '') as missing
 from r group by v) x
-union all select '20261117100000', 0::bigint, 0::bigint, 'data-only', ''
-union all select '20261117110000', 0::bigint, 0::bigint, 'data-only', ''
-union all select '20261117120000', 0::bigint, 0::bigint, 'data-only', ''
-union all select '20261117140000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261119110000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261120110000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261120120000', 0::bigint, 0::bigint, 'data-only', ''

@@ -1,0 +1,10 @@
+import Link from "next/link";
+import { QbPageHeader } from "@/components/ui/QbPrimitives";
+import BadgeGuideScreen from "@/components/league/BadgeGuide";
+
+export default function ParentBadgesGuidePage() {
+  return <main className="qb-page">
+    <QbPageHeader title="How Q-Badges work" subtitle="What the Q, the colours and the numbers on an Academic League badge mean." actions={<Link className="qb-btn qb-btn-secondary" href="/parent/trophies">Back to Trophy cabinet</Link>} />
+    <BadgeGuideScreen />
+  </main>;
+}

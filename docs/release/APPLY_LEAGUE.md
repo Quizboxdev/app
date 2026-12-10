@@ -354,3 +354,31 @@ Migration 20261205090000 adds a private status history, an administrator refresh
 - Use .\scripts\release\Copy-Sql.ps1 -Migration 20261205090000 and paste both parts in order.
 - With separate approval for pilot flags and cases, check that an assignment for another learner does not count, a repeat refresh adds no event, and resolution needs fresh eligible evidence. Report counts and timing without learner identifiers.
 - Switch off the flag to close both functions. If schema rollback is needed, preserve any event history the owner requires before running supabase/rollback/league_curriculum_remediation.sql. It drops the status history.
+
+## Phase 10 slice H: next milestones (one read-only function; OFF behind its own flag)
+
+Apply `20261210110000_league_milestones.sql` to **Preview first** (parts in `sql-parts/20261210110000/`), run the fingerprint, then Production. It needs the hierarchy (`20261204100000`), badge registry (`20261208020000`) and stored results (`20261205040000`) migrations. Applying it changes nothing: `flags.league_milestones_v1` is seeded off. Before turning it on, read OD-31 in `docs/academic-league/DECISION_REGISTER.md`: it shows learners and consented guardians their own best official result and, while the remediation switch is on, topics found weak. Undo: `supabase/rollback/league_milestones.sql`.
+
+## Badge issue fix (replaces one function)
+
+Apply `20261213010000_league_badge_qualify_fix.sql` to **Preview first** (`docs/release/sql-parts/20261213010000/p1.sql`), run the fingerprint, then Production. It needs the badge registry (`20261208020000`). It switches nothing on and is safe to run again. The fingerprint shows `ok` only when the new function body is there. Undo: `supabase/rollback/league_badge_qualify_fix.sql`, which brings back the version that cannot issue badges.
+
+## Issue badges from stored results (OFF behind its own flag)
+
+Apply `20261214010000_league_badge_issue_run.sql` to **Preview first** (parts `p1.sql` to `p3.sql` in `sql-parts/20261214010000/`, in order), run the fingerprint, then Production. It needs the badge registry and the badge issue fix (`20261213010000`) first and stops with `LG_SOURCE_SHAPE` otherwise. Turn on `flags.league_badge_issuing_v1` only when you intend to issue; it also needs the badge registry switches. Undo: `supabase/rollback/league_badge_issue_run.sql` (awards already issued are kept).
+
+## Publication safeguards
+
+Apply `20261215010000_league_publication_safeguards.sql` to **Preview first** (parts in `sql-parts/20261215010000/`), run the fingerprint, then Production. It needs the publication foundation (`20261208030000`). It shortens names already stored and switches nothing on. Undo: `supabase/rollback/league_publication_safeguards.sql`, then keep the public leaderboard switch off.
+
+## Badge notices (OFF behind its own flag)
+
+Apply `20261216010000_league_badge_notices.sql` to **Preview first** (parts in `sql-parts/20261216010000/`), run the fingerprint, then Production. It needs the badge registry (`20261208020000`). On Preview, issue one badge with the flag on and check the learner's notification before Production. Undo: `supabase/rollback/league_badge_notices.sql`.
+
+## Badge sharing and checking (OFF behind its own flag)
+
+Apply `20261217010000_league_badge_verification.sql` to **Preview first** (parts in `sql-parts/20261217010000/`), run the fingerprint, then Production. It needs the integrity migration (`20261212010000`). This adds a function anyone can call without signing in: on Preview, check an unshared code answers `{"found": false}` before Production. Undo: `supabase/rollback/league_badge_verification.sql`.
+
+## Results console (OFF behind its own flag)
+
+Apply `20261218010000_league_results_console.sql` to **Preview first** (parts in `sql-parts/20261218010000/`), run the fingerprint, then Production. It needs stored results (`20261205040000`). On Preview, work one term out from `/admin/league/results` and note how long a batch takes. Undo: `supabase/rollback/league_results_console.sql`.

@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Head } from "@/components/interschool/ui";
+import { RevokeAward } from "@/components/league/RevokeAward";
 import { hasAuthCookie } from "@/lib/auth/guard";
 import { isPlatformStaff, type MyRoles } from "@/lib/core/roles";
 
@@ -23,6 +24,9 @@ export default async function LeagueBadgeRegistryPage() {
   ]);
   const roles = (identity as MyRoles | null)?.roles;
   if (roleError || settingError || setting?.value !== true || !Array.isArray(roles) || !isPlatformStaff(roles)) notFound();
+  // Revoking from the screen comes with the issuing switch; with it off the registry is read-only, as before.
+  const { data: issuing } = await client.from("platform_settings").select("value").eq("scope_type", "global").eq("key", "flags.league_badge_issuing_v1").maybeSingle();
+  const canRevoke = issuing?.value === true;
   const { data, error } = await client.rpc("league_badge_awards_read", { p_limit: 100 });
   if (error) notFound();
   const awards = (Array.isArray(data) ? data : []) as Award[];
@@ -37,6 +41,7 @@ export default async function LeagueBadgeRegistryPage() {
             <h2 style={{ marginTop: 0 }}>{award.material} · Rank {award.rank}</h2>
             <p><strong>{award.credential_id}</strong></p>
             <dl><dt>Status</dt><dd>{award.verification_status}</dd><dt>Rank band</dt><dd>{award.rank_band}</dd><dt>Eligible cohort</dt><dd>{award.eligible_cohort}</dd><dt>Snapshot</dt><dd style={{ overflowWrap: "anywhere" }}>{award.ranking_snapshot_ref}</dd><dt>Awarded</dt><dd>{new Date(award.awarded_at).toLocaleString()}</dd></dl>
+            {canRevoke && award.verification_status === "FINALIZED" && <RevokeAward award={award.id} credential={award.credential_id} />}
           </article>)}
         </div>
       )}

@@ -253,8 +253,12 @@ describe("review status", () => {
   });
   it("audits the decision, and refuses non-administrators, unknown rows, bad values and a missing reason", async () => {
     await as(ADMIN);
-    expect((await q("select details from public.audit_logs where action='league.ledger_set_status' order by created_at desc limit 1"))[0].details).toMatchObject({ integrity_status: "FLAGGED" });
     const ledgerId = await idOf("f-1");
+    const auditRows = await q<{ details: { integrity_status?: string; eligibility?: string } }>(
+      "select details from public.audit_logs where action='league.ledger_set_status' and entity_id=$1",
+      [ledgerId],
+    );
+    expect(auditRows).toContainEqual({ details: expect.objectContaining({ integrity_status: "FLAGGED", eligibility: "INELIGIBLE" }) });
     await err("select public.league_ledger_set_status($1,'CLEAR','ELIGIBLE','fine')", [id(999)], /LG_LEDGER_NOT_FOUND/);
     await err("select public.league_ledger_set_status($1,'NICE','ELIGIBLE','fine')", [ledgerId], /check constraint/);
     await err("select public.league_ledger_set_status($1,'CLEAR','MAYBE','fine')", [ledgerId], /check constraint/);
