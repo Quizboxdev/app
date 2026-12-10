@@ -1,5 +1,13 @@
 # Academic League programme changelog
 
+## 2026-12-10, badge sharing and checking (OFF)
+
+Migration `20261217010000_league_badge_verification.sql` and the screens: share one badge, check it at `/verify-badge` without signing in, no name shown. Behind `flags.league_badge_verification_v1`. Not applied anywhere.
+
+## 2026-12-10, badge notices (OFF)
+
+Migration `20261216010000_league_badge_notices.sql`: one notification to the learner per badge issued, behind `flags.league_badge_notices_v1`. Not applied anywhere.
+
 ## 2026-12-10, short tour for learners (OFF)
 
 `/student/league-start`: the six-step introduction, behind `flags.league_onboarding_v1`. Screens only, no migration.
