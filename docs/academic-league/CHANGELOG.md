@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-10, public leaderboard page (OFF)
+
+Reworked `/league`, the page over the Phase 08 readers: the public site header and footer, market, level and category filters kept in the address (back button included), a table of exactly what the reader returns, a signed-in learner's own rank or a plain "you are not listed", and a market claim that does not present participants as a national sample. While the switch is off the page shows only "not available yet" (before, it still drew the filters). The page now asks search engines not to index it. No migration, function, flag or permission changed. Region, district and school filters are not offered because the readers do not support them. Risk R-41 records three points to settle before the switch is turned on.
+
 ## 2026-12-09, migration register brought up to date (docs only)
 
 The owner ran the migration fingerprint on Preview and Production: every League migration, M1 to M17, reports `ok`. The register's "not yet applied anywhere" notes were stale and now say so (new section 2A). Applying a migration does not switch a feature on; every League switch is still off until the owner sets it. No code, migration or flag changed.
