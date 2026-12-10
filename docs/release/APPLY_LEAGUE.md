@@ -370,3 +370,7 @@ Apply `20261214010000_league_badge_issue_run.sql` to **Preview first** (parts `p
 ## Publication safeguards
 
 Apply `20261215010000_league_publication_safeguards.sql` to **Preview first** (parts in `sql-parts/20261215010000/`), run the fingerprint, then Production. It needs the publication foundation (`20261208030000`). It shortens names already stored and switches nothing on. Undo: `supabase/rollback/league_publication_safeguards.sql`, then keep the public leaderboard switch off.
+
+## Badge notices (OFF behind its own flag)
+
+Apply `20261216010000_league_badge_notices.sql` to **Preview first** (parts in `sql-parts/20261216010000/`), run the fingerprint, then Production. It needs the badge registry (`20261208020000`). On Preview, issue one badge with the flag on and check the learner's notification before Production. Undo: `supabase/rollback/league_badge_notices.sql`.

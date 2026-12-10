@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-10, badge notices (OFF)
+
+Migration `20261216010000_league_badge_notices.sql`: one notification to the learner per badge issued, behind `flags.league_badge_notices_v1`. Not applied anywhere.
+
 ## 2026-12-10, short tour for learners (OFF)
 
 `/student/league-start`: the six-step introduction, behind `flags.league_onboarding_v1`. Screens only, no migration.

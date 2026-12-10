@@ -210,7 +210,8 @@ with c(v, k, o) as (values
   ('20261215010000','f','quizbox_league.public_name'),
   ('20261215010000','f','quizbox_league.public_row_name'),
   ('20261215010000','f','public.league_publication_retire'),
-  ('20261215010000','p','league_public_leaderboard|publicly_listable')), r as (
+  ('20261215010000','p','league_public_leaderboard|publicly_listable'),
+  ('20261216010000','f','quizbox_league.badge_notice')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null
