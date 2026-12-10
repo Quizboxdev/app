@@ -354,3 +354,7 @@ Migration 20261205090000 adds a private status history, an administrator refresh
 - Use .\scripts\release\Copy-Sql.ps1 -Migration 20261205090000 and paste both parts in order.
 - With separate approval for pilot flags and cases, check that an assignment for another learner does not count, a repeat refresh adds no event, and resolution needs fresh eligible evidence. Report counts and timing without learner identifiers.
 - Switch off the flag to close both functions. If schema rollback is needed, preserve any event history the owner requires before running supabase/rollback/league_curriculum_remediation.sql. It drops the status history.
+
+## Phase 10 slice H: next milestones (one read-only function; OFF behind its own flag)
+
+Apply `20261210110000_league_milestones.sql` to **Preview first** (parts in `sql-parts/20261210110000/`), run the fingerprint, then Production. It needs the hierarchy (`20261204100000`), badge registry (`20261208020000`) and stored results (`20261205040000`) migrations. Applying it changes nothing: `flags.league_milestones_v1` is seeded off. Before turning it on, read OD-31 in `docs/academic-league/DECISION_REGISTER.md`: it shows learners and consented guardians their own best official result and, while the remediation switch is on, topics found weak. Undo: `supabase/rollback/league_milestones.sql`.

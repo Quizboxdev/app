@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { loadFlags } from "@/lib/api/core";
-import { trophyCabinet, LeagueError, type Trophy, type TrophyCabinet as Cabinet, type TrophyState } from "@/lib/api/league";
+import { trophyCabinet, leagueMilestones, LeagueError, type LeagueMilestones, type Trophy, type TrophyCabinet as Cabinet, type TrophyState } from "@/lib/api/league";
+import { BADGE_STATE_TEXT, badgeProgressText, milestoneText } from "@/lib/league/milestones";
 import { listGuardianChildren, type GuardianChild } from "@/lib/api/scheduled-assignments";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { QbEmptyState, QbPill } from "@/components/ui/QbPrimitives";
@@ -46,6 +47,45 @@ export function TrophyShelves({ cabinet, who }: { cabinet: Cabinet; who: string 
   </div>;
 }
 
+const SHOWN_MILESTONES = 5;
+
+/** Pure display of one milestones reply. Renders nothing when there is none (switch off, or not loaded). */
+export function MilestoneSections({ progress }: { progress: LeagueMilestones | null }) {
+  if (!progress || !progress.authorized) return null;
+  return <>
+    <section aria-labelledby="next-milestones">
+      <h2 id="next-milestones" style={{ marginBottom: "0.2rem" }}>Next milestones</h2>
+      <p className="qb-muted" style={{ marginTop: 0 }}>Small steps to aim for. Ranks here are confirmed badge ranks, not a live position.</p>
+      {progress.milestones.length === 0 ? <p>There is no new milestone right now.</p> :
+        <ol style={{ display: "grid", gap: "0.6rem", padding: 0, margin: 0 }}>{progress.milestones.slice(0, SHOWN_MILESTONES).map((m, i) => {
+          const text = milestoneText(m);
+          return <li key={`${m.code}-${m.definition_key ?? m.topic ?? i}`} className="qb-card" data-milestone={m.code} style={{ listStyle: "none" }}>
+            {i === 0 ? <QbPill tone="info">Next</QbPill> : null}
+            <strong style={{ display: "block" }}>{text.title}</strong>
+            {text.help ? <span className="qb-muted">{text.help}</span> : null}
+          </li>;
+        })}</ol>}
+    </section>
+    <section aria-labelledby="badge-progress">
+      <h2 id="badge-progress" style={{ marginBottom: "0.2rem" }}>Locked and achievable</h2>
+      <p className="qb-muted" style={{ marginTop: 0 }}>Each badge is earned on its own.</p>
+      <ul style={{ display: "grid", gap: "0.6rem", padding: 0, margin: 0 }}>{progress.badges.map((b) => <li key={b.definition_key} className="qb-card" data-badge-progress={b.state} style={{ display: "flex", gap: "1rem", alignItems: "center", opacity: b.state === "LOCKED" ? 0.75 : 1, listStyle: "none" }}>
+        <QBadge material={b.material} rank={b.best_rank} size={48} label={BADGE_STATE_TEXT[b.state]} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <strong>{b.label}</strong>
+          <div className="qb-muted">{scopeText(b.scope)} · {badgeProgressText(b)}</div>
+        </div>
+      </li>)}</ul>
+    </section>
+  </>;
+}
+
+/** Asks for milestones only when their switch is on. A failure never hides the cabinet. */
+export async function loadMilestones(flags: { league_milestones_v1?: boolean }, learner: string, read: (id: string) => Promise<LeagueMilestones> = leagueMilestones): Promise<LeagueMilestones | null> {
+  if (flags.league_milestones_v1 !== true) return null;
+  try { return await read(learner); } catch { return null; }
+}
+
 type Mode = "learner" | "parent";
 
 export default function TrophyCabinetScreen({ mode }: { mode: Mode }) {
@@ -53,6 +93,7 @@ export default function TrophyCabinetScreen({ mode }: { mode: Mode }) {
   const [children, setChildren] = useState<GuardianChild[]>([]);
   const [learnerId, setLearnerId] = useState("");
   const [cabinet, setCabinet] = useState<Cabinet | null>(null);
+  const [progress, setProgress] = useState<LeagueMilestones | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
 
@@ -90,6 +131,14 @@ export default function TrophyCabinetScreen({ mode }: { mode: Mode }) {
     return () => { alive = false; };
   }, [mode, load]);
 
+  // Milestones are fetched apart from the cabinet. A reply for a learner who is no longer selected is dropped.
+  useEffect(() => {
+    let alive = true;
+    setProgress(null);
+    if (on && learnerId) void loadFlags().then((flags) => loadMilestones(flags, learnerId)).catch(() => null).then((p) => { if (alive) setProgress(p); });
+    return () => { alive = false; };
+  }, [on, learnerId]);
+
   const name = useMemo(() => mode === "learner" ? "You" : children.find((c) => c.student_user_id === learnerId)?.full_name ?? "The learner", [mode, children, learnerId]);
 
   if (on === false) return <div className="qb-card" role="status"><strong>The trophy cabinet is not switched on yet.</strong> It will appear here once QuizBox turns it on.</div>;
@@ -102,6 +151,7 @@ export default function TrophyCabinetScreen({ mode }: { mode: Mode }) {
       <QbPill tone="info">Authorized progress view</QbPill>
     </div> : null}
     {cabinet ? <TrophyShelves cabinet={cabinet} who={name} /> : null}
+    {cabinet?.authorized ? <MilestoneSections progress={progress} /> : null}
     <p className="qb-muted">Badge artwork is still a design preview. Ranks and states come from the League records, not from this screen.</p>
   </div>;
 }
