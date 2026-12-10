@@ -163,6 +163,9 @@ export const publicationPrepare = (version: string, period: string, levelCode: s
 export const publicationApprove = (snapshot: string) => rpc<{ snapshot_id: string }>("league_publication_approve", { p_snapshot: snapshot });
 export const publicationPublish = (snapshot: string) => rpc<{ snapshot_id: string }>("league_publication_publish", { p_snapshot: snapshot });
 
+export const publicationRetire = (snapshot: string, reason: string) => rpc<{ snapshot_id: string }>("league_publication_retire", { p_snapshot: snapshot, p_reason: reason });
+export const badgeRevoke = (award: string, reason: string) => rpc<{ id: string }>("league_badge_revoke", { p_award: award, p_reason: reason });
+
 // Phase 07, administrators only: issue badges from stored results. The database ranks; the browser only names the term and group.
 export type BadgeRunScope = "CLASS" | "SCHOOL" | "REGION" | "NATIONAL_OVERALL";
 export type BadgeRunOption = { version_id: string; period_id: string; index: string; level_code: string; market: string; academic_year: string; term: number; policy: string; version_no: number };

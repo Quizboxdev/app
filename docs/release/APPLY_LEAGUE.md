@@ -366,3 +366,7 @@ Apply `20261213010000_league_badge_qualify_fix.sql` to **Preview first** (`docs/
 ## Issue badges from stored results (OFF behind its own flag)
 
 Apply `20261214010000_league_badge_issue_run.sql` to **Preview first** (parts `p1.sql` to `p3.sql` in `sql-parts/20261214010000/`, in order), run the fingerprint, then Production. It needs the badge registry and the badge issue fix (`20261213010000`) first and stops with `LG_SOURCE_SHAPE` otherwise. Turn on `flags.league_badge_issuing_v1` only when you intend to issue; it also needs the badge registry switches. Undo: `supabase/rollback/league_badge_issue_run.sql` (awards already issued are kept).
+
+## Publication safeguards
+
+Apply `20261215010000_league_publication_safeguards.sql` to **Preview first** (parts in `sql-parts/20261215010000/`), run the fingerprint, then Production. It needs the publication foundation (`20261208030000`). It shortens names already stored and switches nothing on. Undo: `supabase/rollback/league_publication_safeguards.sql`, then keep the public leaderboard switch off.

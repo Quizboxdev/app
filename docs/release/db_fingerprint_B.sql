@@ -206,7 +206,11 @@ with c(v, k, o) as (values
   ('20261213010000','p','league_badge_qualify_preview|v_scope'),
   ('20261214010000','f','quizbox_league.require_badge_issuing_admin'),
   ('20261214010000','f','public.league_badge_run_groups'),
-  ('20261214010000','f','public.league_badge_run_issue')), r as (
+  ('20261214010000','f','public.league_badge_run_issue'),
+  ('20261215010000','f','quizbox_league.public_name'),
+  ('20261215010000','f','quizbox_league.public_row_name'),
+  ('20261215010000','f','public.league_publication_retire'),
+  ('20261215010000','p','league_public_leaderboard|publicly_listable')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null
@@ -219,7 +223,6 @@ select * from (select v as version, count(*) as checks, count(*) filter (where o
   case when bool_and(ok) then 'ok' when not bool_or(ok) then 'MISSING' else 'PARTIAL' end as status,
   coalesce(string_agg(o, ', ') filter (where not ok), '') as missing
 from r group by v) x
-union all select '20261117140000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261119110000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261120110000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261120120000', 0::bigint, 0::bigint, 'data-only', ''
