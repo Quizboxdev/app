@@ -25,6 +25,8 @@ import HelpStarter from "@/components/help/HelpStarter";
 import ConnectionBanner from "@/components/ConnectionBanner";
 import { baseRoutePrefixes, isBaseRoute } from "@/lib/nav/role-routes";
 import { captureReferralIfAny } from "@/lib/referral/capture";
+import AccountMenu from "@/components/AccountMenu";
+import { splitLeagueLinks } from "@/lib/nav/league-menu";
 
 type NavItem = [string, string];
 type NavGroup = { label: string; items: NavItem[] };
@@ -71,6 +73,9 @@ export default function AppShell({
   const [reviewOn, setReviewOn] = useState(false);                                                   // asking for a League review (closed until the owner opens it)
   const [trophyOn, setTrophyOn] = useState(false);                                                   // the League trophy cabinet (closed until the owner opens it)
   const [interschoolOn, setInterschoolOn] = useState(false);                                      // the Inter-school flag (closed until the owner opens it)
+  const [accountMenuOn, setAccountMenuOn] = useState(false);                                          // League links and account actions in one dropdown (closed until the owner opens it)
+  const [insightsOn, setInsightsOn] = useState(false);                                                // League learner insights, listed for parents in the account menu
+  const [boardOn, setBoardOn] = useState(false);                                                      // the published League leaderboard, listed in the account menu
   const contentRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const router = useRouter();
@@ -89,7 +94,7 @@ export default function AppShell({
       .catch((error) => router.replace(error instanceof Error && error.message === "ONBOARDING_REQUIRED" ? "/onboarding" : error instanceof Error && error.message === "ACCOUNT_SUSPENDED" ? "/login?suspended=1" : loginHrefFor(window.location.pathname)));
   }, [router]);
 
-  useEffect(() => { loadFlags().then((f) => { setFamilyOn(f.family_workspace === true); setMockOn(f.mock_exams === true); setInterschoolOn(f.interschool === true); setLeagueOn(f.league_hierarchy === true); setLeagueSchoolOn(f.league_school_dashboard_v1 === true); setLeagueTeacherOn(f.league_teacher_dashboard_v1 === true); setTrophyOn(f.league_trophy_cabinet_v1 === true); setPassportOn(f.league_academic_passport_v1 === true); setReviewOn(f.league_integrity_v1 === true); }).catch(() => { setFamilyOn(false); setMockOn(false); setInterschoolOn(false); setLeagueOn(false); setLeagueSchoolOn(false); setLeagueTeacherOn(false); setTrophyOn(false); setPassportOn(false); setReviewOn(false); }); }, []);
+  useEffect(() => { loadFlags().then((f) => { setFamilyOn(f.family_workspace === true); setMockOn(f.mock_exams === true); setInterschoolOn(f.interschool === true); setLeagueOn(f.league_hierarchy === true); setLeagueSchoolOn(f.league_school_dashboard_v1 === true); setLeagueTeacherOn(f.league_teacher_dashboard_v1 === true); setTrophyOn(f.league_trophy_cabinet_v1 === true); setPassportOn(f.league_academic_passport_v1 === true); setReviewOn(f.league_integrity_v1 === true); setAccountMenuOn(f.account_menu_v1 === true); setInsightsOn(f.league_dashboard_insights_v1 === true); setBoardOn(f.league_public_leaderboard_v1 === true); }).catch(() => { setFamilyOn(false); setMockOn(false); setInterschoolOn(false); setLeagueOn(false); setLeagueSchoolOn(false); setLeagueTeacherOn(false); setTrophyOn(false); setPassportOn(false); setReviewOn(false); setAccountMenuOn(false); setInsightsOn(false); setBoardOn(false); }); }, []);
 
   // Whether this person may see the current address. Null until their role and staff access have been read, so nobody is sent away early.
   const routeCheck = useMemo<{ allowed: boolean; home: string } | null>(() => {
@@ -287,7 +292,12 @@ export default function AppShell({
     return groups;
   }, [ctx, inSchool, pathname, sme, staff, sponsorEngine, familyOn, mockOn, interschoolOn, leagueOn, leagueSchoolOn, leagueTeacherOn, trophyOn, passportOn, reviewOn]);
 
-  const nav = useMemo(() => groups.flatMap((group) => group.items), [groups]);
+  const { sidebar, league } = useMemo(() => splitLeagueLinks(groups, accountMenuOn, [
+    ...(insightsOn && pathname.startsWith("/parent") ? [["/parent/league", "Learner insights"] as NavItem] : []),
+    ...(boardOn ? [["/league", "Leaderboard"] as NavItem] : []),
+  ]), [groups, accountMenuOn, insightsOn, boardOn, pathname]);
+  const sideNav = useMemo(() => sidebar.flatMap((group) => group.items), [sidebar]);
+  const nav = useMemo(() => [...sideNav, ...league], [sideNav, league]);
   // The most specific matching link is the current page (so /admin is not active on /admin/content).
   const activeHref = useMemo(
     () => nav.map(([href]) => href).filter((href) => pathname === href || pathname.startsWith(`${href}/`)).sort((a, b) => b.length - a.length)[0],
@@ -351,7 +361,7 @@ export default function AppShell({
       <Icon size={18} aria-hidden="true" /><span>{label}</span>
     </Link>;
   });
-  const navGroups = groups.map((group, index) => (
+  const navGroups = sidebar.map((group, index) => (
     <div key={group.label || index} role="group" aria-label={group.label || undefined}>
       {group.label && <div className="qb-nav-group" aria-hidden="true">{group.label}</div>}
       {navLinks(group.items)}
@@ -361,7 +371,7 @@ export default function AppShell({
   const roleKey = pathname.startsWith("/review") ? "sme" : pathname.startsWith("/school") ? "school"
     : ["ADMIN", "OWNER"].includes(role) ? "admin" : role === "TEACHER" ? "teacher" : role === "SPONSOR" ? "sponsor" : "student";
   // Phones get four primary destinations plus "More", which opens the full navigation.
-  const primary = nav.slice(0, roleKey === "student" ? 5 : 4);
+  const primary = sideNav.slice(0, roleKey === "student" ? 5 : 4);
   const activeLabel = nav.find(([href]) => href === activeHref)?.[1];
   const pageTitle = pathname === "/review" ? "SME Dashboard"
     : pathname === "/school" ? "School Dashboard"
@@ -369,6 +379,11 @@ export default function AppShell({
         : activeLabel === "Home" || activeLabel === "Dashboard" ? `${role.charAt(0)}${role.slice(1).toLowerCase()} Dashboard`
         : activeLabel ?? "QuizBox";
   const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+
+  const leave = async () => {
+    await signOut();
+    router.replace("/login");
+  };
 
   return (
     <div className="qb-shell" data-role={roleKey}>
@@ -393,25 +408,24 @@ export default function AppShell({
           <NotificationBell/>
 
           <div className="qb-topbar-user">
-            <Link className="qb-avatar" href="/account" aria-label="Your profile" title="Your profile">{initials}</Link>
-            <div className="qb-topbar-who">
-              <strong>{name}</strong>
-              <span className="qb-muted">{role}</span>
-            </div>
-            <Link className="qb-btn secondary" href="/guides" aria-label="Help" title="Help"><CircleHelp size={16} aria-hidden="true" /><span className="qb-signout-label">Help</span></Link>
-            <Link className="qb-btn secondary" href="/support" aria-label="Support" title="Support"><LifeBuoy size={16} aria-hidden="true" /><span className="qb-signout-label">Support</span></Link>
-            <Link className="qb-btn secondary qb-account-link" href="/account"><CircleUser size={16} aria-hidden="true" />Account</Link>
-            <button
-              className="qb-btn ghost"
-              title="Sign out"
-              aria-label="Sign out"
-              onClick={async () => {
-                await signOut();
-                router.replace("/login");
-              }}
-            >
-              <LogOut size={16} aria-hidden="true" /><span className="qb-signout-label">Sign out</span>
-            </button>
+            {accountMenuOn ? <AccountMenu initials={initials} name={name} role={role} leagueLinks={league} activeHref={activeHref} pathname={pathname} onSignOut={leave} /> : <>
+              <Link className="qb-avatar" href="/account" aria-label="Your profile" title="Your profile">{initials}</Link>
+              <div className="qb-topbar-who">
+                <strong>{name}</strong>
+                <span className="qb-muted">{role}</span>
+              </div>
+              <Link className="qb-btn secondary" href="/guides" aria-label="Help" title="Help"><CircleHelp size={16} aria-hidden="true" /><span className="qb-signout-label">Help</span></Link>
+              <Link className="qb-btn secondary" href="/support" aria-label="Support" title="Support"><LifeBuoy size={16} aria-hidden="true" /><span className="qb-signout-label">Support</span></Link>
+              <Link className="qb-btn secondary qb-account-link" href="/account"><CircleUser size={16} aria-hidden="true" />Account</Link>
+              <button
+                className="qb-btn ghost"
+                title="Sign out"
+                aria-label="Sign out"
+                onClick={leave}
+              >
+                <LogOut size={16} aria-hidden="true" /><span className="qb-signout-label">Sign out</span>
+              </button>
+            </>}
           </div>
         </header>
         <ConnectionBanner />
