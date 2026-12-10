@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-10, Phase 10 slice H next milestones (OFF)
+
+Added migration `20261210110000_league_milestones.sql`, its rollback and an isolated-PostgreSQL test. The new `flags.league_milestones_v1` switch is off by default and also needs the hierarchy, badge registry and stored-results flags. `league_milestones` says which badges are earned, achievable or locked and what to aim for next, from the learner's own confirmed badges and official results; it shows no live rank. The trophy cabinet gains "Next milestones" and "Locked and achievable" sections when the switch is on. The migration has not been applied to Preview or Production. Assumptions are recorded as OD-31.
+
 ## 2026-12-09, migration register brought up to date (docs only)
 
 The owner ran the migration fingerprint on Preview and Production: every League migration, M1 to M17, reports `ok`. The register's "not yet applied anywhere" notes were stale and now say so (new section 2A). Applying a migration does not switch a feature on; every League switch is still off until the owner sets it. No code, migration or flag changed.

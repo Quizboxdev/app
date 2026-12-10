@@ -95,3 +95,14 @@ Tested on isolated PostgreSQL with stand-in ledger and status tables; the real t
 ### Not verified (slice G)
 
 Tested on isolated PostgreSQL with a stand-in `index_results` table; the real table and its append-only trigger were not run in the same database. Static render tests only for the screen, and nothing was opened in a browser. Nothing was applied to Preview or Production.
+
+## Slice H: next milestones and locked or achievable badges
+
+- `public.league_milestones(p_learner)`: read only, behind `flags.league_milestones_v1` (the database also needs `flags.league_hierarchy`, `flags.league_badge_issuance` and `flags.league_scoring_results`). Same readers as the cabinet. Rules in `ALGORITHM_GUIDE.md` 11.2T.
+- Shown on `/student/trophies` and `/parent/trophies` as "Next milestones" and "Locked and achievable" below the shelves. With the switch off nothing is asked and nothing is added. If it fails to load, the cabinet still shows.
+- **Owner decisions assumed** (OD-31): no live rank; progression at the current level; Top 3 and first place after the Top 10; open remediation topics as "verified deficiency"; personal best at the current level; national subject badge locked.
+- Still to come: achievement notifications, sharing, verification, Hall of Fame.
+
+### Not verified (slice H)
+
+Real hierarchy and badge registry migrations, but stand-in stored results, curriculum and remediation tables. Static render tests only; nothing was opened in a browser. The migration was not applied to Preview or Production.
