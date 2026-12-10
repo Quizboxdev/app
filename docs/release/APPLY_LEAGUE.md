@@ -362,3 +362,7 @@ Apply `20261210110000_league_milestones.sql` to **Preview first** (parts in `sql
 ## Badge issue fix (replaces one function)
 
 Apply `20261213010000_league_badge_qualify_fix.sql` to **Preview first** (`docs/release/sql-parts/20261213010000/p1.sql`), run the fingerprint, then Production. It needs the badge registry (`20261208020000`). It switches nothing on and is safe to run again. The fingerprint shows `ok` only when the new function body is there. Undo: `supabase/rollback/league_badge_qualify_fix.sql`, which brings back the version that cannot issue badges.
+
+## Issue badges from stored results (OFF behind its own flag)
+
+Apply `20261214010000_league_badge_issue_run.sql` to **Preview first** (parts `p1.sql` to `p3.sql` in `sql-parts/20261214010000/`, in order), run the fingerprint, then Production. It needs the badge registry and the badge issue fix (`20261213010000`) first and stops with `LG_SOURCE_SHAPE` otherwise. Turn on `flags.league_badge_issuing_v1` only when you intend to issue; it also needs the badge registry switches. Undo: `supabase/rollback/league_badge_issue_run.sql` (awards already issued are kept).

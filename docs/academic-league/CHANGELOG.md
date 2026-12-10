@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-10, issue badges from stored results (OFF)
+
+Added `/admin/league/badges/issue` and migration `20261214010000_league_badge_issue_run.sql`: the database ranks a class, school, region or the market from official results of a finished term and issues through the registry. Behind `flags.league_badge_issuing_v1`, default off. Not applied anywhere.
+
 ## 2026-12-10, badge issue fix
 
 No badge could be issued: `league_badge_qualify_preview`, which `league_badge_issue` calls, failed with `column reference "scope" is ambiguous`. Migration `20261213010000_league_badge_qualify_fix.sql` renames the variable, with a rollback and an isolated-PostgreSQL test that issues a badge. No rule, flag or permission changed. Not applied anywhere yet. No screen issues badges yet.

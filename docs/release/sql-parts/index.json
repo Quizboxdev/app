@@ -1020,5 +1020,12 @@
   "chars": 3232,
   "parts": 1,
   "note": ""
+ },
+ {
+  "version": "20261214010000",
+  "name": "league_badge_issue_run",
+  "chars": 17053,
+  "parts": 3,
+  "note": ""
  }
 ]

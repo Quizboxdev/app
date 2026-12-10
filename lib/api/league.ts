@@ -163,6 +163,21 @@ export const publicationPrepare = (version: string, period: string, levelCode: s
 export const publicationApprove = (snapshot: string) => rpc<{ snapshot_id: string }>("league_publication_approve", { p_snapshot: snapshot });
 export const publicationPublish = (snapshot: string) => rpc<{ snapshot_id: string }>("league_publication_publish", { p_snapshot: snapshot });
 
+// Phase 07, administrators only: issue badges from stored results. The database ranks; the browser only names the term and group.
+export type BadgeRunScope = "CLASS" | "SCHOOL" | "REGION" | "NATIONAL_OVERALL";
+export type BadgeRunOption = { version_id: string; period_id: string; index: string; level_code: string; market: string; academic_year: string; term: number; policy: string; version_no: number };
+export type BadgeRunGroup = { id: string; name: string; cohort: number };
+export type BadgeRunPreview = {
+  definition_key: string; badge: string; material: string; cohort: number; minimum_cohort: number; maximum_rank: number; fingerprint: string; awards_not_matching: number;
+  rows: Array<{ name: string | null; rank: number; shared: boolean; credential_id: string | null; award_status: string | null; award_rank: number | null; held?: boolean }>;
+};
+const runArgs = (o: BadgeRunOption, scope: BadgeRunScope) => ({ p_version: o.version_id, p_period: o.period_id, p_index: o.index, p_level_code: o.level_code, p_scope: scope });
+export const badgeRunOptions = () => rpc<BadgeRunOption[]>("league_badge_run_options");
+export const badgeRunGroups = (o: BadgeRunOption, scope: BadgeRunScope) => rpc<BadgeRunGroup[]>("league_badge_run_groups", runArgs(o, scope));
+export const badgeRunPreview = (o: BadgeRunOption, scope: BadgeRunScope, group: string | null) => rpc<BadgeRunPreview>("league_badge_run_preview", { ...runArgs(o, scope), p_group: group });
+export const badgeRunIssue = (o: BadgeRunOption, scope: BadgeRunScope, group: string | null, fingerprint: string) =>
+  rpc<{ issued: number; already: number; held: number }>("league_badge_run_issue", { ...runArgs(o, scope), p_group: group, p_fingerprint: fingerprint });
+
 // Phase 09: one authorized, aggregate learner/guardian insights contract. The
 // browser never reads the League evidence or result tables directly.
 export type DashboardPeriod = Period & { market_id: string };

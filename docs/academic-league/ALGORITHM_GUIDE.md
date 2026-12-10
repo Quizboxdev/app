@@ -765,6 +765,24 @@ Refused across incompatible grades, curricula or conditions. QPI (practice), QCI
 
 Approved policies are immutable and need two administrators (11.2B, built); which evidence a policy lets count is stated in 11.2C (built); how the counted sample, subject mastery and QMI are worked out is stated in 11.2D and the other indices in 11.2E (built). A stored result carries its **policy version and hash** and a **fingerprint of its input evidence**, and a recomputation writes a **new revision** with a reason and never overwrites (11.2F, built, for administrators only). A published score, shown to anyone else, is Phase 05; a human-readable methodology page, written from the policy itself, states every rule above for administrators (11.2G, plan 8.6, slice M); showing it to learners is Phase 05. **Who sets what (OD-18, reading confirmed by the owner on 2026-12-05):** the creator of a quiz or competition sets that quiz's own subjects, topics, size and weights, and they feed that quiz's own result and class view; the formula, its limits and the comparability rules are platform policy; a quiz feeds the **official** market ranking only if its parameters fall inside the active platform policy (the required topics, the 50-question sample and equal topic quotas).
 
+### 11.2Y Issuing badges from stored results (BUILT, Phase 07, flag `flags.league_badge_issuing_v1`)
+
+Migration `20261214010000`. The administrator screen `/admin/league/badges/issue` names a finished term (policy version, index, level) and a group; the database works out everything else.
+
+| Rule | What the database does |
+|---|---|
+| When | only a term whose end date is today or earlier, under an APPROVED policy version (`LG_BADGE_PERIOD_OPEN` otherwise) |
+| Who is ranked | verified learners of the level, in their latest enrolment of that term, active, not erased, consent not withdrawn, whose LATEST result revision is OFFICIAL |
+| Order and ties | score, then total counted time, then completion date (section 11.9); equal on all three shares a rank |
+| Groups | class, school, region (from the school's mapping) or the whole market for that level. National subject badges are not offered: a stored result holds no subject score |
+| Badge and minimum | the approved definition of that group: at least 10 ranked learners, ranks 1 to 40 (section 11.2M rules in the registry) |
+| Confirmation | the preview carries a fingerprint of the list; issuing is refused if the list has changed (`LG_BADGE_RUN_CHANGED`) |
+| Held learners | keep their place and receive nothing (section 11.2V); issuing again after the release gives them the badge |
+| Repeat | one award per learner, badge and group of a term. Issuing again adds only the missing ones |
+| After a correction | earlier awards are not changed or removed; the preview counts the ones that no longer match |
+
+The preview returns names, ranks and credential identifiers, no learner or school identifier. One administrator issues; no second person is required. Issuing writes one `league.badge_run_issued` audit row besides the registry's own record per award.
+
 ## 12. Worked example with real records (sample data, produced by the SQL)
 
 Two invented learners in one school and one term. **Ama** (B7, School A) does a teacher assignment worth 5 marks: question 1 right (2 marks), question 2 wrong, question 3 left blank, question 4 never reached. **Kofi** (B7, School A) does a self practice: question 1 right, then changed after the feedback; question 2 right; questions 3 and 4 never reached. Questions 2 and 3 are copies of each other in the bank. Capture of changed answers was switched on after Ama's answers were given and before Kofi's. All names, ids and times below are labels for the sample.
@@ -1268,6 +1286,7 @@ All flags are in `platform_settings` (key `flags.<name>`, default `false`), show
 | 25 | `flags.league_public_leaderboard_v1` | publication (prepare, approve, publish) and the public readers behind `/league` (section 11.2U). **Turning it on can show learners' names to anyone**: owner decision, see risk R-41 | 1, 13 and `flags.league_ranking_contract` |
 | 26 | `flags.league_integrity_v1` | the review queue, holds, review requests and the integrity trail (section 11.2V). It writes only integrity records, but **holds start stopping badge issue and leaderboard approval and publication**, and learners and consented guardians can ask for a review | 1 and 4 |
 | 27 | `flags.league_badge_guide_v1` | the "How Q-Badges work" page and its link from the trophy cabinet (section 11.2W). Screens only; no data is read, so turning it on changes no figure | none (the link appears on the cabinet, so 19 to be reachable from there) |
+| 28 | `flags.league_badge_issuing_v1` | issuing badges from stored results (section 11.2Y); needs `flags.league_badge_issuance` and the switches before it |
 
 Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of these has been switched on in Preview or Production at the time of writing.**
 
@@ -1296,7 +1315,8 @@ Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of th
 - Milestones (section 11.2T) were tested with the real hierarchy and badge registry migrations but stand-in stored results, curriculum nodes and remediation events; the screen was statically rendered only and not opened in a browser. A personal best compares official results that may come from different policy versions, and a learner may be told a badge is achievable although their class is too small for one to be issued.
 - The published leaderboard (section 11.2U) had only a text test of its migration until slice 11.2X, whose test runs `league_publication_prepare`, approve, publish and `league_public_leaderboard` on isolated PostgreSQL with stand-in tables; `league_public_my_rank` is still not run by any test. The `/league` page is tested by static rendering and plain function tests; its loading, filtering and back-button behaviour were not exercised and it was not opened in a browser. Nothing has been published anywhere.
 - Integrity and disputes (section 11.2V) were tested with the real League migrations over stand-in application tables. Nothing was run on Preview or Production or looked at in a browser; the three screens were tested by static rendering only; a hold placed at the same moment as a badge is issued was not tested. While testing, `league_badge_issue` was found to fail on default PostgreSQL (`column reference "scope" is ambiguous` in `league_badge_qualify_preview`); migration `20261213010000` fixes it.
-- Badge issuing after that fix was run on isolated PostgreSQL with stand-in application tables, not on Preview or Production, and issues a badge only once the fix is applied there. **No screen calls `league_badge_issue`**: the registry page only lists awards. The function also takes the rank and cohort size from its caller; it does not read them from stored results.
+- Badge issuing after that fix was run on isolated PostgreSQL with stand-in application tables, not on Preview or Production, and issues a badge only once the fix is applied there. The screen of section 11.2Y issues from stored results. The older `league_badge_issue` still takes the rank and cohort size from its caller and an administrator can still call it directly.
+- Badge issuing from stored results (section 11.2Y) was tested with stand-in accounts, classes and results written straight into the tables; its cost for a whole country is unmeasured, nothing was run on Preview or Production and the screen was not tried with real data. No screen revokes an award.
 - The badge guide (section 11.2W) was statically rendered in tests only and not opened in a browser; its wording was written by the builder and has not been read by the owner, a teacher or a child. The artwork is still the design preview, which draws the Elite stars but not the exact rank number.
 - The publication screen (section 11.2X) was tested by static rendering and was not opened in a browser. Its database test runs the real hierarchy, publication and read migrations, but with stand-in accounts, consent, policy and result tables; nothing was run on Preview or Production.
 - No published score, cohort ranking, badge or learner screen exists yet. Cohorts and publication are Phase 05.
@@ -1343,3 +1363,4 @@ A new slice that adds a table must list it with its columns, constraints, who wr
 | 2026-12-12 | Phase 11 screens | Section 11.2V names the administrator, learner and parent screens; section 15 updated. No rule, table, flag or figure changed; sample records of section 12 unchanged |
 | 2026-12-10 | Publication admin screen | New section 11.2X BUILT (the screen, two administrator reads, no second-person rule); one guarantee in section 2; section 15 updated. No scoring or ranking rule and no flag changed; sample records of section 12 unchanged |
 | 2026-12-10 | Badge issue fix (migration `20261213010000`) | `league_badge_qualify_preview` could not run (a variable named like a column); only the variable is renamed. Section 15 updated. No rule, table, flag or figure changed; sample records of section 12 unchanged |
+| 2026-12-10 | Badge issuing screen (migration `20261214010000`) | New section 11.2Y BUILT; flag row 28; section 15 updated. No figure or ranking key changed; sample records of section 12 unchanged |
