@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-12, Phase 11 integrity and disputes (OFF)
+
+Added migration `20261212010000_league_integrity.sql` (M9), its rollback and an isolated-PostgreSQL test. The new `flags.league_integrity_v1` switch is off by default and also needs the hierarchy and evidence ledger flags. Administrators get a review queue, holds that stop badge issue and leaderboard approval and publication, and an append-only trail; a learner or consented guardian can ask for a review. No screen yet, nothing applied. Defaults are OD-31. Found, not fixed: badge issue fails on default PostgreSQL (`PHASE_11_INTEGRITY.md`).
+
 ## 2026-12-09, migration register brought up to date (docs only)
 
 The owner ran the migration fingerprint on Preview and Production: every League migration, M1 to M17, reports `ok`. The register's "not yet applied anywhere" notes were stale and now say so (new section 2A). Applying a migration does not switch a feature on; every League switch is still off until the owner sets it. No code, migration or flag changed.

@@ -155,6 +155,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "Platform administrators can qualify and idempotently register finalized ranking awards for review. No public badge display or automatic revocation is enabled.", off: "Badge qualification and registry writes are closed. Existing historical awards are retained." },
   { key: "flags.league_public_leaderboard_v1", name: "Academic League: published leaderboard", area: "Teachers and classes", kind: "feature", requires: ["flags.league_hierarchy", "flags.league_ranking_contract", "flags.league_scoring_results"],
     on: "Approved, consent-filtered leaderboard snapshots can be viewed through the public League page. No live raw results are exposed.", off: "The public League page is closed. Approved snapshots remain stored but are not readable publicly." },
+  { key: "flags.league_integrity_v1", name: "Academic League: integrity and review requests", area: "Teachers and classes", kind: "feature", requires: ["flags.league_hierarchy", "flags.league_evidence_ledger"],
+    on: "Platform administrators get a review queue and can place holds that stop a badge being issued or a leaderboard being approved or published. A learner or consented guardian can ask for a review of their own result or badge.", off: "The queue and review requests are closed and holds are not enforced. Records already made are kept." },
 
   // Payments and selling
   { key: "flags.buy_coins_enabled", name: "Buy Coins", area: "Payments and selling", kind: "payments",
