@@ -54,3 +54,16 @@ describe("normalizeHeadings (help guides, audit UX-007)", () => {
     expect(renderToStaticMarkup(<RenderText source="just a paragraph" normalizeHeadings />)).toBe("<p>just a paragraph</p>");
   });
 });
+
+describe("help pictures", () => {
+  it("shows a picture from the site's own help folder, on its own line, with its description", () => {
+    const out = html("1. Open the page.\n![The sign-in page](/help-images/sign-in.webp)\n\nThen continue.");
+    expect(out).toContain('<ol><li>Open the page.</li></ol><img src="/help-images/sign-in.webp" alt="The sign-in page" loading="lazy" decoding="async"');
+    expect(out).toContain("<p>Then continue.</p>");
+  });
+  it("shows no picture from anywhere else", () => {
+    for (const src of ["https://example.com/x.png", "//example.com/help-images/x.png", "/help-images/../icon.png", "/other/x.png", "data:image/png;base64,AAAA", "/help-images/x.svg"]) {
+      expect(html(`![x](${src})`), src).not.toContain("<img");
+    }
+  });
+});

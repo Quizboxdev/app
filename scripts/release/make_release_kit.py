@@ -164,6 +164,7 @@ EXTRA = {
     # replaces one function in place, so only its new body can show that it was applied
     "20261213010000": [("p", "league_badge_qualify_preview|v_scope")],
     "20261215010000": [("p", "league_public_leaderboard|publicly_listable")],
+    "20261220010000": [("p", "qb_help_list|help_admin_guides")],
 }
 # An object that an earlier migration already created proves nothing about this one (qb_free_sessions_used made 20261041 look PARTIAL on a database that lacked it).
 first_seen = {}

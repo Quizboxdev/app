@@ -11,6 +11,7 @@ import { FIXTURE_URL, sessionCookie, startFixtureServer, type QaFixture, type Qa
 
 const arg = (name: string, fallback: string) => { const i = process.argv.indexOf(`--${name}`); return i > -1 ? process.argv[i + 1] : fallback; };
 const role = arg("role", "school"), port = Number(arg("port", "3100")), debugPort = 9333;
+const anon = process.argv.includes("--anon"); // signed-out pages such as /login
 const widths = arg("widths", "390,768,1024,1440").split(",").map(Number);
 const ORIGIN = `http://localhost:${port}`;
 const BROWSERS = [process.env.QA_BROWSER, "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Google/Chrome/Application/chrome.exe"].filter(Boolean) as string[];
@@ -89,7 +90,7 @@ async function main() {
     await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
     cdp.on((m) => { if (m.method !== "Fetch.requestPaused") return; const url = String(m.params.request.url); const local = /^(http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/|data:|blob:|about:)/.test(url); if (!local) blocked.push(url); void cdp!.send(local ? "Fetch.continueRequest" : "Fetch.failRequest", local ? { requestId: m.params.requestId } : { requestId: m.params.requestId, errorReason: "BlockedByClient" }).catch(() => {}); });
     const cookie = sessionCookie(fixture);
-    await cdp.send("Network.setCookie", { name: cookie.name, value: cookie.value, url: ORIGIN, path: "/" });
+    if (!anon) await cdp.send("Network.setCookie", { name: cookie.name, value: cookie.value, url: ORIGIN, path: "/" });
 
     const rows: any[] = []; let failed = 0;
     for (const route of routes) for (const width of widths) {
@@ -100,7 +101,7 @@ async function main() {
       let ready = false;
       for (let i = 0; i < 90 && !ready; i++) { await sleep(500); try { ready = await cdp.eval<boolean>(`!!document.querySelector('.qb-content h1, .qb-content h2, .qb-content .qb-player, main#main h1') && !document.querySelector('.qb-skeleton, [aria-busy="true"]')`); } catch { /* navigating */ } }
       let stepError = ""; try { for (const step of route.steps ?? []) await runStep(cdp, step); } catch (e) { stepError = (e as Error).message; }
-      await cdp.eval(`(() => { const s = document.createElement('style'); s.textContent = '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}'; document.head.appendChild(s); })()`);
+      await cdp.eval(`(() => { const s = document.createElement('style'); s.textContent = 'nextjs-portal{display:none!important}*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}'; document.head.appendChild(s); })()`);
       // Walk down the page so loading="lazy" images below the fold are fetched before the full-page screenshot.
       await cdp.eval(`(async () => { const h = document.documentElement.scrollHeight; for (let y = 0; y < h; y += 500) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 120)); } window.scrollTo(0, 0); })()`);
       await sleep(600);

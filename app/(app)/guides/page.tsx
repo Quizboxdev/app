@@ -8,7 +8,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useWorkspaceFlags } from "@/components/WorkspaceProvider";
 import GuidesDesign from "@/components/help/GuidesDesign";
 
-// Help inside the app, for everyone signed in: the guides for your role come first, the rest are found by search. Administrator workflows are not part of Help.
+// Help inside the app, for everyone signed in: the guides for your role come first, the rest are found by search. Administrator guides reach support staff only (flags.help_admin_guides).
 export default function GuidesPage() {
   return useWorkspaceFlags().design_v02_help ? <GuidesDesign /> : <LegacyGuidesPage />;
 }

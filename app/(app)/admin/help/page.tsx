@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { adminGuide, adminGuides, deleteGuide, saveGuide, setGuideState, type AdminGuide } from "@/lib/api/help";
-import { categoryLabel, HELP_AUDIENCES, HELP_CATEGORIES } from "@/lib/help/categories";
+import { categoryLabel, HELP_CATEGORIES, HELP_GUIDE_AUDIENCES } from "@/lib/help/categories";
 import { RenderText } from "@/lib/policies/render";
 import ExportLink from "@/components/admin/ExportLink";
 import DraftNotice from "@/components/DraftNotice";
@@ -38,7 +38,7 @@ function Editor({ form, onChange, onSaved, onError, onNotice }: { form: Form; on
       </div>
       <label className="qb-field">One-line summary (shown in search and lists)<input value={form.summary} maxLength={240} onChange={(e) => set("summary", e.target.value)} /></label>
       <fieldset className="qb-field"><legend>Who is it for? (people see their own guides first)</legend>
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>{HELP_AUDIENCES.map((a) => <label key={a.id}><input type="checkbox" checked={form.audiences.includes(a.id)} onChange={() => toggleAud(a.id)} /> {a.label}</label>)}</div></fieldset>
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>{HELP_GUIDE_AUDIENCES.map((a) => <label key={a.id}><input type="checkbox" checked={form.audiences.includes(a.id)} onChange={() => toggleAud(a.id)} /> {a.label}</label>)}</div></fieldset>
       <div><button type="button" className="qb-btn qb-btn-secondary" onClick={() => setPreview((p) => !p)}>{preview ? "Back to editing" : "Preview"}</button></div>
       {preview ? <div className="qbp-prose" style={{ border: "1px solid rgba(128,128,128,.3)", borderRadius: 8, padding: 16 }}><RenderText source={form.body.replace(/^#[ \t]+[^\n]*\n+/, "")} helpBase="/guides" linkClass="qb-link" /></div>
         : <label className="qb-field">Steps (# Heading, ## Subheading, - bullet, 1. step, **bold**, [words](help:another-guide) or [words](/contact))<textarea rows={18} value={form.body} onChange={(e) => set("body", e.target.value)} style={{ fontFamily: "ui-monospace, Menlo, Consolas, monospace" }} spellCheck /></label>}
@@ -66,7 +66,7 @@ export default function AdminHelpPage() {
   const shown = (rows ?? []).filter((r) => filter === "all" || r.state === filter);
   return (
     <>
-      <div className="qb-page-head"><div><h1>Help guides</h1><p>The guides people read at <Link className="qb-link" href="/guides">Help</Link> and on the website. Write, preview, publish. Learners, teachers, schools and sponsors only: no administrator workflows.</p></div>
+      <div className="qb-page-head"><div><h1>Help guides</h1><p>The guides people read at <Link className="qb-link" href="/guides">Help</Link> and on the website. Write, preview, publish. A guide for Administrators is shown only to support staff, and only when that switch is on; never put such a guide in another audience too.</p></div>
         <Link className="qb-btn qb-btn-secondary" href="/admin/help/videos">Help videos</Link><ExportLink dataset="help_articles" /><button className="qb-btn" onClick={() => { baseline.current = { ...blank }; setForm({ ...blank }); setNotice(""); setError(""); }}>New guide</button></div>
       {error && <div className="qb-card qb-error" role="alert">{error}</div>}
       {notice && <div className="qb-card" role="status"><strong>{notice}</strong></div>}

@@ -229,7 +229,8 @@ with c(v, k, o) as (values
   ('20261219050000','t','quizbox_league.notice_preferences'),
   ('20261219050000','f','quizbox_league.send_notice'),
   ('20261219050000','f','quizbox_league.improvement_notice'),
-  ('20261219050000','f','public.league_notice_preference_set')), r as (
+  ('20261219050000','f','public.league_notice_preference_set'),
+  ('20261220010000','p','qb_help_list|help_admin_guides')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null
