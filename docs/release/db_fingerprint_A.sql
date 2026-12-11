@@ -202,7 +202,11 @@ with c(v, k, o) as (values
   ('20261117150000','t','public.sponsor_family_applications'),
   ('20261117150000','f','quizbox_core.family_creation_allowed'),
   ('20261117150000','f','public.qb_family_my_application'),
-  ('20261117150000','f','public.qb_family_application_decide')), r as (
+  ('20261117150000','f','public.qb_family_application_decide'),
+  ('20261118100000','c','public.question_batch_approvals.basis'),
+  ('20261118110000','f','quizbox_private.catch_up_assignment_targets'),
+  ('20261119100000','f','quizbox_market.question_doc_pairs'),
+  ('20261119100000','f','quizbox_market.question_row_allowed')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null

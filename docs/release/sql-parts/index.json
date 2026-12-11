@@ -1055,5 +1055,40 @@
   "chars": 8945,
   "parts": 2,
   "note": ""
+ },
+ {
+  "version": "20261219010000",
+  "name": "league_remark",
+  "chars": 12482,
+  "parts": 2,
+  "note": ""
+ },
+ {
+  "version": "20261219020000",
+  "name": "league_subject_badges",
+  "chars": 15631,
+  "parts": 2,
+  "note": ""
+ },
+ {
+  "version": "20261219030000",
+  "name": "league_honours",
+  "chars": 16065,
+  "parts": 3,
+  "note": ""
+ },
+ {
+  "version": "20261219040000",
+  "name": "league_certificates",
+  "chars": 3161,
+  "parts": 1,
+  "note": ""
+ },
+ {
+  "version": "20261219050000",
+  "name": "league_notices",
+  "chars": 11493,
+  "parts": 2,
+  "note": ""
  }
 ]

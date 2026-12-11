@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import PublicLeaderboard from "@/components/league/PublicLeaderboard";
 import PageIntro from "@/components/public/PageIntro";
+import LeagueDesign from "@/components/league/design/LeagueDesign";
 import PublicShell from "@/components/public/PublicShell";
 import { SITE_URL } from "@/lib/site";
 
@@ -15,8 +16,10 @@ export const metadata: Metadata = {
 export default function LeaguePage() {
   return (
     <PublicShell>
-      <PageIntro crumb="Academic League" title="QuizBox Academic League" lead="Published boards are approved snapshots with a fixed method. Scores are never read live from private assessment records." />
-      <PublicLeaderboard />
+      <LeagueDesign tone="dark" eyebrow="Academic League">
+        <PageIntro crumb="Academic League" title="QuizBox Academic League" lead="Published boards are approved snapshots with a fixed method. Scores are never read live from private assessment records." />
+        <PublicLeaderboard />
+      </LeagueDesign>
     </PublicShell>
   );
 }

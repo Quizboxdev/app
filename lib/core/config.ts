@@ -69,6 +69,22 @@ export const FEATURE_FLAGS = [
   "league_badge_verification_v1",
   // Administrators work results out and withdraw faulty questions from the application.
   "league_results_console_v1",
+  // The look of the supplied League prototype on League screens. Screens only: no database part.
+  "league_design_v1",
+  // The learner's own insights screen. The database also requires the dashboard insights switches.
+  "league_learner_insights_v1",
+  // Administrators re-mark a question with a corrected answer.
+  "league_remark_v1",
+  // Stored subject results and the national subject badge.
+  "league_subject_badges_v1",
+  // The Hall of Fame of championship badge holders.
+  "league_hall_of_fame_v1",
+  // Special achievements. Each rule also needs approval before it awards anything.
+  "league_special_awards_v1",
+  // Learners download a certificate, with a QR code, for a badge.
+  "league_certificates_v1",
+  // Notices about results, ring colours, resolved weaknesses and special achievements.
+  "league_notices_v2",
 ] as const;
 export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
 export type FlagMap = Record<FeatureFlag, boolean>;
@@ -79,6 +95,7 @@ export const DEFAULT_FLAGS: FlagMap = {
   q_insignia_subject_cards_v02: false, q_insignia_concept_photos: false,
   design_v02_help: false, repeat_assignments: false, teacher_profile_edit: false, family_workspace: false, mock_exams: false,
   interschool: false, interschool_public: false, interschool_sponsorship: false, interschool_certificates: false, league_hierarchy: false, league_curriculum_console: false, league_ranking_contract: false, league_eligible_ranking_preview: false, league_institutional_aggregation: false, league_badge_design_v1: false, league_badge_issuance: false, league_public_leaderboard_v1: false, league_dashboard_insights_v1: false, league_school_dashboard_v1: false, league_teacher_dashboard_v1: false, league_trophy_cabinet_v1: false, league_academic_passport_v1: false, league_passport_mastery_v1: false, league_passport_activity_v1: false, league_passport_growth_v1: false, league_milestones_v1: false, league_integrity_v1: false, league_badge_guide_v1: false, league_badge_issuing_v1: false, league_onboarding_v1: false, league_badge_notices_v1: false, league_badge_verification_v1: false, league_results_console_v1: false, account_menu_v1: false,
+  league_design_v1: false, league_learner_insights_v1: false, league_remark_v1: false, league_subject_badges_v1: false, league_hall_of_fame_v1: false, league_special_awards_v1: false, league_certificates_v1: false, league_notices_v2: false,
 };
 
 export function flagsFromSettings(rows: Array<{ key: string; value: unknown }>): FlagMap {

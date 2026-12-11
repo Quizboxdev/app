@@ -3,7 +3,7 @@
 type MenuLink = [string, string];
 type MenuGroup = { label: string; items: MenuLink[] };
 
-const LEAGUE_HREF = /^\/(league|admin\/league|school\/league|teacher\/league|parent\/league)(\/|$)|^\/(student|parent)\/(trophies|passport|review)$/;
+const LEAGUE_HREF = /^\/(league|admin\/league|school\/league|teacher\/league|parent\/league)(\/|$)|^\/(student|parent)\/(trophies|passport|review|insights)$/;
 
 export function splitLeagueLinks(groups: MenuGroup[], on: boolean, extra: MenuLink[]): { sidebar: MenuGroup[]; league: MenuLink[] } {
   if (!on) return { sidebar: groups, league: [] };

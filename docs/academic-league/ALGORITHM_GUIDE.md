@@ -799,6 +799,43 @@ Migration `20261217010000`. **Nothing can be looked up until sharing is turned o
 
 Migration `20261218010000`, screen `/admin/league/results`. Until now nothing in the application called `league_results_compute`. The screen lists approved policy versions and terms that have evidence and calls `league_results_compute_batch`, which runs the existing computation for 20 learners at a time until none are left; revisions and reasons work exactly as in section 11.9. **A faulty question** is withdrawn by recording the existing integrity status `EXCLUDED` on every ledger row of that question, which the eligibility rules already refuse (section 8). The administrator first sees how many answers, learners and terms are touched, and the withdrawal is refused if that number has changed. Nothing is edited or deleted, and **nobody is credited with a different answer** (re-marking is not built). Results and badges do not change by themselves: work the terms out again, then check the badges (section 11.2Y). Evidence written for the question after the withdrawal is not covered.
 
+### 11.2AD Re-marking a question with a corrected answer (BUILT, flag `flags.league_remark_v1`)
+
+An administrator names a question and the correct option (A to D). `league_remark_preview` counts what would change; `league_remark_apply` needs a reason of 10 to 500 characters and the same count. For each affected ledger row it **adds** a row to `quizbox_league.answer_corrections` (outcome and marks); the ledger row is never edited. `eligibility_rows` uses the latest correction where there is one, so every later figure uses the corrected mark. Stored results change only when the term is worked out again (a new revision, with a reason). Badges already issued are not changed automatically. An answer whose chosen option was not recorded cannot be re-marked and keeps its mark. The question bank is not changed. Option order is assumed to be the order stored in the bank; an assignment copy with reordered options has not been checked.
+
+### 11.2AE Subject results and national subject badges (BUILT, flag `flags.league_subject_badges_v1`)
+
+While on, working results out also stores each learner's subject mastery in `quizbox_league.subject_results` (append-only revisions). The national subject badge ranks, within market, term, level and subject, the learners whose latest subject result is OFFICIAL, with the same keys as other badges: mastery, then total counted time, then completion date. Cohort minimum, maximum rank, finished term, holds and the changed-list refusal are those of the badge run (11.2Y).
+
+### 11.2AF Hall of Fame and special achievements (BUILT, flags `flags.league_hall_of_fame_v1`, `flags.league_special_awards_v1`)
+
+Hall of Fame: FINALIZED badges ranked 1 to 3 in finished terms, for signed-in people only. The learner must pass the publication rule (active, consent not withdrawn, a recorded minor needs granted consent) and have no hold. A minor is shown by initials, others as first name and last initial.
+
+Special achievements: every rule ships as DRAFT and gives nothing until an administrator approves it with a note. The proposed values below are **not decisions**.
+
+| Code | Rule | Proposed value |
+|---|---|---|
+| TRIPLE_CROWN | first place at this many different scopes in one term | 3 |
+| TITLE_DEFENDER | the same first place for this many terms in a row | 2 |
+| CURRICULUM_CONQUEROR | every stored subject OFFICIAL and at or above this, in one term | 80 |
+| PERFECT_SCHOLAR | official overall mastery at or above this | 100 |
+| PHOENIX_SCHOLAR | official growth of at least this many points | 20 |
+| Q_LEGEND | this many first places in all | 5 |
+
+Only finished terms, FINALIZED badges and latest revisions count. Held, inactive and erased learners are left out. An award is given once and records the value in force.
+
+### 11.2AG Badge certificates (BUILT, flag `flags.league_certificates_v1`)
+
+`league_badge_certificate` returns the facts of one FINALIZED badge to the learner or a consented guardian. The screen draws the certificate to the supplied certificate design with a QR code to `/verify-badge?code=…`. The code finds the badge only while sharing is on (11.2AB); the screen says so when it is off.
+
+### 11.2AH More notices (BUILT, flag `flags.league_notices_v2`)
+
+First official result, a better overall mastery than any before, a new ring colour or the top ten, a badge at a higher level than any before, a resolved weakness and a special achievement. Each is sent once, at most five a day per learner, and the learner can turn them off. A failed notice never stops the action that caused it.
+
+### 11.2AI Learner insights screen and the League design (screens, flags `flags.league_learner_insights_v1`, `flags.league_design_v1`)
+
+The insights screen only arranges what existing authorised reads return; it computes no score or rank. The one thing it adds is a band word for official mastery, from the supplied design: 80 Strong, 68 Proficient, 54 Developing, 40 Needs improvement, below that Priority support. Ranks shown are confirmed badge ranks, never live positions.
+
 ## 12. Worked example with real records (sample data, produced by the SQL)
 
 Two invented learners in one school and one term. **Ama** (B7, School A) does a teacher assignment worth 5 marks: question 1 right (2 marks), question 2 wrong, question 3 left blank, question 4 never reached. **Kofi** (B7, School A) does a self practice: question 1 right, then changed after the feedback; question 2 right; questions 3 and 4 never reached. Questions 2 and 3 are copies of each other in the bank. Capture of changed answers was switched on after Ama's answers were given and before Kofi's. All names, ids and times below are labels for the sample.
@@ -1311,6 +1348,8 @@ All flags are in `platform_settings` (key `flags.<name>`, default `false`), show
 
 Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of these has been switched on in Preview or Production at the time of writing.**
 
+**Added with re-marking, honours and certificates** (all off): turn on the results console and badge issuing first, then `league_remark_v1`, `league_subject_badges_v1` (work finished terms out again to store subjects), `league_hall_of_fame_v1`, `league_special_awards_v1` (then approve each rule), `league_certificates_v1`, `league_learner_insights_v1`, `league_notices_v2`. `league_design_v1` is looks only and may be turned on at any time. The new migrations are `20261219010000` to `20261219050000`, applied in that order.
+
 ## 15. Not proven, stated plainly
 
 - The migrations have been run only on isolated PostgreSQL with stand-in tables. The real `qb_submit_attempt`, `qb_save_response`, the real tables and real data have not been exercised (risks R-26, R-27, R-28).
@@ -1341,6 +1380,8 @@ Later Phase 03 slices will add more `flags.league_scoring_*` flags. **None of th
 - The badge guide (section 11.2W) was statically rendered in tests only and not opened in a browser; its wording was written by the builder and has not been read by the owner, a teacher or a child. The artwork is still the design preview, which draws the Elite stars but not the exact rank number.
 - The publication screen (section 11.2X) was tested by static rendering and was not opened in a browser. Its database test runs the real hierarchy, publication and read migrations, but with stand-in accounts, consent, policy and result tables; nothing was run on Preview or Production.
 - No published score, cohort ranking, badge or learner screen exists yet. Cohorts and publication are Phase 05.
+
+**Re-marking, honours, certificates and the design:** tested on an isolated database and by static rendering only. Not run on Preview or Production. Certificates have not been printed and the QR code has not been scanned from paper.
 
 ## 16. Keeping this guide true (rule for every contributor)
 
