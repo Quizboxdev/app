@@ -4,8 +4,6 @@ $g$# Help for platform administrators: all your guides
 
 These guides are visible to QuizBox staff only. Which pages you see in the menu depends on your staff duties.
 
-![The administrator dashboard](/help-images/admin-dashboard.webp)
-
 ## Set up the platform
 
 1. [First setup: the order to do things](help:admin-first-setup)
@@ -59,8 +57,6 @@ Open **School directory** and import the list, so students and teachers can pick
 insert into public.help_articles(slug, title, summary, body, category, audiences, sort_order, state, published_at)
 values ('admin-feature-switches', 'Feature switches', 'Turn built features on or off safely, understand what each depends on, and publish the matching guide.',
 $g$# Feature switches
-
-![The feature switches page](/help-images/admin-feature-switches.webp)
 
 Open **Feature switches**. Only a super administrator sees it.
 

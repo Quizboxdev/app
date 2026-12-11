@@ -124,6 +124,8 @@ describe("user guides", () => {
           if (staff(to) && !staff(a)) broken.push(`${a.slug} -> ${m[1]} (staff only)`);
         }
       }
+      // Picture files can be opened by anyone who knows the address, so a staff-only guide carries none.
+      if (staff(a)) expect(String(a.body), a.slug).not.toContain("](/help-images/");
       for (const m of String(a.body).matchAll(/!\[([^\]]*)\]\(([^)]*)\)/g)) {
         expect(m[1].length, `${a.slug}: picture needs a description`).toBeGreaterThan(5);
         expect(existsSync(`public${m[2]}`), `${a.slug}: ${m[2]}`).toBe(true);

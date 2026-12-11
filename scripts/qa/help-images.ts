@@ -1,6 +1,6 @@
 // Turns guide screenshots into the small images the Help centre serves (public/help-images).
 // First capture them, one role at a time:
-//   npx tsx scripts/qa/visual-qa.ts --role guidestudent --widths 1280     (also guideteacher, guideschool, guidefamily, guideadmin)
+//   npx tsx scripts/qa/visual-qa.ts --role guidestudent --widths 1280     (also guideteacher, guideschool, guidefamily)
 //   npx tsx scripts/qa/visual-qa.ts --role guidepublic --widths 1280 --anon
 // Then: npx tsx scripts/qa/help-images.ts
 // Only synthetic fixture data is ever on these screens.
@@ -26,11 +26,6 @@ export const HELP_IMAGES: Record<string, [string, string, number]> = {
   "family-give-work": ["guidefamily", "family_assign", 900],
   "family-coins": ["guidefamily", "family_wallet", 850],
   "parent-summary": ["guidefamily", "parent", 640],
-  "admin-dashboard": ["guideadmin", "admin", 900],
-  "admin-feature-switches": ["guideadmin", "admin_features", 800],
-  "admin-load-questions": ["guideadmin", "admin_question_loading", 640],
-  "admin-access": ["guideadmin", "admin_access", 900],
-  "admin-help-guides": ["guideadmin", "admin_help", 640],
 };
 
 async function main() {

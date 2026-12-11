@@ -2,8 +2,6 @@ insert into public.help_articles(slug, title, summary, body, category, audiences
 values ('admin-load-and-approve-questions', 'Load, review and approve questions', 'Load question files, check them, approve batches, open topics and watch quality.',
 $g$# Load, review and approve questions
 
-![The load questions page](/help-images/admin-load-questions.webp)
-
 ## Load
 
 1. Open **Load Questions** and choose the curriculum. It needs an approved source and loaded structure.
@@ -35,8 +33,6 @@ Open **Topics for Teachers**. A topic is ready when it holds its target number o
 insert into public.help_articles(slug, title, summary, body, category, audiences, sort_order, state, published_at)
 values ('admin-access-prices-payments', 'Subscriptions, prices and online payment', 'Free allowance, granting a subscription, the Coin price, switching payments on and the pricing page.',
 $g$# Subscriptions, prices and online payment
-
-![The access and subscriptions page](/help-images/admin-access.webp)
 
 ## Free allowance
 
@@ -133,3 +129,26 @@ Open **Sponsor verification**. Verify only what you can confirm outside QuizBox.
 - Move a leaving teacher's young learners to another teacher.
 - Automatic erasure of accounts ended more than 12 months ago stays off until the retention rule is confirmed.$g$,
 'account', array['admin']::text[], 31, 'published', now()) on conflict (slug) do nothing;
+
+insert into public.help_articles(slug, title, summary, body, category, audiences, sort_order, state, published_at)
+values ('admin-reviewers-and-pay', 'Reviewers, workload and reviewer pay', 'Approve reviewer applications, set workload policies and fees, and pay completed reviews.',
+$g$# Reviewers, workload and reviewer pay
+
+## Applications
+
+Open **Reviewer Applications**. Read the details, choose the subjects and grades the teacher may review, and **Approve** or **Decline**. Approval and senior-review rights are granted by the owner.
+
+## Workload
+
+- **SME Workforce**: set daily limits and queues, preview or run the scheduler, pause a reviewer and release or move their work.
+- **SME Reviews**: assign a question by hand and follow the queue.
+- **Reviewer Policy**: the rules reviewers are told.
+
+## Fees and payment
+
+1. In **Compensation**, create the policy and fees. Questions with no fee set cannot be picked from the pool.
+2. Release or hold earnings after quality checks, with a note.
+3. Create a payout batch, **Approve**, pay it, then **Mark Paid**.
+
+**SME Performance** shows quality and speed for each reviewer.$g$,
+'assignments', array['admin']::text[], 40, 'published', now()) on conflict (slug) do nothing;

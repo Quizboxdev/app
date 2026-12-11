@@ -1,27 +1,4 @@
 insert into public.help_articles(slug, title, summary, body, category, audiences, sort_order, state, published_at)
-values ('admin-reviewers-and-pay', 'Reviewers, workload and reviewer pay', 'Approve reviewer applications, set workload policies and fees, and pay completed reviews.',
-$g$# Reviewers, workload and reviewer pay
-
-## Applications
-
-Open **Reviewer Applications**. Read the details, choose the subjects and grades the teacher may review, and **Approve** or **Decline**. Approval and senior-review rights are granted by the owner.
-
-## Workload
-
-- **SME Workforce**: set daily limits and queues, preview or run the scheduler, pause a reviewer and release or move their work.
-- **SME Reviews**: assign a question by hand and follow the queue.
-- **Reviewer Policy**: the rules reviewers are told.
-
-## Fees and payment
-
-1. In **Compensation**, create the policy and fees. Questions with no fee set cannot be picked from the pool.
-2. Release or hold earnings after quality checks, with a note.
-3. Create a payout batch, **Approve**, pay it, then **Mark Paid**.
-
-**SME Performance** shows quality and speed for each reviewer.$g$,
-'assignments', array['admin']::text[], 40, 'published', now()) on conflict (slug) do nothing;
-
-insert into public.help_articles(slug, title, summary, body, category, audiences, sort_order, state, published_at)
 values ('admin-support-and-content', 'Support, enquiries, help guides and public content', 'Answer people, write and publish help guides, videos and posts, publish policies and manage social links.',
 $g$# Support, enquiries, help guides and public content
 
@@ -32,8 +9,6 @@ $g$# Support, enquiries, help guides and public content
 - **Support**: open tickets, errors and page crashes.
 
 ## Help guides
-
-![The help guides editor](/help-images/admin-help-guides.webp)
 
 1. Open **Help guides**. Filter by **Published** or **Drafts**.
 2. Press **New guide**, or **Edit**.

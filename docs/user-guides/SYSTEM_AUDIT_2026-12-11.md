@@ -54,7 +54,7 @@ The index is [index.md](index.md).
 ## 5. Not covered, or not verified
 
 - No guide walks through the screens of a payment provider, an email or a text message.
-- Pictures are of a few main screens only, at desktop width, with made-up data. Phone-width pictures were not made.
+- Pictures are of a few main screens only, at desktop width, with made-up data. Phone-width pictures were not made. Administrator guides have none: picture files can be opened by anyone who knows the address.
 - Steps for switched-off features come from the code; those screens were not all opened.
 - Reviewer (subject expert) work is covered from the administrator's side and by the existing "Check questions before learners see them" guide, not by a full reviewer manual.
 - Two limits of the staff guides: the older Help home's search box (used when the new Help design is off) goes through the public search and does not return them, and linking a help video to a staff guide would show that guide's title with the video.

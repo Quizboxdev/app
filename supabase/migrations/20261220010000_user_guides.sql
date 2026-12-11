@@ -860,8 +860,6 @@ $g$# Help for platform administrators: all your guides
 
 These guides are visible to QuizBox staff only. Which pages you see in the menu depends on your staff duties.
 
-![The administrator dashboard](/help-images/admin-dashboard.webp)
-
 ## Set up the platform
 
 1. [First setup: the order to do things](help:admin-first-setup)
@@ -915,8 +913,6 @@ Open **School directory** and import the list, so students and teachers can pick
 insert into public.help_articles(slug, title, summary, body, category, audiences, sort_order, state, published_at)
 values ('admin-feature-switches', 'Feature switches', 'Turn built features on or off safely, understand what each depends on, and publish the matching guide.',
 $g$# Feature switches
-
-![The feature switches page](/help-images/admin-feature-switches.webp)
 
 Open **Feature switches**. Only a super administrator sees it.
 
@@ -985,8 +981,6 @@ insert into public.help_articles(slug, title, summary, body, category, audiences
 values ('admin-load-and-approve-questions', 'Load, review and approve questions', 'Load question files, check them, approve batches, open topics and watch quality.',
 $g$# Load, review and approve questions
 
-![The load questions page](/help-images/admin-load-questions.webp)
-
 ## Load
 
 1. Open **Load Questions** and choose the curriculum. It needs an approved source and loaded structure.
@@ -1018,8 +1012,6 @@ Open **Topics for Teachers**. A topic is ready when it holds its target number o
 insert into public.help_articles(slug, title, summary, body, category, audiences, sort_order, state, published_at)
 values ('admin-access-prices-payments', 'Subscriptions, prices and online payment', 'Free allowance, granting a subscription, the Coin price, switching payments on and the pricing page.',
 $g$# Subscriptions, prices and online payment
-
-![The access and subscriptions page](/help-images/admin-access.webp)
 
 ## Free allowance
 
@@ -1151,8 +1143,6 @@ $g$# Support, enquiries, help guides and public content
 - **Support**: open tickets, errors and page crashes.
 
 ## Help guides
-
-![The help guides editor](/help-images/admin-help-guides.webp)
 
 1. Open **Help guides**. Filter by **Published** or **Drafts**.
 2. Press **New guide**, or **Edit**.
