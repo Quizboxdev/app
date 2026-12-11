@@ -2,10 +2,6 @@
 -- Run the same part on BOTH projects (Preview fngdtxayfoiffbcbmcum and Production fmgccmqxfjppqydkhaiu) and compare the 'status' column row by row.
 -- ok = every sampled object of that migration exists; PARTIAL = some do; MISSING = none do (the migration was not applied); data-only = it only inserts rows, so look at the notes.
 with c(v, k, o) as (values
-  ('20261118100000','c','public.question_batch_approvals.basis'),
-  ('20261118110000','f','quizbox_private.catch_up_assignment_targets'),
-  ('20261119100000','f','quizbox_market.question_doc_pairs'),
-  ('20261119100000','f','quizbox_market.question_row_allowed'),
   ('20261120100000','f','quizbox_private.class_join_code_guard'),
   ('20261121100000','f','public.qb_student_class_cards'),
   ('20261121110000','t','public.family_link_notes'),
@@ -214,7 +210,26 @@ with c(v, k, o) as (values
   ('20261217010000','f','public.league_badge_verify'),
   ('20261218010000','f','quizbox_league.require_results_console_admin'),
   ('20261218010000','f','quizbox_league.question_impact'),
-  ('20261218010000','f','public.league_question_withdraw')), r as (
+  ('20261218010000','f','public.league_question_withdraw'),
+  ('20261219010000','t','quizbox_league.answer_corrections'),
+  ('20261219010000','f','quizbox_league.require_remark_admin'),
+  ('20261219010000','f','quizbox_league.remark_impact'),
+  ('20261219010000','f','public.league_remark_apply'),
+  ('20261219020000','t','quizbox_league.subject_results'),
+  ('20261219020000','f','quizbox_league.subject_results_store'),
+  ('20261219020000','f','public.league_subject_badge_options'),
+  ('20261219020000','f','public.league_subject_badge_issue'),
+  ('20261219030000','t','quizbox_league.special_definitions'),
+  ('20261219030000','t','quizbox_league.special_awards'),
+  ('20261219030000','f','public.league_hall_of_fame'),
+  ('20261219030000','f','quizbox_league.require_special_admin'),
+  ('20261219030000','f','public.league_special_mine'),
+  ('20261219040000','f','public.league_badge_certificate'),
+  ('20261219050000','t','quizbox_league.notice_log'),
+  ('20261219050000','t','quizbox_league.notice_preferences'),
+  ('20261219050000','f','quizbox_league.send_notice'),
+  ('20261219050000','f','quizbox_league.improvement_notice'),
+  ('20261219050000','f','public.league_notice_preference_set')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null

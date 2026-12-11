@@ -1,6 +1,10 @@
+"use client";
+
 import type { CSSProperties } from "react";
 import { badgeStateForRank, championshipStarsForRank, rankColoursForRank, type BadgeMaterial, type BadgeSize } from "@/lib/league/badges";
 import { badgeTokenSet } from "@/lib/league/badges";
+import { useLeagueDesign } from "@/components/league/design/context";
+import { ProtoBadge } from "@/components/league/design/ProtoBadge";
 
 type Props = {
   material: BadgeMaterial;
@@ -15,6 +19,8 @@ const titleFor = (material: BadgeMaterial, rank: number | null | undefined, stat
   `${material[0]}${material.slice(1).toLowerCase()} Q-Badge design preview, ${state.toLowerCase()}${rank ? `, rank ${rank}` : ""}`;
 
 export function QBadge({ material, rank = null, size = 48, theme = "light", reducedMotion = false, label }: Props) {
+  const proto = useLeagueDesign();
+  if (proto) return <ProtoBadge material={material} rank={rank} size={size === 24 ? 36 : size === 48 ? 56 : size} label={label} />;
   const state = badgeStateForRank(rank);
   const colours = rankColoursForRank(rank);
   const stars = championshipStarsForRank(rank);

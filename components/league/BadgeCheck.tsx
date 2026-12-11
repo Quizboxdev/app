@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import * as league from "@/lib/api/league";
 import { LeagueError } from "@/lib/api/league";
+import VerifyDesign from "@/components/league/VerifyDesign";
+import { useLeagueDesign } from "@/components/league/design/context";
 
 // The public check of a shared badge. It shows only what league_badge_verify returns, which never says whose badge it is.
 const STATUS = { VALID: "This badge is genuine and still stands.", REVOKED: "This badge was withdrawn.", REPLACED: "This badge was replaced by a corrected one." };
@@ -21,6 +23,7 @@ export function BadgeCheckResult({ result }: { result: league.BadgeCheck }) {
 
 export default function BadgeCheckScreen() {
   const [code, setCode] = useState(""), [result, setResult] = useState<league.BadgeCheck>(), [error, setError] = useState(""), [off, setOff] = useState(false), [busy, setBusy] = useState(false);
+  const design = useLeagueDesign();
   const check = async (value: string) => {
     setBusy(true); setError(""); setResult(undefined);
     try { setResult(await league.badgeVerify(value.trim())); }
@@ -39,7 +42,7 @@ export default function BadgeCheckScreen() {
         <button type="submit" className="qb-btn" disabled={busy || code.trim().length < 5}>Check</button>
       </form>
       {error && <p className="qb-card qb-error" role="alert">{error}</p>}
-      {result && <BadgeCheckResult result={result} />}
+      {result && (design ? <VerifyDesign result={result} /> : <BadgeCheckResult result={result} />)}
     </>
   );
 }

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Head, Loading, Notice, useAction } from "@/components/interschool/ui";
 import { RunPicker, RunResult } from "@/components/league/BadgeIssueCards";
+import { SubjectBadgeSection } from "@/components/league/AdminExtras";
 import * as league from "@/lib/api/league";
 import { LeagueError } from "@/lib/api/league";
 
@@ -52,6 +53,7 @@ export default function AdminLeagueBadgeIssuePage() {
           {preview && <RunResult key={preview.fingerprint} preview={preview} busy={act.busy} onIssue={() => void issue()} />}
         </>
       )}
+      <SubjectBadgeSection />
     </>
   );
 }

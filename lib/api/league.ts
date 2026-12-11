@@ -358,3 +358,33 @@ export const decideDispute = (dispute: string, outcome: "UPHELD" | "REJECTED", r
 // A flagged ledger row is decided by the ledger's own function (slice A); the integrity trail records it.
 export const setEvidenceStatus = (ledger: string, integrity: "CLEAR" | "FLAGGED" | "EXCLUDED", eligibility: "PENDING" | "ELIGIBLE" | "INELIGIBLE", reason: string) =>
   rpc<{ ledger_id: string }>("league_ledger_set_status", { p_ledger: ledger, p_integrity: integrity, p_eligibility: eligibility, p_reason: reason });
+
+// Re-marking: corrections are added beside the evidence ledger, never written over it.
+export type RemarkImpact = { answers: number; to_change: number; becoming_correct: number; becoming_incorrect: number; learners: number; cannot_remark: number; unanswered: number; terms: Array<{ period_id: string; academic_year: string; term: number; answers: number }> };
+export const remarkPreview = (question: string, correct: string) => rpc<RemarkImpact>("league_remark_preview", { p_question: question, p_correct: correct });
+export const remarkApply = (question: string, correct: string, reason: string, expected: number) =>
+  rpc<RemarkImpact & { changed: number }>("league_remark_apply", { p_question: question, p_correct: correct, p_reason: reason, p_expected: expected });
+
+// National subject badges, issued from stored subject results.
+export type SubjectBadgeOption = { version_id: string; period_id: string; level_code: string; subject_id: string; subject: string; market: string; academic_year: string; term: number; policy: string; version_no: number };
+export type SubjectBadgePreview = { subject: string; definition_key: string; badge: string; material: string; cohort: number; minimum_cohort: number; maximum_rank: number; fingerprint: string; rows: Array<{ name: string; rank: number; shared: boolean; credential_id: string | null; award_status: string | null }> };
+const subjectArgs = (o: SubjectBadgeOption) => ({ p_version: o.version_id, p_period: o.period_id, p_level_code: o.level_code, p_subject: o.subject_id });
+export const subjectBadgeOptions = () => rpc<SubjectBadgeOption[]>("league_subject_badge_options");
+export const subjectBadgePreview = (o: SubjectBadgeOption) => rpc<SubjectBadgePreview>("league_subject_badge_preview", subjectArgs(o));
+export const subjectBadgeIssue = (o: SubjectBadgeOption, fingerprint: string) => rpc<{ issued: number; already: number; held: number }>("league_subject_badge_issue", { ...subjectArgs(o), p_fingerprint: fingerprint });
+
+// Hall of Fame and special achievements.
+export type FameEntry = { academic_year: string; term: number; who: string; level_code: string; badge: string; material: string; scope: string; category: string; rank: number; cohort: number };
+export const hallOfFame = (limit = 60) => rpc<FameEntry[]>("league_hall_of_fame", { p_limit: limit });
+export type SpecialRule = { code: string; label: string; description: string; threshold: number; threshold_label: string; status: "DRAFT" | "APPROVED" | "RETIRED"; awarded: number; waiting: number };
+export type SpecialMine = { earned: Array<{ code: string; label: string; description: string; awarded_on: string; academic_year: string | null; term: number | null }>; locked: Array<{ code: string; label: string; description: string }> };
+export const specialAdmin = () => rpc<SpecialRule[]>("league_special_admin");
+export const specialDecide = (code: string, status: SpecialRule["status"], threshold: number, note: string) => rpc<{ code: string }>("league_special_decide", { p_code: code, p_status: status, p_threshold: threshold, p_note: note });
+export const specialAward = (code: string, expected: number) => rpc<{ awarded: number }>("league_special_award", { p_code: code, p_expected: expected });
+export const specialMine = (learner: string) => rpc<SpecialMine>("league_special_mine", { p_learner: learner });
+
+// Certificates and notice choices.
+export type CertificateFacts = { name: string; badge: string; material: "BRONZE" | "SILVER" | "GOLD" | "DIAMOND"; scope: string; category: string; rank: number; group_size: number; level_code: string; market: string; academic_year: string | null; term: number | null; credential_id: string; awarded_on: string; shared: boolean };
+export const badgeCertificate = (award: string) => rpc<CertificateFacts>("league_badge_certificate", { p_award: award });
+export const noticePreference = () => rpc<{ enabled: boolean }>("league_notice_preference");
+export const setNoticePreference = (enabled: boolean) => rpc<{ enabled: boolean }>("league_notice_preference_set", { p_enabled: enabled });

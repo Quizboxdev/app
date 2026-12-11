@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Head, Loading, Notice, useAction } from "@/components/interschool/ui";
 import { ImpactCard, RunCard } from "@/components/league/ResultsConsole";
+import { RemarkSection } from "@/components/league/AdminExtras";
 import * as league from "@/lib/api/league";
 import { LeagueError } from "@/lib/api/league";
 
@@ -54,6 +55,7 @@ export default function AdminLeagueResultsPage() {
           </section>
           {impact && <ImpactCard key={`${question}:${impact.to_withdraw}`} impact={impact} busy={act.busy}
             onWithdraw={(reason) => void act.run(async () => { await league.questionWithdraw(question, reason, impact.to_withdraw); setImpact(await league.questionImpact(question)); }, "Withdrawn. Now work the affected terms out again.")} />}
+          <RemarkSection />
         </>
       )}
     </>

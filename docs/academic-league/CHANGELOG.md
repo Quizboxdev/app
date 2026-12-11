@@ -1,5 +1,9 @@
 # Academic League programme changelog
 
+## 2026-12-11, re-marking, subject badges, honours, certificates, notices, insights and the League design (all OFF)
+
+Migrations `20261219010000` to `20261219050000` and their screens, plus a learner insights screen and the look of the supplied League prototype behind `flags.league_design_v1`. Not applied anywhere.
+
 ## 2026-12-10, account menu (OFF)
 
 Behind `flags.account_menu_v1` ("Clean menus"): the side menu is grouped under headings that open and close; Academic League links move into a dropdown at the top right, with Account, Help (guides and support) and Sign out; parent learner insights and the published leaderboard get a link. Screens only, no migration.
