@@ -1090,5 +1090,12 @@
   "chars": 11493,
   "parts": 2,
   "note": ""
+ },
+ {
+  "version": "20261220010000",
+  "name": "user_guides",
+  "chars": 98369,
+  "parts": 14,
+  "note": ""
  }
 ]

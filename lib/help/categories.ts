@@ -11,6 +11,8 @@ export const HELP_CATEGORIES = [
 ] as const;
 export type HelpCategory = (typeof HELP_CATEGORIES)[number]["id"];
 export const HELP_AUDIENCES = [{ id: "everyone", label: "Everyone" }, { id: "student", label: "Learners" }, { id: "teacher", label: "Teachers" }, { id: "school", label: "Schools" }, { id: "sponsor", label: "Sponsors" }] as const;
+// Guides (not videos) may also be written for platform administrators. The database shows those only to support staff, and only when flags.help_admin_guides is on.
+export const HELP_GUIDE_AUDIENCES = [...HELP_AUDIENCES, { id: "admin", label: "Administrators" }] as const;
 export type HelpMeta = { slug: string; title: string; summary: string; category: HelpCategory; audiences: string[]; views?: number };
 export type HelpArticle = { slug: string; title: string; summary: string; body: string; category: HelpCategory; audiences: string[]; updated_at: string };
 export type HelpDetail = { article: HelpArticle; related: { slug: string; title: string; summary: string }[] };

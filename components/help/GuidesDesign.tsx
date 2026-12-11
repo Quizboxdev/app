@@ -12,6 +12,12 @@ export default function GuidesDesign() {
   const [query, setQuery] = useState("");
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [adminGuides, setAdminGuides] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    Promise.resolve(getSupabaseBrowserClient().rpc("qb_help_list", { p_audience: "admin" })).then(({ data }) => { if (alive && Array.isArray(data)) setAdminGuides((data as HelpMeta[]).some(g => g.audiences?.includes("admin"))); }).catch(() => { /* no staff tab */ });
+    return () => { alive = false; };
+  }, []);
   useEffect(() => {
     let alive = true;
     bootstrapUser().then(user => { if (alive) setAudience(audienceForRole(user.role as string)); }).catch(() => { if (alive) setAudience(null); });
@@ -26,7 +32,12 @@ export default function GuidesDesign() {
     const timer = setTimeout(async () => {
       try {
         let rows: HelpMeta[];
-        if (term.length >= 2) {
+        if (term.length >= 2 && audience === "admin") {
+          // Staff guides are given only to the signed-in person, so this search cannot go through the website's public search.
+          const { data, error } = await getSupabaseBrowserClient().rpc("qb_help_search", { p_query: term, p_audience: audience }).abortSignal(controller.signal);
+          if (error || !Array.isArray(data)) throw new Error("GUIDES_SEARCH_UNAVAILABLE");
+          rows = data as HelpMeta[];
+        } else if (term.length >= 2) {
           const response = await fetch(`/api/help/search?q=${encodeURIComponent(term)}${audience ? `&audience=${audience}` : ""}`, { signal: controller.signal });
           const body: { results?: HelpMeta[] } = await response.json();
           if (!response.ok || !Array.isArray(body.results)) throw new Error("GUIDES_SEARCH_UNAVAILABLE");
@@ -41,5 +52,5 @@ export default function GuidesDesign() {
     }, term.length >= 2 ? 250 : 0);
     return () => { alive = false; controller.abort(); clearTimeout(timer); };
   }, [audience, query, retry]);
-  return <GuideCatalogue guides={guides} audience={audience ?? null} query={query} failed={failed} onAudience={setAudience} onQuery={setQuery} onRetry={() => setRetry(n => n + 1)} />;
+  return <GuideCatalogue adminGuides={adminGuides} guides={guides} audience={audience ?? null} query={query} failed={failed} onAudience={setAudience} onQuery={setQuery} onRetry={() => setRetry(n => n + 1)} />;
 }

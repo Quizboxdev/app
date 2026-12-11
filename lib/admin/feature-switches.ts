@@ -26,6 +26,9 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
   { key: "flags.school_directory", name: "School directory", area: "Learning", kind: "feature",
     on: "Students and teachers pick their school from the directory and can suggest a missing school for staff approval.", off: "People type their school name as before. The directory and suggestions are hidden." },
 
+  { key: "flags.help_admin_guides", name: "Administrator guides in Help", area: "Staff and partners", kind: "feature",
+    on: "Support staff who are signed in see the platform administrator guides in Help. Nobody else does.", off: "The administrator guides are shown to nobody. They can still be edited in Help guides." },
+
   // Teachers and classes
   { key: "flags.repeat_assignments", name: "Repeat assignments", area: "Teachers and classes", kind: "feature",
     on: "Teachers can repeat an assignment every week, and learners get a due-soon reminder.", off: "The repeat option is hidden and no new repeats are published. Existing assignments stay." },
