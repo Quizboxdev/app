@@ -1,6 +1,6 @@
 # Weekly sponsored competitions: design and build plan
 
-Status: design, slice 1 (series copies, merged) and slice 3 (prize ledger, branch `claude/prize-ledger`) written and tested locally. Slice 2 (no repeated questions) is in its own open pull request. **Nothing is applied to Preview or Production. Every switch is off.**
+Status: design, slice 1 (series copies) and slice 2 (no repeated questions) are merged; slice 3 (prize ledger, branch `claude/prize-ledger`) is written and tested locally. **Nothing is applied to Preview or Production. Every switch is off.**
 
 ## What we want
 
@@ -24,7 +24,7 @@ Correction to an earlier note: the inter-school engine does **not** count a join
 ## What was missing
 
 1. **A weekly repeat.** Every week had to be built by hand. Slice 1 adds it (below).
-2. **Questions repeating across weeks.** The engine never repeats a question inside one competition, but a new week draws from the whole pool again. Slice 2.
+2. **Questions repeating across weeks.** The engine never repeats a question inside one division, but a new week drew from the whole pool again. Slice 2 adds it (below).
 3. **A prize ledger.** Prizes were free text on the competition, with no record of who won, who was verified, and what was paid. Slice 3 adds it (below).
 4. **Round timing.** Reminders run from a daily schedule and only on Production. A round that opens at a set hour, and automatic closing of a round, need a finer schedule. Slice 4.
 5. **Registration speed.** Registrations for one competition are processed one at a time. A viral post can queue sign-ups. It needs a measured load test on Preview before launch, and may need one competition per division.
@@ -42,7 +42,21 @@ Migration `20261221010000_interschool_series.sql`, rollback `supabase/rollback/i
 - Only the owner of the series or a QuizBox administrator may use it, and only if they may manage the template.
 - The paper is frozen at publication, so each week gets its own questions.
 
-Not in slice 1: screens, an automatic schedule, cross-week question exclusion, prizes.
+Not in slice 1: screens, an automatic schedule, cross-week question exclusion (slice 2, below), prizes.
+
+## Slice 2: no repeated questions across weeks (this branch)
+
+Migration `20261222010000_interschool_series_fresh.sql`, rollback `supabase/rollback/interschool_series_fresh.sql`, tests `lib/core/interschool-series-fresh-sql.test.ts` (isolated PostgreSQL). Builds on slice 1, which is merged.
+
+- Switch: `flags.interschool_series_fresh`, off. It needs `flags.interschool_series`.
+- **Off, or a competition that is not in a series:** `freeze_paper` draws exactly as before. A test proves two weeks of a series can share questions while it is off, and that ordinary competitions are untouched with it on.
+- **On, for a paper in a series:** it first draws only questions that no other week of that series has used, at any level or division. Weeks are compared in both directions, so freezing week 3 before week 2 is still safe.
+- **If the bank is too small:** it fills the rest with the questions whose last use is oldest, and stores the number on the paper (`papers.series_repeats`). The week is published instead of failing, and `interschool_series_usage(series)` shows the owner questions and repeats for each week. A rising repeat count means the bank needs more questions for that level and subject.
+- The older rule stays: a question is never used twice inside one division.
+- Two weeks of a series frozen at the same moment take a lock on the series, so they cannot both pick the same unused questions.
+- Rollback order: roll back slice 2 before slice 1, because the new `freeze_paper` reads the series tables. The rollback puts back the original `freeze_paper`.
+
+Limit: "used" means frozen into a paper. A week that was frozen and later cancelled still counts as used.
 
 ## Slice 3: prize ledger (this branch)
 
@@ -75,7 +89,7 @@ What this does not do: it cannot prove that a sponsor paid the prize money (it o
 
 ## Slices still to build, each its own pull request, each behind a flag
 
-2. **No repeats across weeks.** When freezing a paper for a series week, skip questions used in earlier weeks of the same series and level, falling back to the oldest-used only if the pool is short. Needs a change to the question-freezing function, so it needs its own migration and tests.
+2. ~~No repeats across weeks.~~ Built (slice 2, above).
 3. ~~Prize ledger.~~ Built (slice 3, above). Cash prizes stay blocked until the owner records a legal decision (see below).
 4. **Schedule.** A finer cron for round opening, reminders and finalisation, with a manual override for admins.
 5. **Screens.** Series page for organisers, weekly "what is on" public page, share card with the school's rank.

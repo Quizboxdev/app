@@ -70,6 +70,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "Organisers set prizes, winners are created from final results, and administrators verify, approve and record each prize. Cash also needs the cash-prize decision.", off: "No prize records can be created or changed. Existing records are kept." },
   { key: "flags.interschool_series", name: "Inter-school weekly series", area: "Challenges and competitions", kind: "feature", requires: ["flags.interschool"],
     on: "Organisers can create the next week of a repeating inter-school competition as a draft.", off: "No new weekly copies can be made. Existing competitions and copies are kept." },
+  { key: "flags.interschool_series_fresh", name: "Inter-school series: no repeated questions", area: "Challenges and competitions", kind: "feature", requires: ["flags.interschool_series"],
+    on: "A new week of a series draws questions that earlier weeks did not use. If the bank is too small it repeats the longest-unused ones and reports how many.", off: "Each week draws from the whole question pool, so weeks may share questions." },
   { key: "flags.league_hierarchy", name: "Academic League: regions, periods and enrolments", area: "Teachers and classes", kind: "feature",
     on: "Administrators and school staff can record regions, academic periods and where each learner is enrolled, with history kept.", off: "These League functions are refused. Anything already recorded is kept." },
   { key: "flags.league_dashboard_insights_v1", name: "Academic League: learner insights", area: "Teachers and classes", kind: "feature",
