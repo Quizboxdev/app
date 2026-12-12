@@ -66,6 +66,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "Platform administrators can review fictional certificate samples.", off: "The fixture gallery is closed." },
   { key: "flags.interschool_certificates", name: "Inter-school certificates", area: "Challenges and competitions", kind: "feature", requires: ["flags.interschool"],
     on: "Learners and schools get certificates for inter-school competitions.", off: "No new certificates are issued. Issued ones are kept." },
+  { key: "flags.interschool_series", name: "Inter-school weekly series", area: "Challenges and competitions", kind: "feature", requires: ["flags.interschool"],
+    on: "Organisers can create the next week of a repeating inter-school competition as a draft.", off: "No new weekly copies can be made. Existing competitions and copies are kept." },
   { key: "flags.league_hierarchy", name: "Academic League: regions, periods and enrolments", area: "Teachers and classes", kind: "feature",
     on: "Administrators and school staff can record regions, academic periods and where each learner is enrolled, with history kept.", off: "These League functions are refused. Anything already recorded is kept." },
   { key: "flags.league_dashboard_insights_v1", name: "Academic League: learner insights", area: "Teachers and classes", kind: "feature",
