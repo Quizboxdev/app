@@ -235,7 +235,12 @@ with c(v, k, o) as (values
   ('20261221010000','t','quizbox_interschool.series_instances'),
   ('20261221010000','f','quizbox_interschool.require_series'),
   ('20261221010000','f','public.interschool_series_create_instance'),
-  ('20261221010000','f','public.interschool_series_list')), r as (
+  ('20261221010000','f','public.interschool_series_list'),
+  ('20261223010000','t','quizbox_interschool.prize_rules'),
+  ('20261223010000','t','quizbox_interschool.prizes'),
+  ('20261223010000','f','quizbox_interschool.require_prizes'),
+  ('20261223010000','f','public.interschool_prizes_generate'),
+  ('20261223010000','f','public.interschool_prizes_for')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null

@@ -1,6 +1,6 @@
 # Weekly sponsored competitions: design and build plan
 
-Status: design plus slice 1 (series copies) written and tested locally on branch `claude/weekly-sponsored-series`. **Nothing is applied to Preview or Production. Every switch is off.**
+Status: design, slice 1 (series copies, merged) and slice 3 (prize ledger, branch `claude/prize-ledger`) written and tested locally. Slice 2 (no repeated questions) is in its own open pull request. **Nothing is applied to Preview or Production. Every switch is off.**
 
 ## What we want
 
@@ -25,7 +25,7 @@ Correction to an earlier note: the inter-school engine does **not** count a join
 
 1. **A weekly repeat.** Every week had to be built by hand. Slice 1 adds it (below).
 2. **Questions repeating across weeks.** The engine never repeats a question inside one competition, but a new week draws from the whole pool again. Slice 2.
-3. **A prize ledger.** Prizes are free text on the competition. There is no record of who won, who was verified, and what was paid. Slice 3.
+3. **A prize ledger.** Prizes were free text on the competition, with no record of who won, who was verified, and what was paid. Slice 3 adds it (below).
 4. **Round timing.** Reminders run from a daily schedule and only on Production. A round that opens at a set hour, and automatic closing of a round, need a finer schedule. Slice 4.
 5. **Registration speed.** Registrations for one competition are processed one at a time. A viral post can queue sign-ups. It needs a measured load test on Preview before launch, and may need one competition per division.
 6. **Under-13 learners** cannot take part unless `interschool.allow_managed_learners` is turned on (owner decision).
@@ -44,6 +44,24 @@ Migration `20261221010000_interschool_series.sql`, rollback `supabase/rollback/i
 
 Not in slice 1: screens, an automatic schedule, cross-week question exclusion, prizes.
 
+## Slice 3: prize ledger (this branch)
+
+Migration `20261223010000_interschool_prizes.sql`, rollback `supabase/rollback/interschool_prizes.sql`, tests `lib/core/interschool-prizes-sql.test.ts` (isolated PostgreSQL). It does not depend on slices 1 and 2.
+
+**It is a record and a control, not a payment system. It never moves money.** A person pays or delivers each prize outside QuizBox (for example by mobile money) and then records the reference.
+
+- Switches, both off: `flags.interschool_prizes`, and the setting `interschool.cash_prizes_allowed`. The second is the owner's recorded decision on real-cash prizes. Leave it off until counsel has confirmed what Ghana's rules require. This is not a legal opinion. Airtime and goods prizes do not need it.
+- **Prize rules** (`interschool_prize_rules_set`): what each rank (1 to 10) wins, as cash, airtime or goods. The organiser or an administrator sets them. They are locked once winners exist. `interschool_prize_rules_copy` copies them to the next week of a series.
+- **Winners** (`interschool_prizes_generate`, administrators only): created from the final round's results of a COMPLETED competition with no open dispute. Run again, it creates nothing new. A rank that was voided is not issued again. **A tie at a prized rank is refused**, so a person settles it; the code does not guess. A sponsored competition needs its invoice cleared before cash winners are created. Amounts and wording are copied from the rule at that moment.
+- **Managed (under 13) learners**: the prize is held as GUARDIAN_REQUIRED. An administrator checks with the guardian and lifts the hold.
+- **Claim** (`interschool_prize_claim`): only the winner, with a full name and a Ghana mobile number (024, 054, 055 and so on; `+233` is accepted). The code flags a name that does not match the profile. The winner can correct the details until an administrator verifies them.
+- **Verify, approve, pay**: an administrator verifies who the winner is, with a note (a fuller note if the name does not match). A **different** administrator approves; the same person cannot do both. Only then can a payment reference be recorded. A reference can be used once. A paid prize is final.
+- **Hold, release, void** with a reason. Everything is written to an append-only history (`prize_events`) and to the audit log.
+- **Privacy**: phone numbers live in the private schema. Only the winner and administrators see them. An organiser sees names (short names for managed learners), ranks and status.
+- Needs at least two administrator accounts to complete a prize.
+
+What this does not do: it cannot prove that a sponsor paid the prize money (it only requires the invoice to be cleared for cash), it does not send money, and it has no screens yet.
+
 ## Recommended weekly rhythm (all times GMT, which is Ghana time all year)
 
 | Day | What happens |
@@ -58,7 +76,7 @@ Not in slice 1: screens, an automatic schedule, cross-week question exclusion, p
 ## Slices still to build, each its own pull request, each behind a flag
 
 2. **No repeats across weeks.** When freezing a paper for a series week, skip questions used in earlier weeks of the same series and level, falling back to the oldest-used only if the pool is short. Needs a change to the question-freezing function, so it needs its own migration and tests.
-3. **Prize ledger.** A table of prizes per week and rank, the winner, an identity and phone-number check, a second person to approve, and the payment reference. Paid only from paid sponsor invoices. Cash prizes stay blocked until the owner records a legal decision (see below).
+3. ~~Prize ledger.~~ Built (slice 3, above). Cash prizes stay blocked until the owner records a legal decision (see below).
 4. **Schedule.** A finer cron for round opening, reminders and finalisation, with a manual override for admins.
 5. **Screens.** Series page for organisers, weekly "what is on" public page, share card with the school's rank.
 6. **Professional tracks.** Civil service, banking, safety and legal sponsors, using the sponsor document engine once it is release-ready. Adult audience, separate from the school ladder.
