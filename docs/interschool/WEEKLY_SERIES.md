@@ -1,0 +1,82 @@
+# Weekly sponsored competitions: design and build plan
+
+Status: design plus slice 1 (series copies) written and tested locally on branch `claude/weekly-sponsored-series`. **Nothing is applied to Preview or Production. Every switch is off.**
+
+## What we want
+
+A free, sponsor-funded, inter-school competition that repeats every week, open to all levels and subjects (and mocks), used to bring new learners to QuizBox from social media. About 100 questions over 3 rounds. The top 3 individuals each week win GH¢200, GH¢100 and GH¢50. Some weeks are themed by a sponsor (civil service, banking, safety, legal and so on).
+
+"100 questions over 3 rounds" is read here as 100 in total (for example 40, 30 and 30). If 100 per round was meant, only the round settings change.
+
+## What already exists (verified in the code, 2026-12-21)
+
+| Need | Where | Notes |
+|---|---|---|
+| Rounds, progression, individual and school ranking, frozen papers, server timer | `docs/interschool/DESIGN.md` | One paper per round, shuffled per sitting, no key sent before finalisation |
+| Free to the learner | `funding` = `SPONSORED`, with quotations and invoices | The sponsor pays; publication needs paid, credit or waived invoices covering capacity |
+| Source of each sign-up | `source` on registrations (`LINK`, `QR`, `WHATSAPP`, `SOCIAL`, `SPONSOR`, `SCHOOL`) and `interschool_track` page views | Already counted and returned to the organiser |
+| Public page, preview card, printable flyer | `/inter-school`, `/inter-school/[slug]`, `/inter-school/[slug]/flyer` | Behind `flags.interschool_public` |
+| Individual entry without a school | `entry_mode` = `INDIVIDUAL`, open competitions only | Cannot take part in fixture rounds (not needed here) |
+| Copy a competition | `interschool_duplicate` | Clears dates, approval and funding |
+
+Correction to an earlier note: the inter-school engine does **not** count a join against the free practice allowance. That rule belongs to the older Challenges and Competitions engine. Sponsored weekly events on this engine need no change for it.
+
+## What was missing
+
+1. **A weekly repeat.** Every week had to be built by hand. Slice 1 adds it (below).
+2. **Questions repeating across weeks.** The engine never repeats a question inside one competition, but a new week draws from the whole pool again. Slice 2.
+3. **A prize ledger.** Prizes are free text on the competition. There is no record of who won, who was verified, and what was paid. Slice 3.
+4. **Round timing.** Reminders run from a daily schedule and only on Production. A round that opens at a set hour, and automatic closing of a round, need a finer schedule. Slice 4.
+5. **Registration speed.** Registrations for one competition are processed one at a time. A viral post can queue sign-ups. It needs a measured load test on Preview before launch, and may need one competition per division.
+6. **Under-13 learners** cannot take part unless `interschool.allow_managed_learners` is turned on (owner decision).
+
+## Slice 1: weekly series (this branch)
+
+Migration `20261221010000_interschool_series.sql`, rollback `supabase/rollback/interschool_series.sql`, tests `lib/core/interschool-series-sql.test.ts` (isolated PostgreSQL).
+
+- Switch: `flags.interschool_series`, off. It also needs `flags.interschool`.
+- A **series** names one existing competition as its template. The template is week one.
+- `interschool_series_create_instance(series, starts_at)` makes the next week. It calls `interschool_duplicate`, then moves every date by the same amount (registration, competition and every round). Divisions, rounds, sections, scoring and prize text are copied.
+- A copy is always a **draft, unapproved and unfunded**. A sponsored week needs its own paid invoice and its own approval before it can be published. Nothing is published, approved, paid or announced by this code.
+- Asking for the same start twice returns the first copy. At most 8 unpublished weeks may exist at once.
+- Only the owner of the series or a QuizBox administrator may use it, and only if they may manage the template.
+- The paper is frozen at publication, so each week gets its own questions.
+
+Not in slice 1: screens, an automatic schedule, cross-week question exclusion, prizes.
+
+## Recommended weekly rhythm (all times GMT, which is Ghana time all year)
+
+| Day | What happens |
+|---|---|
+| Monday | The week is copied from the template, dates checked, sponsor invoice paid, approval, publish. Registration opens. |
+| Monday to Friday | Social posts. The school sign-up ladder is public. |
+| Friday | Reminder. |
+| Saturday | Round 1, for everyone registered. |
+| Sunday | Round 2 (qualifiers), then Round 3 final. |
+| Next Monday | Results finalised, winners verified, prizes paid, share cards sent. |
+
+## Slices still to build, each its own pull request, each behind a flag
+
+2. **No repeats across weeks.** When freezing a paper for a series week, skip questions used in earlier weeks of the same series and level, falling back to the oldest-used only if the pool is short. Needs a change to the question-freezing function, so it needs its own migration and tests.
+3. **Prize ledger.** A table of prizes per week and rank, the winner, an identity and phone-number check, a second person to approve, and the payment reference. Paid only from paid sponsor invoices. Cash prizes stay blocked until the owner records a legal decision (see below).
+4. **Schedule.** A finer cron for round opening, reminders and finalisation, with a manual override for admins.
+5. **Screens.** Series page for organisers, weekly "what is on" public page, share card with the school's rank.
+6. **Professional tracks.** Civil service, banking, safety and legal sponsors, using the sponsor document engine once it is release-ready. Adult audience, separate from the school ladder.
+
+## Decisions for the owner
+
+1. **Cash prizes.** `docs/quizbox-transformation/06_MONETISATION_AND_REWARDS_POLICY.md` section 6 keeps real-cash prizes off until counsel confirms what Ghana's rules require. This is not a legal opinion. Counsel should be asked about gaming and competition law, data protection for minors, and paying prizes to minors (a guardian). Free entry, a skill test and a sponsor-funded prize are facts counsel will want.
+2. **Budget.** GH¢350 a week for each division. Covering every level and subject at once multiplies it. A rotating weekly spotlight keeps it affordable.
+3. **Weekly approval.** A sponsored week needs administrator approval every time. If that is too slow, a series-level approval can be added; it is deliberately not part of slice 1.
+4. **Under-13 learners** (above).
+5. **Sign-up friction.** Joining needs an account. Check whether phone or WhatsApp sign-up exists, because many students have no email.
+
+## Pilot before building more
+
+Run one manual week with the existing engine: one level, one sponsor, no cash prize (a goods or airtime prize if counsel prefers), flags on in Preview only. Measure sign-ups by source, how many finish Round 1, and how many go on to practise. Use that to decide how much of slices 2 to 6 is worth building.
+
+## What has not been verified
+
+- All tests run on an isolated PostgreSQL with stand-ins for accounts, the curriculum and the question bank. Integration with the real versions is not proven.
+- Nothing has been looked at in a browser. There are no screens yet.
+- Nothing is applied to Preview or Production. The owner applies migrations, Preview first.

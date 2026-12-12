@@ -230,7 +230,12 @@ with c(v, k, o) as (values
   ('20261219050000','f','quizbox_league.send_notice'),
   ('20261219050000','f','quizbox_league.improvement_notice'),
   ('20261219050000','f','public.league_notice_preference_set'),
-  ('20261220010000','p','qb_help_list|help_admin_guides')), r as (
+  ('20261220010000','p','qb_help_list|help_admin_guides'),
+  ('20261221010000','t','quizbox_interschool.series'),
+  ('20261221010000','t','quizbox_interschool.series_instances'),
+  ('20261221010000','f','quizbox_interschool.require_series'),
+  ('20261221010000','f','public.interschool_series_create_instance'),
+  ('20261221010000','f','public.interschool_series_list')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null
@@ -243,7 +248,6 @@ select * from (select v as version, count(*) as checks, count(*) filter (where o
   case when bool_and(ok) then 'ok' when not bool_or(ok) then 'MISSING' else 'PARTIAL' end as status,
   coalesce(string_agg(o, ', ') filter (where not ok), '') as missing
 from r group by v) x
-union all select '20261119110000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261120110000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261120120000', 0::bigint, 0::bigint, 'data-only', ''
 union all select '20261120130000', 0::bigint, 0::bigint, 'data-only', ''
