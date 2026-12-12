@@ -65,7 +65,7 @@ The older `/competition` pages and the sponsor engine (`quizbox_competition`) ar
 
 ## Switches (all off)
 
-`flags.interschool`, `flags.interschool_public`, `flags.interschool_sponsorship`, `flags.interschool_certificates`; setting `interschool.allow_managed_learners` (false); `interschool.rate_per_participant_minor` (unset until an administrator sets it).
+`flags.interschool`, `flags.interschool_public`, `flags.interschool_sponsorship`, `flags.interschool_certificates`, `flags.interschool_series` (weekly repeat, see `WEEKLY_SERIES.md`); setting `interschool.allow_managed_learners` (false); `interschool.rate_per_participant_minor` (unset until an administrator sets it).
 
 ## Decisions for the owner
 
