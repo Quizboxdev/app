@@ -61,10 +61,11 @@ export default function LoginForm({ initial }: { initial: RegistrationParams }) 
   async function routeAfterAuth() {
     try {
       const ctx = await bootstrapUser();
-      router.replace(safeNextPath(new URLSearchParams(window.location.search).get("next")) ?? takeNext() ?? getHomeRouteForRole(String(ctx.role)));
+      const remembered = takeNext();   // always cleared, so an old link cannot pull a later sign-in to it
+      router.replace(safeNextPath(new URLSearchParams(window.location.search).get("next")) ?? remembered ?? getHomeRouteForRole(String(ctx.role)));
     } catch (error) {
       const code = error instanceof Error ? error.message : "";
-      if (code === "ONBOARDING_REQUIRED") { router.replace("/onboarding"); return; }
+      if (code === "ONBOARDING_REQUIRED") { rememberNext(new URLSearchParams(window.location.search).get("next")); router.replace("/onboarding"); return; }
       if (code === "ACCOUNT_SUSPENDED") throw error;
       console.error("[auth] signed in but the account could not be loaded", error);
       throw new Error(`ACCOUNT_LOAD_FAILED:${userFacingError(error).startsWith("The operation") ? authErrorMessage(error) : userFacingError(error)}`);
