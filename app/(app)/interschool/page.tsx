@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { manageList, myCompetitions, schoolHome, schoolRespond, sponsorHome, withdrawCandidate, raiseDispute } from "@/lib/api/interschool";
 import { Head, Loading, Notice, Row, Table, askReason, useAction, useLoad } from "@/components/interschool/ui";
+import { useFlagState } from "@/components/interschool/useFlagState";
 import { REGISTRATION, canRegister, humanStatus, minutes, when } from "@/lib/interschool/text";
 import type { Mine } from "@/lib/interschool/types";
 
@@ -13,6 +14,7 @@ export default function InterschoolHome() {
   const mine = useLoad(myCompetitions), school = useLoad(schoolHome);
   const manage = useLoad(() => manageList().catch(() => null)), sponsor = useLoad(() => sponsorHome().catch(() => null));
   const act = useAction(async () => { await Promise.all([mine.reload(), school.reload()]); });
+  const prizesOn = useFlagState("interschool_prizes") === true;
   if (!mine.data) return <><Head title="Inter-school competitions" /><Loading error={mine.error} /></>;
   const can = manage.data?.can_create, organiser = Boolean(can && (can.admin || can.sponsor || can.schools.length)) || Boolean(manage.data?.competitions.length);
 
@@ -36,6 +38,7 @@ export default function InterschoolHome() {
       <Head title="Inter-school competitions" lead="Competitions between schools, round by round.">
         <Link className="qb-btn qb-btn-secondary" href="/inter-school">Find open competitions</Link>
         <Link className="qb-btn qb-btn-secondary" href="/interschool/certificates">Certificates</Link>
+        {prizesOn && <Link className="qb-btn qb-btn-secondary" href="/interschool/prizes">My prizes</Link>}
         {organiser && <Link className="qb-btn" href="/interschool/manage">Organise</Link>}
         {Boolean(sponsor.data?.length || can?.sponsor) && <Link className="qb-btn qb-btn-secondary" href="/interschool/sponsor">Sponsorship</Link>}
         {can?.admin && <Link className="qb-btn qb-btn-secondary" href="/admin/interschool">Administration</Link>}
