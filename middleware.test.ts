@@ -55,6 +55,10 @@ describe("middleware", () => {
       res = await middleware(req("/play/some-quiz")); expect(location(res)).toBe("https://www.quizbox.io/login?next=%2Fplay%2Fsome-quiz");
       expect(getUser).not.toHaveBeenCalled();
     });
+    it("remembers a competition registration link and its source through the sign-in redirect", async () => {
+      const res = await middleware(req("/interschool/join/spelling-cup?src=whatsapp"));
+      expect(location(res)).toBe("https://www.quizbox.io/login?next=%2Finterschool%2Fjoin%2Fspelling-cup%3Fsrc%3Dwhatsapp");
+    });
     it("lets a verified session through, and sends an expired or forged one to login", async () => {
       expect((await middleware(req("/teacher/classes", { cookie: true }))).status).toBe(200);
       getUser.mockResolvedValue({ data: { user: null }, error: { name: "AuthApiError", message: "invalid JWT" } });

@@ -16,7 +16,7 @@ import MarketContextControl from "@/components/MarketContextControl";
 import BrandLockup from "@/components/BrandLockup";
 import AppSocialLinks from "@/components/AppSocialLinks";
 import WorkspaceProvider from "@/components/WorkspaceProvider";
-import { loginHrefFor } from "@/lib/auth/next-path";
+import { loginHrefFor, nextFor, rememberNext } from "@/lib/auth/next-path";
 import WorkspaceChip from "@/components/WorkspaceChip";
 import { SponsorEngineProvider } from "@/components/SponsorEngineFlag";
 import DraftReminder from "@/components/DraftReminder";
@@ -94,7 +94,12 @@ export default function AppShell({
         setStaff(staffResult.status === "fulfilled" ? staffResult.value : null);
         setAccessReady(true);
       })
-      .catch((error) => router.replace(error instanceof Error && error.message === "ONBOARDING_REQUIRED" ? "/onboarding" : error instanceof Error && error.message === "ACCOUNT_SUSPENDED" ? "/login?suspended=1" : loginHrefFor(window.location.pathname)));
+      .catch((error) => {
+        const { pathname: path, search } = window.location;
+        const code = error instanceof Error ? error.message : "";
+        if (code === "ONBOARDING_REQUIRED") { rememberNext(nextFor(path, search)); router.replace("/onboarding"); return; }   // they come back here once set up
+        router.replace(code === "ACCOUNT_SUSPENDED" ? "/login?suspended=1" : loginHrefFor(path, search));
+      });
   }, [router]);
 
   useEffect(() => { loadFlags().then((f) => { setFamilyOn(f.family_workspace === true); setMockOn(f.mock_exams === true); setInterschoolOn(f.interschool === true); setLeagueOn(f.league_hierarchy === true); setLeagueSchoolOn(f.league_school_dashboard_v1 === true); setLeagueTeacherOn(f.league_teacher_dashboard_v1 === true); setTrophyOn(f.league_trophy_cabinet_v1 === true); setPassportOn(f.league_academic_passport_v1 === true); setReviewOn(f.league_integrity_v1 === true); setAccountMenuOn(f.account_menu_v1 === true); setInsightsOn(f.league_dashboard_insights_v1 === true); setBoardOn(f.league_public_leaderboard_v1 === true); setMyInsightsOn(f.league_learner_insights_v1 === true); }).catch(() => { setFamilyOn(false); setMockOn(false); setInterschoolOn(false); setLeagueOn(false); setLeagueSchoolOn(false); setLeagueTeacherOn(false); setTrophyOn(false); setPassportOn(false); setReviewOn(false); setAccountMenuOn(false); setInsightsOn(false); setBoardOn(false); setMyInsightsOn(false); }); }, []);

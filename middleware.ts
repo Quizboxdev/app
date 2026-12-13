@@ -26,7 +26,7 @@ export async function middleware(request: NextRequest) {
   if (POLICY_PAGES.has(pathname) && request.nextUrl.searchParams.has("v")) return NextResponse.rewrite(new URL(`/policy-version${pathname}${request.nextUrl.search}`, request.url));
   if (!serverGuardOn(process.env) || !isProtectedPath(pathname)) return NextResponse.next();
 
-  const toLogin = () => NextResponse.redirect(new URL(loginHrefFor(pathname), request.url), 307);
+  const toLogin = () => NextResponse.redirect(new URL(loginHrefFor(pathname, request.nextUrl.search), request.url), 307);
   const hasCookie = hasAuthCookie(request.cookies.getAll().map((c) => c.name));
   const prefetch = request.headers.has("next-router-prefetch") || request.headers.get("purpose") === "prefetch";
   if (!hasCookie) return toLogin();
