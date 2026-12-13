@@ -1,7 +1,7 @@
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { plain } from "@/lib/interschool/text";
 import { isNetworkFailure, NETWORK_ERROR_MESSAGE } from "@/lib/errors";
-import type { AdminOverview, Billing, Certificate, Check, JoinOptions, ManageList, Managed, Mine, Operations, Registrations, Results, Roster, RoundConfig, SchoolHome, Settings, Sitting, SponsorHome } from "@/lib/interschool/types";
+import type { AdminOverview, Billing, Certificate, Check, JoinOptions, ManageList, Managed, Mine, MyPrize, Operations, Prize, PrizeRule, Registrations, Results, Roster, RoundConfig, SchoolHome, Series, SeriesUsage, Settings, Sitting, SponsorHome } from "@/lib/interschool/types";
 
 // Browser calls to the inter-school database functions. The database decides every permission, limit and score; this only asks and shows.
 export class InterschoolError extends Error { constructor(message: string, readonly code: string, readonly detail?: string) { super(message); } }
@@ -88,3 +88,22 @@ export const issueCertificates = (id: string) => rpc<{ issued: number; total: nu
 export const revokeCertificate = (code: string, reason: string) => rpc("interschool_revoke_certificate", { p_code: code, p_reason: reason });
 export const myCertificates = () => rpc<Certificate[]>("interschool_my_certificates");
 export const adminOverview = () => rpc<AdminOverview>("interschool_admin_overview");
+
+export const seriesList = () => rpc<Series[]>("interschool_series_list");
+export const createSeries = (title: string, template: string, cadenceDays: number) => rpc<{ id: string }>("interschool_series_create", { p_title: title, p_template: template, p_cadence_days: cadenceDays });
+export const createSeriesWeek = (series: string, startsAt: string) => rpc<{ id: string; existing: boolean }>("interschool_series_create_instance", { p_series: series, p_starts_at: startsAt });
+export const setSeriesStatus = (series: string, status: "ACTIVE" | "PAUSED" | "ENDED") => rpc("interschool_series_set_status", { p_series: series, p_status: status });
+export const seriesUsage = (series: string) => rpc<SeriesUsage>("interschool_series_usage", { p_series: series });
+
+export const prizeRules = (competition: string) => rpc<PrizeRule[]>("interschool_prize_rules", { p_competition: competition });
+export const setPrizeRules = (competition: string, rules: PrizeRule[]) => rpc<{ rules: number }>("interschool_prize_rules_set", { p_competition: competition, p_rules: rules });
+export const copyPrizeRules = (from: string, to: string) => rpc<{ rules: number }>("interschool_prize_rules_copy", { p_from: from, p_to: to });
+export const competitionPrizes = (competition: string) => rpc<Prize[]>("interschool_prizes_for", { p_competition: competition });
+export const generatePrizes = (competition: string) => rpc<{ created: number; total: number }>("interschool_prizes_generate", { p_competition: competition });
+export const myPrizes = () => rpc<MyPrize[]>("interschool_my_prizes");
+export const claimPrize = (prize: string, name: string, phone: string) => rpc<{ name_match: boolean }>("interschool_prize_claim", { p_prize: prize, p_name: name, p_phone: phone });
+export const verifyPrize = (prize: string, note: string) => rpc("interschool_prize_verify", { p_prize: prize, p_note: note });
+export const approvePrize = (prize: string) => rpc("interschool_prize_approve", { p_prize: prize });
+export const markPrizePaid = (prize: string, reference: string) => rpc("interschool_prize_mark_paid", { p_prize: prize, p_reference: reference });
+export const holdPrize = (prize: string, hold: boolean, note: string) => rpc("interschool_prize_set_hold", { p_prize: prize, p_hold: hold, p_note: note });
+export const voidPrize = (prize: string, reason: string) => rpc("interschool_prize_void", { p_prize: prize, p_reason: reason });

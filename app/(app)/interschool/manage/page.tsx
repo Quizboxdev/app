@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createCompetition, duplicateCompetition, manageList } from "@/lib/api/interschool";
 import { Head, Loading, Notice, Table, useAction, useLoad } from "@/components/interschool/ui";
+import { useFlagState } from "@/components/interschool/useFlagState";
 import { day, humanStatus } from "@/lib/interschool/text";
 
 // Competitions you organise, and a new one. Only administrators, staff of verified schools and verified sponsors can create.
@@ -12,12 +13,13 @@ export default function ManagePage() {
   const router = useRouter();
   const list = useLoad(manageList);
   const act = useAction();
+  const seriesOn = useFlagState("interschool_series") === true;
   const [title, setTitle] = useState(""), [host, setHost] = useState("");
   if (!list.data) return <><Head title="Organise competitions" /><Loading error={list.error} /></>;
   const can = list.data.can_create, allowed = can.admin || can.sponsor || can.schools.length > 0;
   return (
     <>
-      <Head title="Organise competitions" lead="One competition can be head to head or many schools, open or by invitation, for one class level or several."><Link className="qb-btn qb-btn-secondary" href="/interschool">Back</Link></Head>
+      <Head title="Organise competitions" lead="One competition can be head to head or many schools, open or by invitation, for one class level or several.">{seriesOn && <Link className="qb-btn qb-btn-secondary" href="/interschool/series">Weekly series</Link>}<Link className="qb-btn qb-btn-secondary" href="/interschool">Back</Link></Head>
       <Notice error={act.error} />
       {allowed ? (
         <form className="qb-card" onSubmit={(e) => { e.preventDefault(); void act.run(async () => { const c = await createCompetition({ title }, host || (!can.admin && !can.sponsor ? can.schools[0]?.id : null) || null); router.push(`/interschool/manage/${c.id}`); }); }}>

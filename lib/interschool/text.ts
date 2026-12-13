@@ -92,3 +92,12 @@ export function whatsappMessage(title: string, link: string, closes: string | nu
   return [`*${title}*`, sponsor ? `Sponsored by ${sponsor}.` : "", "An inter-school quiz competition on QuizBox.", closes ? `Register by ${day(closes)}.` : "", link].filter(Boolean).join("\n");
 }
 export const whatsappHref = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
+
+// Prizes, in plain words for the winner and for the people who check them.
+export const PRIZE_STATUS: Record<string, string> = { AWAITING_CLAIM: "Waiting to be claimed", CLAIMED: "Claimed, being checked", VERIFIED: "Checked, waiting for approval", APPROVED: "Approved, payment due", PAID: "Sent", HELD: "On hold", VOID: "Cancelled" };
+export const PRIZE_KIND: Record<string, string> = { CASH: "Cash", AIRTIME: "Airtime", GOODS: "Goods" };
+export const placeName = (rank: number) => `${rank}${rank % 100 >= 11 && rank % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][rank % 10] ?? "th")} place`;
+export const prizeText = (p: { kind: string; amount_minor: number; description: string }) =>
+  p.kind === "GOODS" ? p.description || "A prize" : `${ghs(p.amount_minor)} ${p.kind === "AIRTIME" ? "airtime" : "cash"}${p.description ? ` · ${p.description}` : ""}`;
+export const GHANA_PHONE = /^(\+?233|0)[235][0-9]{8}$/;
+export const phoneLooksRight = (value: string) => GHANA_PHONE.test(value.replace(/[\s\-()]/g, ""));

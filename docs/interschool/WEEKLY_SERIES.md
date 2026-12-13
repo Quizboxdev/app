@@ -1,6 +1,6 @@
 # Weekly sponsored competitions: design and build plan
 
-Status: design, slice 1 (series copies) and slice 2 (no repeated questions) are merged; slice 3 (prize ledger, branch `claude/prize-ledger`) is written and tested locally. **Nothing is applied to Preview or Production. Every switch is off.**
+Status: design, slice 1 (series copies) and slice 2 (no repeated questions), slice 3 (prize ledger) are merged; the organiser and winner screens (part of slice 5, branch `claude/series-prize-screens`) are written. **Nothing is applied to Preview or Production. Every switch is off.**
 
 ## What we want
 
@@ -74,7 +74,19 @@ Migration `20261223010000_interschool_prizes.sql`, rollback `supabase/rollback/i
 - **Privacy**: phone numbers live in the private schema. Only the winner and administrators see them. An organiser sees names (short names for managed learners), ranks and status.
 - Needs at least two administrator accounts to complete a prize.
 
-What this does not do: it cannot prove that a sponsor paid the prize money (it only requires the invoice to be cleared for cash), it does not send money, and it has no screens yet.
+What this does not do: it cannot prove that a sponsor paid the prize money (it only requires the invoice to be cleared for cash), it does not send money. Its screens are in slice 5, below.
+
+## Slice 5, first part: organiser and winner screens
+
+No migration. Each screen stays hidden until its switch is on; the database still checks every action.
+
+| Screen | Who | Switch |
+|---|---|---|
+| Inter-school, Organise, **Weekly series** (`/interschool/series`): start a series, make the next week, pause or end, see question use, copy prizes to a later week | organiser, administrator | `flags.interschool_series` |
+| A competition's **Prizes** tab: prize rules, create winners, verify, approve, record payment, hold, cancel | organiser (rules and status), administrator (the rest, and payee details) | `flags.interschool_prizes` |
+| **My prizes** (`/interschool/prizes`): claim with a name and Ghana mobile number, follow the status | the winner | `flags.interschool_prizes` |
+
+The screens were looked at in a browser with made-up data at phone and desktop width. They have not been used against a database with these migrations applied, so no action on them has been run end to end.
 
 ## Recommended weekly rhythm (all times GMT, which is Ghana time all year)
 
@@ -92,7 +104,7 @@ What this does not do: it cannot prove that a sponsor paid the prize money (it o
 2. ~~No repeats across weeks.~~ Built (slice 2, above).
 3. ~~Prize ledger.~~ Built (slice 3, above). Cash prizes stay blocked until the owner records a legal decision (see below).
 4. **Schedule.** A finer cron for round opening, reminders and finalisation, with a manual override for admins.
-5. **Screens.** Series page for organisers, weekly "what is on" public page, share card with the school's rank.
+5. **Screens.** Partly built (below). Still to build: the weekly "what is on" public page and the share card with the school's rank, which need a new database read.
 6. **Professional tracks.** Civil service, banking, safety and legal sponsors, using the sponsor document engine once it is release-ready. Adult audience, separate from the school ladder.
 
 ## Decisions for the owner
@@ -110,5 +122,5 @@ Run one manual week with the existing engine: one level, one sponsor, no cash pr
 ## What has not been verified
 
 - All tests run on an isolated PostgreSQL with stand-ins for accounts, the curriculum and the question bank. Integration with the real versions is not proven.
-- Nothing has been looked at in a browser. There are no screens yet.
+- The screens have been looked at with made-up data only (see slice 5). No screen has been used against a real database.
 - Nothing is applied to Preview or Production. The owner applies migrations, Preview first.

@@ -80,3 +80,15 @@ export type PublicCompetition = {
 };
 export type PublicListing = { slug: string; title: string; summary: string; sponsor_name: string | null; sponsor_logo_url: string | null; registration_closes_at: string | null; opens_at: string | null; ends_at: string | null; registration: RegistrationState; divisions: string[] | null };
 export type PublicResult = { division: string; round_no: number; round: string; schools: NonNullable<Results["schools"]>; leaders: Array<{ rank: number; name: string; school: string | null; percent: number }> };
+
+// Weekly series and the prize ledger (docs/interschool/WEEKLY_SERIES.md).
+export type SeriesWeek = { competition_id: string; slug: string; title: string; status: CompetitionStatus; starts_at: string };
+export type Series = { id: string; title: string; status: "ACTIVE" | "PAUSED" | "ENDED"; cadence_days: number; template_competition_id: string; next_starts_at: string; weeks: SeriesWeek[] };
+export type SeriesUsage = { series: string; fresh_rule_on: boolean; weeks: Array<{ competition_id: string; title: string; starts_at: string; status: CompetitionStatus; questions: number; repeated: number }> };
+export type PrizeKind = "CASH" | "AIRTIME" | "GOODS";
+export type PrizeStatus = "AWAITING_CLAIM" | "CLAIMED" | "VERIFIED" | "APPROVED" | "PAID" | "HELD" | "VOID";
+export type PrizeRule = { rank: number; kind: PrizeKind; amount_minor: number; description: string };
+type PrizeBase = { id: string; rank: number; kind: PrizeKind; amount_minor: number; description: string; status: PrizeStatus; hold_reason: string | null; division: string };
+// What the organiser sees. The payee details are only sent to administrators.
+export type Prize = PrizeBase & { winner: string; user_id?: string; payee_name?: string | null; payee_phone?: string | null; name_match?: boolean | null; verify_note?: string | null; payment_reference?: string | null; paid_at?: string | null; void_reason?: string | null };
+export type MyPrize = PrizeBase & { competition_id: string; competition: string; payee_name: string | null; payee_phone: string | null; payment_reference: string | null; paid_at: string | null };
