@@ -2,7 +2,6 @@
 -- Run the same part on BOTH projects (Preview fngdtxayfoiffbcbmcum and Production fmgccmqxfjppqydkhaiu) and compare the 'status' column row by row.
 -- ok = every sampled object of that migration exists; PARTIAL = some do; MISSING = none do (the migration was not applied); data-only = it only inserts rows, so look at the notes.
 with c(v, k, o) as (values
-  ('20261120100000','f','quizbox_private.class_join_code_guard'),
   ('20261121100000','f','public.qb_student_class_cards'),
   ('20261121110000','t','public.family_link_notes'),
   ('20261121110000','f','quizbox_private.mask_email'),
@@ -236,7 +235,12 @@ with c(v, k, o) as (values
   ('20261221010000','f','quizbox_interschool.require_series'),
   ('20261221010000','f','public.interschool_series_create_instance'),
   ('20261221010000','f','public.interschool_series_list'),
-  ('20261222010000','f','public.interschool_series_usage')), r as (
+  ('20261222010000','f','public.interschool_series_usage'),
+  ('20261223010000','t','quizbox_interschool.prize_rules'),
+  ('20261223010000','t','quizbox_interschool.prizes'),
+  ('20261223010000','f','quizbox_interschool.require_prizes'),
+  ('20261223010000','f','public.interschool_prizes_generate'),
+  ('20261223010000','f','public.interschool_prizes_for')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null

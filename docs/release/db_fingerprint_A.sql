@@ -206,7 +206,8 @@ with c(v, k, o) as (values
   ('20261118100000','c','public.question_batch_approvals.basis'),
   ('20261118110000','f','quizbox_private.catch_up_assignment_targets'),
   ('20261119100000','f','quizbox_market.question_doc_pairs'),
-  ('20261119100000','f','quizbox_market.question_row_allowed')), r as (
+  ('20261119100000','f','quizbox_market.question_row_allowed'),
+  ('20261120100000','f','quizbox_private.class_join_code_guard')), r as (
   select v, k, o, case k
     when 't' then to_regclass(o) is not null
     when 'x' then to_regprocedure(o) is null

@@ -66,6 +66,8 @@ export const FEATURE_SWITCHES: SwitchInfo[] = [
     on: "Platform administrators can review fictional certificate samples.", off: "The fixture gallery is closed." },
   { key: "flags.interschool_certificates", name: "Inter-school certificates", area: "Challenges and competitions", kind: "feature", requires: ["flags.interschool"],
     on: "Learners and schools get certificates for inter-school competitions.", off: "No new certificates are issued. Issued ones are kept." },
+  { key: "flags.interschool_prizes", name: "Inter-school prize ledger", area: "Challenges and competitions", kind: "payments", requires: ["flags.interschool"],
+    on: "Organisers set prizes, winners are created from final results, and administrators verify, approve and record each prize. Cash also needs the cash-prize decision.", off: "No prize records can be created or changed. Existing records are kept." },
   { key: "flags.interschool_series", name: "Inter-school weekly series", area: "Challenges and competitions", kind: "feature", requires: ["flags.interschool"],
     on: "Organisers can create the next week of a repeating inter-school competition as a draft.", off: "No new weekly copies can be made. Existing competitions and copies are kept." },
   { key: "flags.interschool_series_fresh", name: "Inter-school series: no repeated questions", area: "Challenges and competitions", kind: "feature", requires: ["flags.interschool_series"],
