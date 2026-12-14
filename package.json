@@ -43,8 +43,8 @@
     "@supabase/supabase-js": "^2.120.0",
     "jszip": "^3.10.2",
     "katex": "^0.19.1",
-    "lucide-react": "1.88.0",
-    "mammoth": "^1.13.0",
+    "lucide-react": "1.90.0",
+    "mammoth": "^1.13.1",
     "next": "^15.5.29",
     "pdf-parse": "^2.4.5",
     "qrcode": "^1.5.4",
@@ -56,9 +56,9 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.1",
+    "@electric-sql/pglite": "0.6.3",
     "@types/katex": "^0.16.7",
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.0.4",
